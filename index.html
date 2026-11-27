@@ -1804,6 +1804,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li class="dim" data-i18n="land.f.free16">Time-off requests</li>
           <li class="dim" data-i18n="land.f.free10">Lunch break tracking (Growth+)</li>
           <li class="dim" data-i18n="land.f.free11">Visitor check-in (Growth+)</li>
+          <li class="dim" data-i18n="land.f.free17">Arrival reminders on the phone (Growth+)</li>
         </ul>
         <button class="price-cta ghost" onclick="hideLanding();navigate('register')" data-i18n="land.getStartedFree">Get started free</button>
       </div>
@@ -1828,6 +1829,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.start8">1 co-admin included</li>
           <li class="dim" data-i18n="land.f.start9">Lunch break tracking (Growth+)</li>
           <li class="dim" data-i18n="land.f.start10">Visitor check-in (Growth+)</li>
+          <li class="dim" data-i18n="land.f.start16">Arrival reminders on the phone (Growth+)</li>
         </ul>
         <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
       </div>
@@ -1845,6 +1847,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.grow6">Up to 4 admins per account</li>
           <li data-i18n="land.f.grow7">Lunch break tracking</li>
           <li data-i18n="land.f.grow8">Visitor check-in</li>
+          <li data-i18n="land.f.grow9">Arrival and departure reminders on the phone</li>
         </ul>
         <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
       </div>
@@ -5662,7 +5665,7 @@ function hideLegal(type) {
   document.getElementById(type==='tos'?'tosPage':'privacyPage').classList.remove('show');
 }
 
-const FAQ_SALES=[1,2,6,7,8,24,31,11,12,13,15,16,19,25,26,27,28,29];
+const FAQ_SALES=[1,2,6,7,8,24,31,32,11,12,13,15,16,19,25,26,27,28,29];
 
 function renderFAQ(){
   const acc=document.getElementById('faqAccordion');
@@ -19104,7 +19107,7 @@ en:{
 'land.f.free6':'Automated email reports','land.f.free7':'Overtime tracking','land.f.free9':'Excel & CSV export',
 'land.f.free10':'Lunch break tracking (Growth+)','land.f.free11':'Visitor check-in (Growth+)',
 'land.f.start9':'Lunch break tracking (Growth+)','land.f.start10':'Visitor check-in (Growth+)',
-'land.f.grow7':'Lunch break tracking','land.f.grow8':'Visitor check-in',
+'land.f.grow7':'Lunch break tracking','land.f.grow8':'Visitor check-in','land.f.grow9':'Arrival and departure reminders on the phone','land.f.free17':'Arrival reminders on the phone (Growth+)','land.f.start16':'Arrival reminders on the phone (Growth+)',
 'land.f.start1':'1 company, 2 sites, 2 admins','land.f.start2':'Up to 25 employees','land.f.start3':'All Free features',
 'land.f.start4':'Automated email reports (employees + payroll summary)','land.f.start5':'Overtime tracking',
 'land.f.start6':'Excel, CSV & PDF export',
@@ -19223,6 +19226,7 @@ en:{
 'help.fixTitle':'Fix a wrong punch, or one that never happened',
 'help.fixDesc':'Go to <strong>Activity</strong>, find the punch and click <em>Edit</em> to correct the time, or <em>Delete</em> to remove it. To add one that was never recorded, use <strong>+ Add Punch</strong>. If an employee reported the problem themselves, their request appears at the top of the page with <em>Approve</em>, <em>Edit + Approve</em> and <em>Deny</em> buttons. If the shift already has a punch of the same type, approving shows both and you choose which one to keep. Every correction is written to the audit log with your name on it.',
 'help.mpTitle':"Employees report a forgotten clock-in or clock-out",'help.mpDesc':"<strong>Forgot to clock in or out?</strong> Employees can report it themselves, and you still decide.<ul><li><strong>From the work tablet:</strong> if they tap IN while already clocked in (or OUT while not clocked in), the tablet offers to report a missed punch after their PIN.</li><li><strong>From their Employee Portal:</strong> under <em>My Hours</em>, <em>Report a missed punch</em>. They choose clock-in or clock-out, the day and the time, and can add a note for you. Up to 14 days back, never in the future, one request per day and type.</li><li><strong>From the forgot-to-clock-out alert:</strong> when someone is still clocked in after the hours you set (Settings, <em>Managers and alerts</em> tab), the employee also gets an email with a button straight to that form, if they have a portal login.</li></ul>Requests appear at the top of <strong>Activity</strong> with <em>Approve</em>, <em>Edit + Approve</em> and <em>Deny</em>, and managers are notified. Nothing changes the hours until someone approves. If the shift already has a punch of the same type (for example a clock-out a manager typed in), approving shows both times and who entered each, and you choose which one to keep. The one replaced stays in the audit log. The Employee Portal is included on every paid plan (Starter and above).",
+'faq.q32':"Can the phone remind employees to clock in when they arrive?",'faq.a32':"Yes, on the Growth plan and up. In the PunchClock Crew phone app (iPhone), an employee who arrives at or leaves your site gets a notification asking them to clock in or out, and one tap records the punch. Nothing is punched automatically, and the phone sends its location only when the employee taps, like any phone punch. Turn it on in <strong>Settings, Clocking</strong>, then for each employee in their profile, so part of your crew can have it and others not. Each employee also agrees on their own phone. It needs phone clock-in and a site with an address.",
 'faq.q31':"If an employee forgets to clock out, can they correct it themselves?",'faq.a31':"Yes, and you still approve it. Employees report the time they really started or left from the work tablet or from their Employee Portal (<em>My Hours</em>, <em>Report a missed punch</em>), up to 14 days back. When someone is still clocked in long after their shift, they also get an email with a button to that form. The request waits in <strong>Activity</strong> for an owner or manager; nothing changes the hours until it is approved. If a manager already typed a time for that shift, you see both and choose which one to keep. The Employee Portal is included on every paid plan (Starter and above; free accounts have it during their 14-day preview).",
 'help.toTitle':'Time off requests',
 'help.toDesc':'The <strong>Time Off</strong> page lists vacation, sick days and other absences. Employees with portal access request time off themselves and it lands here as <em>Pending</em>; you can also add an absence directly. Approved time off shows on the schedule and is listed at the bottom of payroll reports, so hours and absences line up for the same period.',
@@ -20213,7 +20217,7 @@ fr:{
 'land.f.free6':'Rapports courriel automatisés','land.f.free7':'Suivi des heures supp.','land.f.free9':'Export Excel et CSV',
 'land.f.free10':'Suivi des pauses repas (Croissance+)','land.f.free11':'Pointage visiteur (Croissance+)',
 'land.f.start9':'Suivi des pauses repas (Croissance+)','land.f.start10':'Pointage visiteur (Croissance+)',
-'land.f.grow7':'Suivi des pauses repas','land.f.grow8':'Pointage visiteur',
+'land.f.grow7':'Suivi des pauses repas','land.f.grow8':'Pointage visiteur','land.f.grow9':'Rappels d’arrivée et de départ sur le téléphone','land.f.free17':'Rappels d’arrivée sur le téléphone (Croissance+)','land.f.start16':'Rappels d’arrivée sur le téléphone (Croissance+)',
 'land.f.start1':'1 compagnie, 2 sites, 2 admins','land.f.start2':'Jusqu\'à 25 employés','land.f.start3':'Toutes les fonctions Gratuit',
 'land.f.start4':'Rapports courriel automatisés (employés + sommaire de paie)','land.f.start5':'Suivi des heures supp.',
 'land.f.start6':'Export Excel, CSV et PDF',
@@ -20332,6 +20336,7 @@ fr:{
 'help.fixTitle':'Corriger un pointage erroné ou manquant',
 'help.fixDesc':'Allez dans <strong>Activité</strong>, trouvez le pointage et cliquez sur <em>Modifier</em> pour corriger l\'heure, ou <em>Supprimer</em> pour l\'effacer. Pour en ajouter un qui n\'a jamais été enregistré, utilisez <strong>+ Ajouter un pointage</strong>. Si l\'employé a signalé le problème lui-même, sa demande apparaît en haut de la page avec les boutons <em>Approuver</em>, <em>Modifier + Approuver</em> et <em>Refuser</em>. Si le quart a déjà un pointage du même type, l\'approbation affiche les deux et vous choisissez lequel garder. Chaque correction est inscrite au journal d\'audit à votre nom.',
 'help.mpTitle':"Les employés signalent une arrivée ou une sortie oubliée",'help.mpDesc':"<strong>Oubli de pointer?</strong> Les employés peuvent le signaler eux-mêmes, et c’est vous qui décidez.<ul><li><strong>Depuis la tablette de travail :</strong> s’ils touchent ARRIVÉE alors qu’ils sont déjà pointés (ou SORTIE sans être pointés), la tablette leur propose de signaler le pointage oublié après leur NIP.</li><li><strong>Depuis leur portail employé :</strong> dans <em>Mes heures</em>, <em>Signaler un pointage oublié</em>. Ils choisissent l’arrivée ou la sortie, le jour et l’heure, et peuvent ajouter une note pour vous. Jusqu’à 14 jours en arrière, jamais dans le futur, une demande par jour et par type.</li><li><strong>Depuis l’alerte d’oubli de sortie :</strong> quand quelqu’un est encore pointé après le nombre d’heures choisi (Paramètres, onglet <em>Gestionnaires et alertes</em>), l’employé reçoit aussi un courriel avec un bouton qui mène directement à ce formulaire, s’il a un accès au portail.</li></ul>Les demandes apparaissent en haut de <strong>Activité</strong> avec <em>Approuver</em>, <em>Modifier + Approuver</em> et <em>Refuser</em>, et les gestionnaires sont avisés. Rien ne change dans les heures avant l’approbation. Si le quart a déjà un pointage du même type (par exemple une sortie entrée par un gestionnaire), l’approbation affiche les deux heures et qui a entré chacune, et vous choisissez laquelle garder. Celle remplacée reste dans le journal d’audit. Le portail employé est inclus dans tous les forfaits payants (Starter et plus).",
+'faq.q32':"Le téléphone peut-il rappeler aux employés de pointer en arrivant?",'faq.a32':"Oui, à partir du plan Croissance. Dans l’application PunchClock Crew (iPhone), l’employé qui arrive sur votre site ou le quitte reçoit une notification lui demandant de pointer l’entrée ou la sortie, et un toucher enregistre le pointage. Rien n’est pointé automatiquement, et le téléphone n’envoie sa position que lorsque l’employé touche, comme tout pointage par téléphone. Activez-les dans <strong>Paramètres, Pointage</strong>, puis pour chaque employé dans sa fiche : une partie de votre équipe peut les avoir et les autres non. Chaque employé doit aussi accepter sur son téléphone. Il faut le pointage par téléphone et un site avec une adresse.",
 'faq.q31':"Si un employé oublie de pointer sa sortie, peut-il le corriger lui-même?",'faq.a31':"Oui, et c’est vous qui approuvez. L’employé signale l’heure réelle de son arrivée ou de son départ depuis la tablette de travail ou depuis son portail employé (<em>Mes heures</em>, <em>Signaler un pointage oublié</em>), jusqu’à 14 jours en arrière. Quand quelqu’un est encore pointé longtemps après son quart, il reçoit aussi un courriel avec un bouton vers ce formulaire. La demande attend dans <strong>Activité</strong> qu’un propriétaire ou un gestionnaire l’approuve; rien ne change dans les heures avant. Si un gestionnaire a déjà entré une heure pour ce quart, vous voyez les deux et choisissez laquelle garder. Le portail employé est inclus dans tous les forfaits payants (Starter et plus; les comptes gratuits l’ont pendant leur aperçu de 14 jours).",
 'help.toTitle':'Demandes de congé',
 'help.toDesc':'La page <strong>Congés</strong> regroupe les vacances, les congés de maladie et autres absences. Les employés ayant accès au portail font leurs demandes eux-mêmes et celles-ci arrivent ici avec le statut <em>En attente</em>; vous pouvez aussi ajouter une absence directement. Les congés approuvés apparaissent dans l\'horaire et au bas des rapports de paie, pour que les heures et les absences concordent sur la même période.',

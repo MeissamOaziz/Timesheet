@@ -231,6 +231,29 @@ the previous 48 hours.
   the Edit button" or "the Phone column is empty", ask about the window size, tell them to scroll the table sideways, and
   check they are on the current version.
 
+## Arrival and departure reminders (phone app, Growth and up)
+
+- What it does: in the PunchClock Crew phone app (iPhone first), an employee who arrives at or leaves a site gets a
+  notification "Clock in?" / "Clock out?". The button on the notification records the punch through the normal phone
+  punch (same rules: strict sites, duplicates, offline). Nothing is ever punched automatically. A tap on the message
+  itself only opens the app.
+- Three switches, all off by default: Settings, Clocking, "Arrival and departure reminders" (the company, Growth and up,
+  shown under phone clock-in); the employee's profile, under their phone clock-in switch (or "Turn on for everyone with
+  phone clock-in" in Settings); and the employee's own switch in the app, Account, which asks for location "Always" and
+  notifications. All three plus phone clock-in must be on.
+- "I don't get the reminder": check, in order, the company switch, the employee's switch, phone clock-in for that
+  employee, the site has an address (a site without one has nothing to watch), the plan is Growth or higher, then on the
+  phone: Account switch on, location "Always", notifications allowed. The phone watches a zone of at least 150 m around
+  the site (phones cannot notice a smaller one), so the prompt can come a little before the door or a minute late.
+- No prompt when it would make no sense: arriving while already clocked in, leaving while clocked out, the app open on
+  screen, or the same crossing again within 30 minutes. Leaving with an IN older than 16 hours gives no "Clock out?"
+  (the forgot-to-clock-out alert covers that).
+- "Clock out" tapped more than 10 minutes after leaving, or refused because the employee is already off a strict site,
+  opens "Report a missed punch" with the leaving time filled in; the manager approves it as usual.
+- Privacy answer: the phone checks the zone by itself; its location is sent only when the employee taps to punch. Our
+  topic pages' "location only at the moment of a punch" stays true.
+- Android: not yet (Google needs a separate declaration for background location). Say "iPhone first, Android later".
+
 ## GPS and geofencing (sales questions come up often)
 
 - Phone punches (employee portal, "Remote clock-in") record GPS latitude/longitude, accuracy and, when the
@@ -294,7 +317,7 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
 | Company / sites / employees / admins | 1 / 1 / 10 / 1 | 1 / 2 / 25 / 2 | 3 / 6 / 60 / 4 | unlimited / unlimited / unlimited / 6 |
 | PIN clock-in on the customer's own tablet or computer (we supply no device), dashboard and activity log, PDF reports, missed clock-out alerts | yes | yes | yes | yes |
 | Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary) | no | yes | yes | yes |
-| Lunch breaks, visitor check-in | no | no | yes | yes |
+| Lunch breaks, visitor check-in, arrival and departure reminders in the phone app | no | no | yes | yes |
 | Scheduling add-on $14.95 (shifts, holidays and the Québec holiday button, work labels, calendar sync for employees), 14-day trial | paid plans only | | | |
 
 - Every Free account previews the Starter features until **14 days after it was created, and in any case until
