@@ -27,11 +27,16 @@ const server=await new Promise(r=>{const s=createServer(async(q,res)=>{try{
 let pass=0,fail=0;
 const ok=(n,c,x='')=>{c?pass++:fail++;console.log(`  ${c?'PASS':'FAIL'}  ${n}${x?'  '+x:''}`);};
 
+// Local wall time -> ISO, the way the page computes punched_at. Fixtures must use it: a hard-coded UTC
+// instant only lines up with its punch_time on a machine in that one time zone, so the test passed on
+// a computer set to Montréal time and failed everywhere else (CI, the cloud), whatever the code did.
+const L=(d,t)=>new Date(`${d}T${t}`).toISOString();
+
 // Chantal's real shape: clocked out 08-25, nothing at all on 08-26, clocked in again 08-27 08:44.
 const HISTORY = [
-  {id:'p1',emp_id:'e1',type:'IN', punch_date:'2026-08-25',punch_time:'08:40:00',punched_at:'2026-08-25T12:40:00.000Z'},
-  {id:'p2',emp_id:'e1',type:'OUT',punch_date:'2026-08-25',punch_time:'16:30:00',punched_at:'2026-08-25T20:30:00.000Z'},
-  {id:'p3',emp_id:'e1',type:'IN', punch_date:'2026-08-27',punch_time:'08:44:00',punched_at:'2026-08-27T12:44:00.000Z'},
+  {id:'p1',emp_id:'e1',type:'IN', punch_date:'2026-08-25',punch_time:'08:40:00',punched_at:L('2026-08-25','08:40:00')},
+  {id:'p2',emp_id:'e1',type:'OUT',punch_date:'2026-08-25',punch_time:'16:30:00',punched_at:L('2026-08-25','16:30:00')},
+  {id:'p3',emp_id:'e1',type:'IN', punch_date:'2026-08-27',punch_time:'08:44:00',punched_at:L('2026-08-27','08:44:00')},
 ];
 
 async function setup(page, history=HISTORY){
@@ -120,7 +125,7 @@ for(const lang of ['en','fr']){
   ok('declining the warning writes nothing', r.inserted.length===0, r.inserted.join(' | '));
 
   // ── The check that actually protects hours still refuses: already clocked in.
-  await setup(page,[{id:'p1',emp_id:'e1',type:'IN',punch_date:'2026-08-26',punch_time:'08:00:00',punched_at:'2026-08-26T12:00:00.000Z'}]);
+  await setup(page,[{id:'p1',emp_id:'e1',type:'IN',punch_date:'2026-08-26',punch_time:'08:00:00',punched_at:L('2026-08-26','08:00:00')}]);
   await page.evaluate(()=>{window.__confirmAnswer=true;});
   await fill(page,{type:'IN',date:'2026-08-26',tin:'09:00:00'});
   await page.evaluate(()=>saveAddPunch());
@@ -130,7 +135,7 @@ for(const lang of ['en','fr']){
   ok('and it is refused, not merely confirmed away', r.confirms.length===0, r.confirms.join(' / '));
 
   // ── A pair that would swallow an existing punch is refused outright.
-  await setup(page,[{id:'p9',emp_id:'e1',type:'IN',punch_date:'2026-08-26',punch_time:'12:00:00',punched_at:'2026-08-26T16:00:00.000Z'}]);
+  await setup(page,[{id:'p9',emp_id:'e1',type:'IN',punch_date:'2026-08-26',punch_time:'12:00:00',punched_at:L('2026-08-26','12:00:00')}]);
   await fill(page,{type:'SHIFT',date:'2026-08-26',tin:'08:45:00',tout:'16:30:00'});
   await page.evaluate(()=>saveAddPunch());
   await page.waitForTimeout(150);
@@ -139,7 +144,6 @@ for(const lang of ['en','fr']){
 
   // ── Same event entered twice (a phone punch already synced, then the manager adds it by hand).
   // A same-type punch within 10 minutes AFTER the one being added is a hard stop, not a warning.
-  const L=(d,t)=>new Date(`${d}T${t}`).toISOString();     // local wall time -> ISO, like the page does
   await setup(page,[{id:'pm',emp_id:'e1',type:'IN',punch_date:'2026-08-26',punch_time:'08:05:00',punched_at:L('2026-08-26','08:05:00'),source:'mobile'}]);
   await page.evaluate(()=>{window.__confirmAnswer=true;});
   await fill(page,{type:'IN',date:'2026-08-26',tin:'08:00:00'});

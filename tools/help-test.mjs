@@ -47,8 +47,17 @@ for(const lang of ['en','fr']){
      /free plan|plan gratuit|forfait gratuit/i.test(faq.text) && /secure|sécur/i.test(faq.text));
 
   // ── the help centre absorbed them ──
-  const arts = await page.evaluate(()=>HELP_ARTICLES.length);
-  ok('help centre carries the whole knowledge base', arts===23, arts+' articles');
+  // Not an exact count: articles are added with features (23 in October, 29 by 2026-11-28), and a pinned
+  // number only ever failed for that reason. What matters is that the 23 original articles are all still
+  // there, every article is complete in both languages and none is listed twice.
+  const kb = await page.evaluate(()=>({
+    n: HELP_ARTICLES.length,
+    dupes: HELP_ARTICLES.map(a=>a.id).filter((id,i,all)=>all.indexOf(id)!==i),
+    incomplete: HELP_ARTICLES.filter(a=>!['en','fr'].every(l=>TRANSLATIONS[l][a.tk]&&TRANSLATIONS[l][a.dk]&&a.kw&&a.kw[l])).map(a=>a.id),
+  }));
+  ok('help centre carries the whole knowledge base (at least the original 23 articles)', kb.n>=23, kb.n+' articles');
+  ok('every article has its title, text and search words in English and French', kb.incomplete.length===0, kb.incomplete.join(', '));
+  ok('no article is listed twice', kb.dupes.length===0, kb.dupes.join(', '));
 
   // The article a locked-out customer needs must be findable by what they would type.
   for(const term of ['reset','kiosk','stuck','tablet']){
