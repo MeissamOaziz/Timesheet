@@ -73,6 +73,13 @@ Business**; Starter keeps the $14.95 add-on and its 14-day trial. A Starter cust
 move to Growth?": Growth is $39.49 against $34.44 for Starter plus the add-on, and adds lunch breaks, visitor check-in and
 room for 3 companies, 6 sites and 60 employees; the add-on then ends by itself at the end of the month already paid.
 
+Later on 2026-11-28 (manager accounts):
+
+| What the customer says | What changed | What to do |
+|---|---|---|
+| A manager: "Settings and Admins disappeared from my menu" | Those two menu items were shown to managers by mistake and led nowhere (a manager could never open Settings or the Admins list). They are now hidden for managers | Nothing is lost. Settings and the Admins list are for the owner and co-admins. If the manager needs them, the owner can make them a co-admin |
+| An owner: "My manager's app or page shows an error since today" / a manager sees a blank team or plan | Managers now receive only the names and plan of the owner and other admins (no email, sign-in dates or account details), and see no pending invitations or join requests | Flag POSSIBLE REGRESSION with the manager's account and the page or app screen. Their own profile, employees, punches, schedules and requests are unchanged |
+
 ## What changed on 2026-11-17 and 2026-11-18 (read first: new releases, symptoms and what to do)
 
 Many changes shipped in two days while customers were using the product. Nothing here is known to be broken, but a ticket
