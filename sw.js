@@ -2,7 +2,7 @@
 // Enables PWA installation (desktop/home screen shortcut).
 // Keeps a minimal cache so the app shell loads instantly even on slow connections.
 
-const CACHE_NAME = 'punchclock-v122';
+const CACHE_NAME = 'punchclock-v123';
 
 // Only cache the app shell — never cache API/database calls
 const PRECACHE = [

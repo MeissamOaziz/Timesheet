@@ -437,6 +437,22 @@ function stripAdminRows(rows: unknown[], sessionId: string | null, callerIsSuper
   });
 }
 
+// A manager reads the account's admins rows only for the owner's plan (what their own pages unlock) and for names.
+// Until 2026-11-28 they got every column of the owner's and the other admins' rows: email, last login, sign-up
+// source, newsletter status, notification settings. Now every row but their own keeps only these columns.
+const MANAGER_VISIBLE_ADMIN_COLS = ['id', 'name', 'first_name', 'last_name', 'role', 'status', 'parent_admin_id',
+  'plan', 'extra_seats', 'scheduling_addon', 'scheduling_trial_ends_at', 'created_at'];
+function managerAdminRows(rows: unknown[], selfId: string): unknown[] {
+  return rows.map(row => {
+    if (typeof row !== 'object' || row === null) return row;
+    const r = row as Record<string, unknown>;
+    if (r['id'] === selfId) return r;
+    const out: Record<string, unknown> = {};
+    for (const k of MANAGER_VISIBLE_ADMIN_COLS) if (k in r) out[k] = r[k];
+    return out;
+  });
+}
+
 // A request with no session may look an admin up before login (the sign-in, set-password and invitation
 // screens, and the registration e-mail check). It used to get the whole row. Now: a lookup by e-mail
 // learns only that the address exists, a lookup by id gets the handful of columns the sign-in screens
@@ -1403,6 +1419,9 @@ async function managerScopeViolation(
 const MANAGER_READ_SCOPED = new Set([
   'punches', 'employees', 'time_off', 'missed_punch_requests', 'shifts', 'availability', 'visitors', 'employee_portal', 'kiosk_devices',
   'report_recipients', 'manager_sites', 'holidays', 'sites', 'companies', 'work_labels',
+  // 2026-11-28: invitations carry each pending invitation's token and email, join requests the owner's email.
+  // Both belong to the admin-only Admins tab, so a manager reads none (managerReadScope's default: no rows).
+  'invitations', 'join_requests',
 ]);
 const MATCH_NOTHING = 'id=eq.00000000-0000-0000-0000-000000000000';
 
@@ -2104,7 +2123,9 @@ Deno.serve(async (req: Request) => {
   if (!action && (typeof table !== 'string' || !TABLE_NAME_RE.test(table))) return errResp('Invalid table', 400);
   // A literal '#' ends the URL's query, so everything appended after it (the tenant scope!) would
   // be dropped from the upstream request. Control characters have no place in a filter either.
-  if (typeof filter !== 'string' || filter.length > 8000 || /[#\u0000-\u001f\u007f]/.test(filter)) {
+  // PostgREST also splits the query on ';' (2026-11-28): a raw ';' let a caller add a second select= that wins over ours,
+  // renaming hidden columns past every strip and allowlist. Values that need one are sent encoded (%3B), which is safe.
+  if (typeof filter !== 'string' || filter.length > 8000 || /[#;\u0000-\u001f\u007f]/.test(filter)) {
     return errResp('Invalid filter', 400);
   }
   filter = sanitizeSelect(filter);
@@ -2537,6 +2558,22 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // A manager's read of admins may filter and sort only on the columns they are allowed to see. Otherwise
+  // "id=eq.<owner>&email=like.a*" answers yes or no about a column the response hides (2026-11-28).
+  if (caller && caller.role === 'manager' && method === 'GET' && table === 'admins') {
+    const okKey = new Set([...MANAGER_VISIBLE_ADMIN_COLS, 'select', 'limit', 'offset', 'order']);
+    for (const part of filter.split('&').filter(Boolean)) {
+      const eqAt = part.indexOf('=');
+      const key = (eqAt < 0 ? part : part.slice(0, eqAt)).trim();
+      const val = eqAt < 0 ? '' : part.slice(eqAt + 1);
+      const orderBad = key === 'order' && val.split(',').some(o => !MANAGER_VISIBLE_ADMIN_COLS.includes(o.split('.')[0].trim()));
+      if (!okKey.has(key) || orderBad) {
+        logAudit(authedAdminId, 'role_read_blocked', table, method, key.slice(0, 60));
+        return errResp('Forbidden', 403);
+      }
+    }
+  }
+
   // ── Per-tenant scoping (reads + updates + deletes) ───────────────────────
   // Narrow GET/PATCH/DELETE to the caller's own tenant rows so a logged-in admin cannot read
   // or modify another tenant's data. Narrowing is safe-by-design: a legitimate op still matches
@@ -2658,6 +2695,9 @@ Deno.serve(async (req: Request) => {
     if (table === 'admins' && Array.isArray(data)) {
       data = stripAdminRows(data, authedAdminId, caller?.role === 'super_admin');
       if (!authedAdminId) data = preAuthAdminRows(data, filter);
+      // Deny by default: only owners, co-admins (role 'admin') and super admins get other people's full rows.
+      // GET only, because a manager may write nothing but their own row (roleViolation).
+      else if (method === 'GET' && caller?.role !== 'admin' && caller?.role !== 'super_admin') data = managerAdminRows(data, authedAdminId);
     }
     if (table === 'employee_portal' && Array.isArray(data)) {
       data = stripPortalRows(data);

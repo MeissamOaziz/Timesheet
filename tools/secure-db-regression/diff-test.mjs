@@ -290,7 +290,7 @@ function makeFetch() {
     if (t === 'audit_log' && method === 'GET' && p.q.has('event')) return j((p.q.get('filter') || '').includes(E_LOCKED) ? [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }] : (p.q.get('filter') || '').includes(E_THROTTLED) ? [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] : []);
     // ---- rows for the notify / period-summary / survey / role cases (added 2026-11-01) ----
     if (t === 'admins' && method === 'GET' && (p.q.has('marker') || (p.q.get('select') || '').includes('stripe_customer_id'))) {
-      return j([{ id: 'a1', name: 'N', email: 'o@x.ca', password: 'H', invite_token: 'T', invite_expires_at: FUTURE, onboarding_emails_sent: 3, stripe_customer_id: 'cus', stripe_subscription_id: 'sub', unsub_token: 'u' },
+      return j([{ id: 'a1', name: 'N', email: 'o@x.ca', plan: 'starter', extra_seats: 2, last_login: 'L', signup_utm_source: 'g', newsletter_status: 'sub', password: 'H', invite_token: 'T', invite_expires_at: FUTURE, onboarding_emails_sent: 3, stripe_customer_id: 'cus', stripe_subscription_id: 'sub', unsub_token: 'u' },
         { id: 'a2', name: 'M', email: 'm@x.ca', password: 'H', invite_token: 'T2', onboarding_emails_sent: 1, stripe_customer_id: 'cus2', unsub_token: 'u2' }]);
     }
     if (t === 'admins' && method === 'GET' && /^id,role,parent_admin_id/.test(p.q.get('select') || '')) {
@@ -934,6 +934,27 @@ const cases = [
     r => r.status === 200 && !('stripe_customer_id' in r.obj.find(x => x.id === 'a2'))),
   R('admins-out', 'super admin keeps the billing ids on every account row (the Accounts tab needs them) but still no password, token or unsubscribe link', { table: 'admins', method: 'GET', filter: 'marker=eq.1', ...sup },
     r => r.status === 200 && r.obj.length === 2 && r.obj.every(x => !('password' in x) && !('invite_token' in x) && !('unsub_token' in x && x.id === 'a2')) && r.obj.find(x => x.id === 'a2').stripe_customer_id === 'cus2' && r.obj.find(x => x.id === 'a1').stripe_subscription_id === 'sub'),
+  // ---- a manager reads other admins' rows cut to names and the owner's plan (added 2026-11-28) ----
+  R('mgr-admins', 'manager: the owner row keeps only names and plan fields', { table: 'admins', method: 'GET', filter: 'select=id,name,email,plan,stripe_customer_id', ...mgr },
+    r => { if (r.status !== 200) return false; const o = r.obj.find(x => x.id === 'a1'); return !!o && o.plan === 'starter' && o.extra_seats === 2 && o.name === 'N' && Object.keys(o).every(k => ['id', 'name', 'first_name', 'last_name', 'role', 'status', 'parent_admin_id', 'plan', 'extra_seats', 'scheduling_addon', 'scheduling_trial_ends_at', 'created_at'].includes(k)); }),
+  R('mgr-admins', 'manager: their own row keeps its email (still no password or token)', { table: 'admins', method: 'GET', filter: 'select=id,name,email,plan,stripe_customer_id', ...mgr },
+    r => { const m = r.status === 200 && r.obj.find(x => x.id === 'a2'); return !!m && m.email === 'm@x.ca' && !('password' in m) && !('invite_token' in m); }),
+  R('mgr-admins', 'co-admin still gets the owner email', { table: 'admins', method: 'GET', filter: 'marker=eq.1', sessionToken: 'tokCoAdmin' },
+    r => r.status === 200 && r.obj.find(x => x.id === 'a1')?.email === 'o@x.ca'),
+  R('mgr-admins', 'owner still gets the team emails', { table: 'admins', method: 'GET', filter: 'marker=eq.1', ...own },
+    r => r.status === 200 && r.obj.find(x => x.id === 'a2')?.email === 'm@x.ca' && r.obj.find(x => x.id === 'a1')?.last_login === 'L'),
+  R('mgr-admins', 'a raw ; in the filter is refused before any upstream call (anon)', { table: 'admins', method: 'GET', filter: 'email=eq.o@x.ca;select=email:password' }, r => r.status === 400 && r.calls.length === 0),
+  R('mgr-admins', 'a raw ; in the filter is refused (manager, alias select)', { table: 'admins', method: 'GET', filter: 'id=eq.a1;select=id,name:email', ...mgr }, r => r.status === 400 && !r.calls.some(c => c.startsWith('GET /rest/v1/admins?'))),
+  R('mgr-admins', 'a raw ; in the filter is refused (owner, any table)', { table: 'punches', method: 'GET', filter: 'punch_date=gte.2026-11-01;limit=5', ...own }, r => r.status === 400),
+  R('mgr-admins', 'manager may not filter admins on a hidden column', { table: 'admins', method: 'GET', filter: 'id=eq.a1&email=like.a*', ...mgr }, r => r.status === 403 && !r.calls.some(c => c.startsWith('GET /rest/v1/admins?') && c.includes('email=like'))),
+  R('mgr-admins', 'manager may not filter admins with an encoded hidden column name', { table: 'admins', method: 'GET', filter: 'id=eq.a1&%65mail=like.a*', ...mgr }, r => r.status === 403),
+  R('mgr-admins', 'manager may not sort admins on a hidden column', { table: 'admins', method: 'GET', filter: 'order=email.asc', ...mgr }, r => r.status === 403),
+  R('mgr-admins', 'manager may not use or= on admins', { table: 'admins', method: 'GET', filter: 'or=(email.like.a*,id.eq.a1)', ...mgr }, r => r.status === 403),
+  R('mgr-admins', 'manager still reads the owner plan the way the page asks', { table: 'admins', method: 'GET', filter: 'id=eq.a1&select=id,name,email,plan,extra_seats,scheduling_addon,scheduling_trial_ends_at,created_at', ...mgr }, r => r.status === 200),
+  R('mgr-admins', 'manager reads no invitations', { table: 'invitations', method: 'GET', filter: 'status=eq.pending', ...mgr }, r => r.status === 200 && r.calls.some(c => c.startsWith('GET /rest/v1/invitations?') && /id=eq\.00000000-0000-0000-0000-000000000000/.test(c))),
+  R('mgr-admins', 'manager reads no join requests', { table: 'join_requests', method: 'GET', filter: 'status=eq.pending', ...mgr }, r => r.status === 200 && r.calls.some(c => c.startsWith('GET /rest/v1/join_requests?') && /id=eq\.00000000-0000-0000-0000-000000000000/.test(c))),
+  R('mgr-admins', 'owner invitations are not narrowed', { table: 'invitations', method: 'GET', filter: 'status=eq.pending', ...own }, r => r.status === 200 && !r.calls.some(c => c.startsWith('GET /rest/v1/invitations?') && /id=eq\.00000000/.test(c))),
+  R('mgr-admins', 'owner may still filter admins by email', { table: 'admins', method: 'GET', filter: 'email=eq.m@x.ca&status=neq.suspended', ...own }, r => r.status === 200),
   // ---- the pre-login admin lookup ----
   R('preauth', 'anon: by e-mail only says the address exists', { table: 'admins', method: 'GET', filter: 'email=eq.o@x.ca&select=stripe_customer_id' }, r => r.status === 200 && r.obj.every(x => Object.keys(x).join() === 'email')),
   R('preauth', 'anon: by id gives only the sign-in columns', { table: 'admins', method: 'GET', filter: 'id=eq.a1&select=id,name,email,role,plan,status,parent_admin_id,extra_seats,stripe_customer_id,stripe_subscription_id,scheduling_addon' },
