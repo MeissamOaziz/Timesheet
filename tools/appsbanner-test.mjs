@@ -1,6 +1,7 @@
 // "Phone apps are on the way" (owner, 2026-11-28): the home page's apps section and the Growth and Business pricing
 // cards for visitors, a notice on the dashboard for owners and co-admins. The plan it names is a promise to customers, so the exact text is pinned here in both languages:
-// planned for January 2027 (a month, never a day), included with Growth and Business, nothing about Starter or Free.
+// coming soon with no date or month anywhere (owner, 2026-11-28), included with Growth and Business, nothing about
+// Starter or Free.
 // The network is stubbed: nothing real is contacted.
 //   node tools/appsbanner-test.mjs [folder-for-screenshots]
 import { chromium } from 'playwright';
@@ -58,8 +59,8 @@ const signIn = (page, sess) => page.evaluate((s) => { Sess.set(s, false); C.comp
 const visible = (page, id) => page.evaluate((id) => { const e = document.getElementById(id); return !!e && e.style.display !== 'none' && e.offsetParent !== null; }, id);
 const text = (page, id) => page.evaluate((id) => document.getElementById(id).innerText.replace(/\s+/g, ' ').trim(), id);
 const WORDING = {
-  en: /^Our iPhone and Android apps are on the way, planned for January 2027\. They will be included with the Growth and Business plans\. Hide$/,
-  fr: /^Nos applications pour iPhone et Android arrivent : la sortie est prévue pour janvier 2027\. Elles seront incluses dans les forfaits Croissance et Entreprise\. Masquer$/,
+  en: /^Our iPhone and Android apps are coming soon\. They will be included with the Growth and Business plans\. Hide$/,
+  fr: /^Nos applications pour iPhone et Android arrivent bientôt\. Elles seront incluses dans les forfaits Croissance et Entreprise\. Masquer$/,
 };
 
 for (const lang of ['en', 'fr']) {
@@ -110,13 +111,22 @@ for (const lang of ['en', 'fr']) {
   await page.evaluate((l) => { setLang(l); showLanding(); }, lang);
   const cards = await page.evaluate(() => [...document.querySelectorAll('.price-card')].map((c) => ({
     name: c.querySelector('.price-name').getAttribute('data-i18n'), lines: [...c.querySelectorAll('.price-features li')].map((li) => li.innerText.trim()) })));
-  const line = lang === 'fr' ? 'Applications iPhone et Android (sortie prévue en janvier 2027)' : 'iPhone and Android apps (planned for January 2027)';
+  const line = lang === 'fr' ? 'Applications iPhone et Android (à venir)' : 'iPhone and Android apps (coming soon)';
   const has = (n) => { const c = cards.find((c) => c.name === n); return !!c && c.lines.includes(line); };
   const mentions = (n) => { const c = cards.find((c) => c.name === n); return !c || c.lines.some((l) => /iPhone|Android/i.test(l)); };
   ok(`${lang}: the four plan cards are there`, ['plan.free', 'plan.starter', 'plan.growth', 'plan.business'].every((n) => cards.some((c) => c.name === n)), cards.map((c) => c.name).join(' '));
-  ok(`${lang}: Growth and Business list the apps, with the planned month`, has('plan.growth') && has('plan.business'), JSON.stringify(cards.filter((c) => /growth|business/.test(c.name))));
+  ok(`${lang}: Growth and Business list the apps as coming soon`, has('plan.growth') && has('plan.business'), JSON.stringify(cards.filter((c) => /growth|business/.test(c.name))));
   ok(`${lang}: Free and Starter do not mention them`, !mentions('plan.free') && !mentions('plan.starter'));
   ok(`${lang}: no page errors`, st.errs.length === 0, st.errs.join(' / '));
+  await ctx.close();
+}
+
+console.log('\n── no date anywhere ──');
+{
+  const { page, ctx } = await open();
+  const dated = await page.evaluate(() => ['en', 'fr'].flatMap((l) => Object.entries(TRANSLATIONS[l])
+    .filter(([k, v]) => /^(apps\.|land\.apps|land\.f\.apps|faq\.[qa]32)/.test(k) && /20\d\d|January|janvier|winter|hiver/i.test(v)).map(([k]) => l + ':' + k)));
+  ok('no string about the apps carries a year, a month or a season', dated.length === 0, dated.join(', '));
   await ctx.close();
 }
 

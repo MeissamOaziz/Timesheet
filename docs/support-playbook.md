@@ -120,9 +120,11 @@ the previous 48 hours.
   up, or one of those two switches being off.
 - Phone apps (owner's answer, 2026-11-23). Nothing is in the App Store or Google Play yet, but when someone asks
   "is there an app?" or "is one coming?", the answer is YES, one is coming: we are building two apps, one for
-  employees (clock in and out, hours, schedule, time off) and one for owners and managers, and we plan to
-  release both on the App Store and Google Play in January 2027. Say "planned for January 2027", never a
-  day, and never promise a feature of the apps that the website does not already have. Then say what works
+  employees (clock in and out, hours, schedule, time off) and one for owners and managers, and both will be
+  released on the App Store and Google Play. Say "coming soon" and nothing more about when (owner, 2026-11-28: no
+  date and no month, to customers or in public; this replaces "planned for January 2027"). If someone asks when,
+  the answer is that there is no date to give yet and we will announce it. Never promise a feature of the apps
+  that the website does not already have. Then say what works
   today: everything runs in the browser, employees clock in from their own phone through the employee portal
   (Starter and up), and the page can be added to the phone's home screen. Their account, employees and hours
   will carry over to the apps; nothing to redo. Do not answer only "no app": that reads as a dead end.
