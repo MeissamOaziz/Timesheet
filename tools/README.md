@@ -14,8 +14,8 @@ node check.mjs kiosk portal      # only test files whose name contains "kiosk" o
   as the last line and exit non-zero on failure, like the existing ones.
 - `check-cache-version.mjs` fails when a file the service worker precaches (`index.html`,
   `manifest.json`) changed without a higher `CACHE_NAME` in `sw.js`.
-- `KNOWN_FAILURES` in `check.mjs` lists the tests that were already failing when the runner was added.
-  The run fails if one of them gets worse or better, so the list can only shrink.
+- Every suite must pass: `KNOWN_FAILURES` in `check.mjs` has been empty since 2026-11-28. Do not add to it to get a
+  change through; fix the code or the test.
 - `entitlement-test.mjs` and `map-test.mjs` load Leaflet from cdnjs.cloudflare.com, as the app does.
   They fail where that host is blocked; the runner says so.
 - `walkthrough-test.mjs` opens every sidebar page in demo mode, in English and French, on a desktop and a phone,

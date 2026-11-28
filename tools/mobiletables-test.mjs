@@ -54,10 +54,13 @@ for(const lang of ['en','fr']){
   const rep = await visibleText(page,'#reportCardsContainer');
   ok('report results have visible cards on a phone', !!rep && rep.length>40, (rep||'(blank)').slice(0,70));
 
-  // Time off — seed one row and render.
+  // Time off — seed one row and render. The row is dated from today: the list opens on "Upcoming",
+  // so a fixed date (it was 2026-09-01 to 09-05) drops out of the list once it has passed and the
+  // check then failed for that reason alone, from September on.
   await page.evaluate(()=>{
+    const day=n=>new Date(Date.now()+n*864e5).toLocaleDateString('en-CA');
     _timeOff=[{id:'to1',emp_id:C.employees[0].id,emp_name:C.employees[0].name,kind:'vacation',
-               start_date:'2026-09-01',end_date:'2026-09-05',hours_per_day:8,status:'approved',
+               start_date:day(30),end_date:day(34),hours_per_day:8,status:'approved',
                company_id:C.companies[0].id}];
     renderTimeOff();
   });

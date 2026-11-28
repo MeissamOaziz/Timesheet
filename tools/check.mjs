@@ -21,9 +21,8 @@ const TEST_TIMEOUT_MS = 6 * 60 * 1000;
 // (it got worse) or FEWER (it got better: lower the number, or delete the entry at zero), so the
 // list can only shrink. Do not add to it to get a change through; fix the code or the test.
 const KNOWN_FAILURES = {
-  'addpunch-test.mjs': { failed: 4, why: 'a second IN while clocked in is confirmed instead of refused (EN and FR)' },
-  'help-test.mjs': { failed: 2, why: 'expects 23 help articles; the help centre has 29 (EN and FR)' },
-  'mobiletables-test.mjs': { failed: 2, why: 'time off list: no .mcards container inside #toListWrap on a phone' },
+  // Empty since 2026-11-28: the three suites listed here at first (addpunch, help, mobiletables) were test
+  // defects (a time-zone-bound fixture, a pinned article count, a fixed date that had passed), all fixed.
 };
 
 // Tests whose pages need a library from the public CDN the app itself uses. Where that host is
