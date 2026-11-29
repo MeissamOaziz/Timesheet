@@ -2183,7 +2183,7 @@ function zonedTimeToUtcIso(date: string, time: string, tz: string): string | nul
 // on every call, so a removed manager or a downgraded account loses the watch at once. Managers only ever see and decide
 // what is at their own sites. Phone actions (sessionToken): watch_issue, watch_status, watch_signout, follows_get,
 // follows_set. The two tables are deliberately NOT in APP_TABLES: these actions are the only way to them.
-// Plans: the watch from Starter up (never Free, preview or not); punch notifications (follows) from Growth up.
+// Plans (owner, 2026-11-29): the watch and punch notifications (follows) from Growth up. Free and Starter are refused.
 const WATCH_ACTIONS = new Set(['watch_whos_in', 'watch_requests', 'watch_decide', 'watch_signout']);
 const WATCH_PHONE_ACTIONS = new Set(['watch_issue', 'watch_status', 'watch_signout', 'follows_get', 'follows_set']);
 const WATCH_TOKEN_RE = /^[0-9a-f]{64}$/;
@@ -2276,7 +2276,7 @@ async function watchTokenAction(action: string, watchToken: string, rawBody: unk
     return jsonResp({ ok: true });
   }
   const person = await watchPerson(sess.admin_id);
-  if (!person || person.rank < 1) return watchNo('Unauthorized', 401);
+  if (!person || person.rank < 2) return watchNo('Unauthorized', 401);
   const c = person.caller;
   const sc = await watchScope(c);
   const b = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as Record<string, unknown>;
@@ -2400,7 +2400,7 @@ async function watchDecide(
 }
 
 // Phone side: a full admin session (sessionToken). Signing the watch out needs nothing more; the rest needs an active
-// owner, co-admin or manager on Starter or up, and follows need Growth or up to turn ON (turning off always works).
+// owner, co-admin or manager on Growth or up (turning a follow off always works).
 async function watchPhoneAction(action: string, caller: Caller | null, sessionToken: string | null, rawBody: unknown): Promise<Response> {
   if (!caller || !sessionToken) return watchNo('Unauthorized', 401);
   const b = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as Record<string, unknown>;
@@ -2410,7 +2410,8 @@ async function watchPhoneAction(action: string, caller: Caller | null, sessionTo
   }
   const person = await watchPerson(caller.adminId);
   if (!person) return watchNo('Forbidden', 403);
-  if (person.rank < 1) return watchNo('plan', 402);
+  // Turning a follow OFF is never refused for the plan (an account that moved down can still tidy up).
+  if (person.rank < 2 && !(action === 'follows_set' && b.on === false)) return watchNo('plan', 402);
   const c = person.caller;
 
   if (action === 'watch_issue') {

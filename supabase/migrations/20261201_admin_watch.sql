@@ -110,8 +110,8 @@ begin
      or v_owner.role is distinct from 'admin' then
     return query select 'forbidden'::text, null::text, null::timestamptz; return;
   end if;
-  -- Starter and up (comped accounts carry 'unlimited'); never Free, preview or not.
-  if coalesce(public.admin_plan_rank(v_me.id), 0) < 1 then
+  -- Growth and up (comped accounts carry 'unlimited'); never Free or Starter (owner, 2026-11-29).
+  if coalesce(public.admin_plan_rank(v_me.id), 0) < 2 then
     return query select 'plan'::text, null::text, null::timestamptz; return;
   end if;
 
