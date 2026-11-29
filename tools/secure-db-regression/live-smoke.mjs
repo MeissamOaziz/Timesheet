@@ -78,5 +78,21 @@ sig['trial, no session'] = { status: r.status };
 // A session-less call to the action this work adds must be refused (404/400 before, 401 after)
 r = await sdb({ action: 'send_email', body: { type: 'schedule' } });
 sig['send_email, no session'] = { status: r.status };
+// Admin watch (2026-11-28): refusals only, with made-up tokens (400 "Unknown action" before the deploy; 401/403 after).
+const FAKE_WATCH = '0'.repeat(64);
+r = await sdb({ table: 'punches', method: 'GET', filter: 'limit=1', watchToken: FAKE_WATCH });
+sig['watch token on a table read'] = { status: r.status, leaked: Array.isArray(r.body) && r.body.length > 0 };
+r = await sdb({ action: 'watch_whos_in', watchToken: FAKE_WATCH });
+sig['watch_whos_in, unknown watch token'] = { status: r.status };
+r = await sdb({ action: 'watch_whos_in', watchToken: FAKE_WATCH, sessionToken: 'x' });
+sig['watch token + session token'] = { status: r.status };
+r = await sdb({ action: 'send_email', watchToken: FAKE_WATCH, body: { type: 'schedule' } });
+sig['watch token on a non-watch action'] = { status: r.status };
+r = await sdb({ action: 'watch_issue' });
+sig['watch_issue, no session'] = { status: r.status };
+r = await sdb({ action: 'follows_set', body: { employee_id: '00000000-0000-0000-0000-000000000000', on: true } });
+sig['follows_set, no session'] = { status: r.status };
+r = await sdb({ table: 'admin_watch_sessions', method: 'GET', filter: 'limit=1' });
+sig['anon read admin_watch_sessions'] = { status: r.status, leaked: Array.isArray(r.body) && r.body.length > 0 };
 
 console.log(JSON.stringify(sig, null, 1));
