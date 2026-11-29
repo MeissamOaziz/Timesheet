@@ -101,12 +101,17 @@ for (const lang of ['en','fr']) {
   ok('print media shows the sheet and hides the app',
      vis.sheet!=='none' && vis.app==='none', `sheet:${vis.sheet} app:${vis.app}`);
 
-  await page.pdf({ path:`../assets/screenshots/_pincards-${lang}.pdf`, format:'A4' }).catch(e=>console.log('  pdf:',e.message));
-  await page.emulateMedia({ media:'screen' });
-  await page.evaluate(()=>document.body.classList.remove('printing-pins'));
-
   ok('no page errors', errs.length===0, errs.join(' / '));
-  await page.close();
+
+  // The PDF is a screenshot for people, not a check. On some machines Chromium's print crashes the page
+  // ("Printing failed", then "Target crashed"), so nothing touches the page after a failed print.
+  const printed = await page.pdf({ path:`../assets/screenshots/_pincards-${lang}.pdf`, format:'A4' })
+    .then(()=>true, e=>{ console.log('  pdf not saved (not a check):', e.message); return false; });
+  if (printed) {
+    await page.emulateMedia({ media:'screen' });
+    await page.evaluate(()=>document.body.classList.remove('printing-pins'));
+  }
+  await page.close().catch(()=>{});
 }
 await browser.close(); server.close();
 console.log(`\n${pass} passed, ${fail} failed`);
