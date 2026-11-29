@@ -8,7 +8,8 @@
 // this is push's equivalent of Resend.
 // JWT verification: OFF — called server-to-server from other edge functions (service role),
 // never directly by a client. The gate is in code: the bearer must be the service-role key or
-// the cron secret (see isAuthorised below); anything else gets 401 before any work.
+// the cron secret (see isAuthorised below), or for mode punch_event only the trigger's punch_push_secret; anything else
+// gets 401 before any work.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -47,13 +48,33 @@ async function loadCronSecret(): Promise<string> {
   } catch (_e) { /* fail closed */ }
   return _cronSecret;
 }
-async function isAuthorised(req: Request): Promise<boolean> {
+// The punches trigger's own secret (internal_secrets 'punch_push_secret', 2026-11-28). It travels through pg_net's queue,
+// so it is worth less than the cron secret: it is accepted for mode punch_event and nothing else.
+let _punchSecret = '';
+async function loadPunchSecret(): Promise<string> {
+  if (_punchSecret) return _punchSecret;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_secrets?key=eq.punch_push_secret&select=value`, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+    });
+    if (r.ok) {
+      const rows = await r.json();
+      const v = rows?.[0]?.value;
+      if (typeof v === 'string' && v.length >= 32) _punchSecret = v;
+    }
+  } catch (_e) { /* fail closed */ }
+  return _punchSecret;
+}
+// 'full' = service key or cron secret (everything, as before); 'punch' = the trigger's secret (punch_event only).
+async function isAuthorised(req: Request): Promise<'full' | 'punch' | null> {
   const m = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get('authorization') || '');
-  if (!m) return false;
+  if (!m) return null;
   const tok = m[1];
-  if (SERVICE_KEY && safeEq(tok, SERVICE_KEY)) return true;
+  if (SERVICE_KEY && safeEq(tok, SERVICE_KEY)) return 'full';
   const cs = await loadCronSecret();
-  return cs !== '' && safeEq(tok, cs);
+  if (cs !== '' && safeEq(tok, cs)) return 'full';
+  const ps = await loadPunchSecret();
+  return ps !== '' && safeEq(tok, ps) ? 'punch' : null;
 }
 function unauthorizedResponse(cors: Record<string, string>): Response {
   return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -109,6 +130,7 @@ async function adminTokens(adminIds: string[]): Promise<string[]> {
 // An old punch (an approved missed punch from last week, a late sync) is not announced as if it had just happened.
 const PUNCH_PUSH_PER_ADMIN_HOUR = 60;
 const PUNCH_PUSH_MAX_AGE_MS = 6 * 3600 * 1000;
+const PUNCH_PUSH_MAX_AHEAD_MS = 5 * 60 * 1000;   // a punch dated in the future (clock skew, a typed date) is not announced
 const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 async function restRows(path: string): Promise<any[] | null> {
   try {
@@ -131,7 +153,9 @@ async function punchEvent(punchId: unknown): Promise<Response> {
   if (!p || !PLAIN_ID.test(String(p.emp_id ?? '')) || !PLAIN_ID.test(String(p.company_id ?? ''))) return json({ ok: true, sent: 0 });
   if (p.type !== 'IN' && p.type !== 'OUT') return json({ ok: true, sent: 0 });
   const at = p.punched_at ? Date.parse(p.punched_at) : NaN;
-  if (!Number.isFinite(at) || Date.now() - at > PUNCH_PUSH_MAX_AGE_MS) return json({ ok: true, sent: 0, note: 'not a recent punch' });
+  if (!Number.isFinite(at) || Date.now() - at > PUNCH_PUSH_MAX_AGE_MS || at - Date.now() > PUNCH_PUSH_MAX_AHEAD_MS) {
+    return json({ ok: true, sent: 0, note: 'not a recent punch' });
+  }
 
   const follows = (await restRows(`admin_punch_follows?employee_id=eq.${p.emp_id}&select=admin_id&order=admin_id.asc&limit=1000`)) || [];
   const followerIds = [...new Set(follows.map((f) => f.admin_id).filter((a) => typeof a === 'string' && UUID_RE.test(a)))];
@@ -159,11 +183,17 @@ async function punchEvent(punchId: unknown): Promise<Response> {
       : new Set();
     eligible = eligible.filter((a) => a.role !== 'manager' || assigned.has(a.id));
   }
-  // At most 60 an hour per admin (one audit row per admin per push sent).
-  const since = new Date(Date.now() - 3600 * 1000).toISOString();
-  const counts = await Promise.all(eligible.map((a) =>
-    restRows(`audit_log?admin_id=eq.${a.id}&event=eq.punch_push&at=gte.${encodeURIComponent(since)}&select=id&limit=${PUNCH_PUSH_PER_ADMIN_HOUR}`)));
-  eligible = eligible.filter((_, i) => counts[i] !== null && counts[i]!.length < PUNCH_PUSH_PER_ADMIN_HOUR);
+  if (!eligible.length) return json({ ok: true, sent: 0 });
+  // At most 60 an hour per admin (PUNCH_PUSH_PER_ADMIN_HOUR, enforced in admin_punch_push_claim): the database writes one
+  // audit row per admin FIRST, under a per-admin lock, then answers which admins are still at or under the cap.
+  const claimRes = await rest('rpc/admin_punch_push_claim', {
+    method: 'POST', body: JSON.stringify({ p_admin_ids: eligible.map((a) => a.id), p_punch: punchId }),
+  }).catch(() => null);
+  const claimed = claimRes && claimRes.ok ? await claimRes.json().catch(() => null) : null;
+  if (!Array.isArray(claimed)) return json({ ok: false, error: 'Could not check the notification limit' }, 503);
+  const allowed = new Set(claimed.map((x: unknown) => (x && typeof x === 'object' ? (x as Record<string, unknown>).admin_punch_push_claim : x))
+    .filter((x): x is string => typeof x === 'string'));
+  eligible = eligible.filter((a) => allowed.has(a.id));
   if (!eligible.length) return json({ ok: true, sent: 0 });
 
   let siteName = '';
@@ -187,11 +217,6 @@ async function punchEvent(punchId: unknown): Promise<Response> {
       const r = await sendToTokens(tokens, title, line(fr), { type: 'punch', v: 1 });
       sent += r.sent; failed += r.errors.length;
     }
-    // Counted whether or not the admin has a device registered right now: the limit is on what we try to send.
-    await rest('audit_log', {
-      method: 'POST', headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify(group.map((id) => ({ admin_id: id, event: 'punch_push', table_name: 'punches', filter: `id=eq.${punchId}` }))),
-    }).catch(() => null);
   }
   return json({ ok: true, sent, failed });
 }
@@ -221,7 +246,8 @@ async function sendToTokens(tokens: string[], title: string, body: string, data?
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (!(await isAuthorised(req))) return unauthorizedResponse(CORS);
+  const auth = await isAuthorised(req);
+  if (!auth) return unauthorizedResponse(CORS);
 
   let body: Partial<PushRequest> & { action?: string };
   try {
@@ -229,6 +255,8 @@ Deno.serve(async (req) => {
   } catch {
     return new Response(JSON.stringify({ ok: false, error: 'Invalid request body' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
   }
+  // The trigger's secret runs punch_event and nothing else (no probe, no test, no free-form push).
+  if (auth === 'punch' && (body as { mode?: unknown }).mode !== 'punch_event') return unauthorizedResponse(CORS);
 
   // Harmless probe so a deployment can be verified without contacting Expo or any device.
   if (body.action === 'auth_probe') {

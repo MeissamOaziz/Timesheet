@@ -171,7 +171,13 @@ const scopeRows = {
 // g1: a Growth owner (rank 2). wX: suspended. wR: has used up its decisions.
 const W = (ch) => ch.repeat(64);
 const watchTokens = { [W('a')]: { admin: 'a1' }, [W('b')]: { admin: 'a2' }, [W('c')]: { admin: 'b1' }, [W('d')]: { admin: 'a1', expired: true },
-  [W('e')]: { admin: 'sa' }, [W('1')]: { admin: 'wX' }, [W('2')]: { admin: 'wR' }, [W('3')]: { admin: 'wS' }, [W('4')]: { admin: 'g1' } };
+  [W('e')]: { admin: 'sa' }, [W('1')]: { admin: 'wX' }, [W('2')]: { admin: 'wR' }, [W('3')]: { admin: 'wS' }, [W('4')]: { admin: 'g1' },
+  // F5: the database cannot answer: the token lookup (5), the admin row (6), the plan (7), the companies (8). 503, never 401.
+  [W('6')]: { admin: 'wU' }, [W('7')]: { admin: 'wP' }, [W('8')]: { admin: 'wC' } };
+for (const id of ['wU', 'wP', 'wC']) admins[id] = { id, parent_admin_id: null, role: 'admin', status: 'active' };
+sessions.tokWP = 'wP';
+// a5 (co-admin) follows 25 employees of its own account; a2 (manager of s1) follows one at s2, which must be pruned
+for (let i = 0; i < 25; i++) empRows['f' + i] = { id: 'f' + i, company_id: 'c1', site_id: 's1' };
 admins.wS = { id: 'wS', parent_admin_id: null, role: 'admin', status: 'active' }; sessions.tokWS = 'wS'; companiesOf.wS = ['cWS'];
 admins.wX = { id: 'wX', parent_admin_id: null, role: 'admin', status: 'suspended' };
 admins.wR = { id: 'wR', parent_admin_id: null, role: 'admin', status: 'active' }; companiesOf.wR = ['c1'];
@@ -222,9 +228,9 @@ function makeFetch() {
       if (p.name === 'rpc/_resolve_portal_session') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_token === 'ptokE1' ? E_OWN : b.p_token === 'ptokOther' ? E_OTHER : null); }
       if (p.name === 'rpc/has_paid_features') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_admin !== 'b1'); }
       if (p.name === 'rpc/company_has_paid_features') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_company !== 'c9'); }
-      if (p.name === 'rpc/admin_plan_rank') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_admin === 'b1' ? 0 : b.p_admin === 'wS' ? 1 : b.p_admin === 'g1' ? 2 : 3); }
+      if (p.name === 'rpc/admin_plan_rank') { let b = {}; try { b = JSON.parse(init.body); } catch { } if (b.p_admin === 'wP') return j({ message: 'unavailable' }, 503); return j(b.p_admin === 'b1' ? 0 : b.p_admin === 'wS' ? 1 : b.p_admin === 'g1' ? 2 : 3); }
       // ---- admin Apple Watch (added 2026-11-28) ----
-      if (p.name === 'rpc/_admin_watch_session_lookup') { let b = {}; try { b = JSON.parse(init.body); } catch { } const w = watchTokens[b.p_token]; return j(w ? [{ admin_id: w.admin, expires_at: w.expired ? PAST : FUTURE }] : []); }
+      if (p.name === 'rpc/_admin_watch_session_lookup') { let b = {}; try { b = JSON.parse(init.body); } catch { } if (b.p_token === W('5')) return j({ message: 'unavailable' }, 503); const w = watchTokens[b.p_token]; return j(w ? [{ admin_id: w.admin, expires_at: w.expired ? PAST : FUTURE }] : []); }
       if (p.name === 'rpc/admin_watch_whos_in') return j([
         { site_id: 's2', site_name: 'Zeta', employee_id: 'e2', name: 'B', since: '2026-11-28T13:00:00Z' },
         { site_id: 's1', site_name: 'Alpha', employee_id: 'e1', name: 'A', since: '2026-11-28T12:00:00Z' },
@@ -239,6 +245,9 @@ function makeFetch() {
     const t = p.name;
     const eq = (k) => (p.q.get(k) || '').replace(/^eq\./, '');
     // ---- admin Apple Watch (added 2026-11-28): only queries the watch code makes ----
+    if (t === 'admin_watch_sessions' && method === 'DELETE') return j([{ admin_id: eq('admin_id') }]);
+    if (t === 'admins' && method === 'GET' && eq('id') === 'wU') return j({ message: 'unavailable' }, 503);
+    if (t === 'companies' && method === 'GET' && eq('admin_id') === 'wC') return j({ message: 'unavailable' }, 503);
     if (t === 'audit_log' && method === 'GET' && p.q.get('event') === 'eq.watch_decide') return j(eq('admin_id') === 'wR' ? Array.from({ length: 31 }, (_, i) => ({ id: i })) : [{ id: 1 }]);
     if (t === 'punches' && method === 'GET' && (p.q.get('select') || '').startsWith('id,type,punched_at')) return j(aroundOf[eq('emp_id')] || []);
     if (t === 'time_off' && method === 'GET' && p.q.has('id') && (p.q.get('select') || '').startsWith('id,company_id,site_id')) return j(pick0(toRows, eq('id')));
@@ -248,7 +257,7 @@ function makeFetch() {
     }
     if (t === 'admin_punch_follows' && method === 'GET') {
       const a = eq('admin_id');
-      return j(a === 'a5' ? Array.from({ length: 25 }, (_, i) => ({ employee_id: 'f' + i })) : a === 'a1' ? [{ employee_id: E_OWN }] : []);
+      return j(a === 'a5' ? Array.from({ length: 25 }, (_, i) => ({ employee_id: 'f' + i })) : a === 'a1' ? [{ employee_id: E_OWN }] : a === 'a2' ? [{ employee_id: E_S2 }] : []);
     }
     // ---- manager write scope (added 2026-11-05): what a write would hit, the employees behind it, site -> company, the flag ----
     if (method === 'GET' && scopeRows[t] && /^id,(emp_id|employee_id|site_id)/.test(p.q.get('select') || '')) {
@@ -1061,7 +1070,7 @@ const cases = [
     ['GET', 'admin_watch_sessions', ''], ['POST', 'admin_punch_follows', ''], ['GET', 'announcements', '']].map(([m, tb, f]) =>
     R('watch', `watch token on the table path is refused: ${m} ${tb}`, { table: tb, method: m, filter: f, body: m === 'GET' || m === 'DELETE' ? undefined : { emp_id: 'e1', type: 'IN', admin_id: 'a1', employee_id: E_OWN }, watchToken: W('a') },
       r => r.status === 403 && r.obj?.ok === false && r.obj?.error === 'Forbidden' && r.calls.length === 0 && r.audit.length === 0)),
-  ...['send_email', 'notify_request', 'send_period_summary', 'watch_issue', 'watch_status', 'follows_get', 'follows_set', 'kiosk_bootstrap', 'kiosk_verify_pin',
+  ...['send_email', 'notify_request', 'send_period_summary', 'watch_issue', 'watch_status', 'watch_signout_all', 'follows_get', 'follows_set', 'kiosk_bootstrap', 'kiosk_verify_pin',
     'mcp_list_grants', 'set_ai_apps', 'calendar_feed_cancel', 'start_scheduling_trial', 'demote_manager', 'request_reset_code', 'portal_request_reset',
     'referral_info', 'survey_notify', 'no_such_action'].map(a =>
     R('watch', `watch token with a non-watch action is refused: ${a}`, { action: a, body: { employee_id: E_OWN, on: true, email: 'x@y.z' }, watchToken: W('a') },
@@ -1166,6 +1175,25 @@ const cases = [
   R('watch', 'phone: the 26th follow is refused (409 limit)', { action: 'follows_set', body: { employee_id: E_OWN, on: true }, sessionToken: 'tokCoAdmin' }, r => r.status === 409 && r.obj?.error === 'limit' && !r.calls.some(c => /^POST \/rest\/v1\/admin_punch_follows/.test(c))),
   R('watch', 'phone: an employee id that is not an id', { action: 'follows_set', body: { employee_id: 'e1)&or=(admin_id.neq.x', on: true }, ...own }, r => r.status === 400 && !r.calls.some(c => /admin_punch_follows/.test(c))),
   R('watch', 'phone: on must be a boolean', { action: 'follows_set', body: { employee_id: E_OWN, on: 'yes' }, ...own }, r => r.status === 400),
+  // ---- review fixes (2026-11-29) ----
+  ...[['5', 'the token lookup'], ['6', 'the admin row'], ['7', 'the plan'], ['8', 'the companies']].map(([ch, what]) =>
+    R('watch', `F5: ${what} cannot be read: 503, not 401 (the watch keeps its token)`, { action: 'watch_whos_in', watchToken: W(ch) },
+      r => r.status === 503 && r.obj?.ok === false && !r.calls.some(c => /whos_in/.test(c)))),
+  R('watch', 'F5: a lookup answered "no such token" is still 401', { action: 'watch_requests', watchToken: W('9') }, r => r.status === 401),
+  R('watch', 'F5: phone, the plan cannot be read: 503', { action: 'watch_issue', sessionToken: 'tokWP' }, r => r.status === 503 && !r.calls.some(c => /admin_issue_watch_session/.test(c))),
+  R('watch', 'F7: a manager\'s follow outside their sites is deleted and not listed', { action: 'follows_get', ...mgr },
+    r => r.status === 200 && JSON.stringify(r.obj?.employee_ids) === '[]' && r.calls.some(c => c.startsWith(`DELETE /rest/v1/admin_punch_follows?admin_id=eq.a2&employee_id=in.(${E_S2})`))),
+  R('watch', 'F7: a missed-punch denial is pinned to the request\'s site', { action: 'watch_decide', body: { kind: 'missed_punch', id: MPR_OK, decision: 'denied' }, watchToken: W('b') },
+    r => r.obj?.result === 'done' && r.calls.some(c => c.startsWith(`PATCH /rest/v1/missed_punch_requests?id=eq.${MPR_OK}&status=eq.pending&company_id=in.(c1)&site_id=eq.s1 `))),
+  R('watch', 'F7: a time-off decision without a site is pinned to "no site"', { action: 'watch_decide', body: { kind: 'time_off', id: TO_W_S1, decision: 'approved' }, watchToken: W('a') },
+    r => r.obj?.result === 'done' && r.calls.some(c => c.startsWith(`PATCH /rest/v1/time_off?id=eq.${TO_W_S1}&status=eq.pending&company_id=in.(c1)&site_id=is.null `))),
+  R('watch', 'F1: sign every watch of this admin out (owner)', { action: 'watch_signout_all', ...own },
+    r => r.status === 200 && r.obj?.ok === true && r.calls.some(c => c.startsWith('DELETE /rest/v1/admin_watch_sessions?admin_id=eq.a1&select=admin_id'))
+      && r.audit.some(a => a.startsWith('POST /rest/v1/audit_log'))),
+  R('watch', 'F1: signing every watch out works on a Free account too', { action: 'watch_signout_all', ...other }, r => r.status === 200 && r.calls.some(c => c.startsWith('DELETE /rest/v1/admin_watch_sessions?admin_id=eq.b1&'))),
+  R('watch', 'F1: ...and on Starter', { action: 'watch_signout_all', sessionToken: 'tokWS' }, r => r.status === 200 && r.calls.some(c => c.startsWith('DELETE /rest/v1/admin_watch_sessions?admin_id=eq.wS&'))),
+  R('watch', 'F1: an admin id in the body is ignored', { action: 'watch_signout_all', body: { admin_id: 'b1' }, ...own }, r => r.status === 200 && !r.calls.some(c => c.includes('admin_id=eq.b1'))),
+  R('watch', 'F1: no session', { action: 'watch_signout_all' }, r => r.status === 401 && !r.calls.some(c => /admin_watch_sessions/.test(c))),
   R('watch', 'the watch tables are not reachable through the table path (owner)', { table: 'admin_watch_sessions', method: 'GET', filter: '', ...own }, r => r.status === 403 && !r.calls.some(c => /admin_watch_sessions/.test(c))),
   R('watch', 'the follows table is not reachable through the table path (owner)', { table: 'admin_punch_follows', method: 'POST', body: { admin_id: 'a1', employee_id: E_OWN }, ...own }, r => r.status === 403 && !r.calls.some(c => /admin_punch_follows/.test(c))),
   R('watch', 'the watch tables are not reachable through the table path (super admin)', { table: 'admin_watch_sessions', method: 'GET', filter: '', ...sup }, r => r.status === 403),
@@ -1176,10 +1204,13 @@ async function run(handler) {
   for (const c of cases) {
     upstream = [];
     globalThis.fetch = makeFetch();
+    const pending = [];
+    globalThis.EdgeRuntime = { waitUntil: (p) => { pending.push(p); } };
     const req = new Request('https://fn/secure-db', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c.payload) });
     let status, body;
     try { const r = await handler(req); status = r.status; const t = await r.text(); try { body = JSON.parse(t); } catch { body = t; } }
     catch (e) { status = 'THROW'; body = String(e.message || e); }
+    await Promise.allSettled(pending);
     // the audit log write is fire-and-forget and order-independent; keep it but sort for stability
     results.push({ ...c, status, body: JSON.stringify(body).slice(0, 600), rawBody: body, audit: upstream.filter(u => /audit_log/.test(u.url)).map(u => `${u.method} ${u.url}`), calls: upstream.filter(u => !/audit_log/.test(u.url)).map(u => `${u.method} ${u.url} ${u.dry ? '[dry] ' : ''}${u.body || ''}`), fn: upstream.filter(u => /functions\/v1/.test(u.url)).map(u => ({ url: u.url, dry: u.dry, body: (() => { try { return JSON.parse(u.body); } catch { return null; } })() })), obj: (body && typeof body === 'object') ? body : null });
   }

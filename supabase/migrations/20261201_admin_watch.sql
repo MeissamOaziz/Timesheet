@@ -3,18 +3,26 @@
 -- owner says go. Everything here is reached only by secure-db and send-push with the service key.
 --
 -- 1. admin_watch_sessions: the watch's token, stored only as _session_hash(token). A child of ONE phone session
---    (admin_sessions.token, which is itself a hash since 2026-11-20): signing out on the phone, a password change that
---    removes the other sessions, or the session expiring ends the watch too (on delete cascade). One watch per phone
---    session (unique), expiry = the phone session's expiry, at most 30 days. Handing over is limited to 10 an hour per
---    admin, counted under a per-admin transaction lock so parallel calls cannot slip under it.
+--    (admin_sessions.token, which is itself a hash since 2026-11-20): when that session row goes, the watch goes too
+--    (on delete cascade). Today that is a logout on the phone, a forgot-password reset (which removes the admin's
+--    sessions) or the daily purge of expired sessions. NOTE: a password change from the settings (change_own_password)
+--    does NOT end the admin's other sessions today, so it does not end their watches either; the phone action
+--    watch_signout_all ends every watch of the admin. Expiry = the phone session's expiry, at most 30 days. One watch per
+--    phone session (unique). Handing over is limited to 10 an hour per admin, counted under a per-admin transaction lock
+--    so parallel calls cannot slip under it.
 -- 2. admin_punch_follows: "notify me when this employee punches". At most 25 per admin, enforced in the database (a
 --    per-admin lock, then a count) so two parallel requests cannot make 26.
 -- 3. Functions, all service_role only: issue / look up / sign out / status of a watch session, who is in now (one
 --    DISTINCT ON query, so the PostgREST 1000-row cap never applies), and the atomic missed-punch approval (the punch
 --    and the decision in one transaction, only while the request is still pending and the punches around it are the
 --    ones secure-db checked).
--- 4. AFTER INSERT trigger on punches: only when someone follows that employee, a pg_net call to send-push with the punch
---    id and the cron secret (read here, never stored in a job or in git). Wrapped so it can never block or fail a punch.
+-- 4. AFTER INSERT trigger on punches: only when someone follows that employee and the punch is from the last 6 hours,
+--    a pg_net call to send-push with the punch id and its OWN secret (internal_secrets 'punch_push_secret', made here
+--    with gen_random_bytes, read at run time, never in a job or in git; send-push accepts it for mode punch_event only,
+--    so the secret travelling in pg_net's queue cannot run any other push). Wrapped so it can never fail a punch.
+--    admin_punch_push_claim: send-push's 60-an-hour cap per admin, written BEFORE it is judged, under a per-admin lock.
+-- 5. The daily purge-expired-sessions job also removes expired watch sessions and the watch's high-volume audit rows
+--    (punch_push, watch_decide, watch_decided) after 2 days.
 --
 -- Neither table is in secure-db's APP_TABLES: the table path refuses them (deny by default) and only the new actions reach
 -- them. RLS on, no policies, no anon/authenticated privilege, service_role only (docs/new-table-checklist.md).
@@ -262,12 +270,14 @@ declare
 begin
   if p_request is null or p_admin is null then return 'not_found'; end if;
   select * into r from public.missed_punch_requests m where m.id = p_request for update;
-  if r.id is null or r.company_id is null or not (r.company_id = any(p_company_ids))
+  if r.id is null or r.company_id is null or p_company_ids is null or not coalesce(r.company_id = any(p_company_ids), false)
      or (p_site_ids is not null and not coalesce(r.site_id = any(p_site_ids), false)) then
     return 'not_found';
   end if;
   if r.status is distinct from 'pending' then return 'already_decided'; end if;
   if r.emp_id is null or r.type not in ('IN', 'OUT') or r.requested_date is null or r.requested_time is null then return 'changed'; end if;
+  -- The punch is written for the request's own company: the employee must be one of its employees.
+  if not exists (select 1 from public.employees e where e.id = r.emp_id and e.company_id = r.company_id) then return 'changed'; end if;
 
   select coalesce(nullif(c.digest_timezone, ''), 'America/Toronto') into v_tz from public.companies c where c.id = r.company_id;
   begin
@@ -305,9 +315,14 @@ revoke all on function public.admin_watch_approve_missed(uuid, uuid, uuid[], uui
 grant execute on function public.admin_watch_approve_missed(uuid, uuid, uuid[], uuid[], timestamptz, uuid, uuid) to service_role;
 
 -- 4 ---------------------------------------------------------------------------------------------------------------
--- After a punch is written: only when somebody follows that employee, ask send-push to notify them. Only the punch id is
--- sent; send-push re-reads the punch and re-checks every follower. The secret is read at run time, as in
--- 20261101_cron_secret_gate.sql. Any error is swallowed: a notification must never block or fail a punch.
+-- The trigger's own secret: send-push accepts it for mode punch_event and nothing else. Generated here, never written down.
+insert into public.internal_secrets (key, value)
+values ('punch_push_secret', encode(extensions.gen_random_bytes(32), 'hex'))
+on conflict (key) do nothing;
+
+-- After a punch is written: only when somebody follows that employee and the punch is recent, ask send-push to notify
+-- them. Only the punch id is sent; send-push re-reads the punch and re-checks every follower. The secret is read at run
+-- time, as in 20261101_cron_secret_gate.sql. Any error is swallowed: a notification must never block or fail a punch.
 create or replace function public._punch_follow_push()
  returns trigger
  language plpgsql
@@ -317,8 +332,9 @@ as $function$
 declare v_secret text;
 begin
   begin
-    if new.emp_id is not null and exists (select 1 from public.admin_punch_follows f where f.employee_id = new.emp_id) then
-      select s.value into v_secret from public.internal_secrets s where s.key = 'cron_secret';
+    if new.emp_id is not null and new.punched_at > now() - interval '6 hours'
+       and exists (select 1 from public.admin_punch_follows f where f.employee_id = new.emp_id) then
+      select s.value into v_secret from public.internal_secrets s where s.key = 'punch_push_secret';
       if v_secret is not null and length(v_secret) >= 32 then
         perform net.http_post(
           url := 'https://uziwymrwaeojhqaagqcm.supabase.co/functions/v1/send-push',
@@ -338,3 +354,40 @@ revoke all on function public._punch_follow_push() from public, anon, authentica
 
 create trigger punches_follow_push after insert on public.punches
   for each row execute function public._punch_follow_push();
+
+-- send-push's cap: each admin gets at most 60 punch notifications an hour. One audit row per admin is written FIRST, under
+-- a per-admin lock (taken in id order, so two calls cannot deadlock), then counted; only the admins still at or under 60
+-- come back. A burst of parallel punches therefore cannot slip past the cap.
+create or replace function public.admin_punch_push_claim(p_admin_ids uuid[], p_punch uuid)
+ returns setof uuid
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare v_admin uuid; v_n int;
+begin
+  if p_admin_ids is null or p_punch is null then return; end if;
+  for v_admin in select distinct a from unnest(p_admin_ids) a where a is not null order by 1 loop
+    perform pg_advisory_xact_lock(hashtextextended('punch_push:' || v_admin::text, 0));
+    insert into public.audit_log (admin_id, event, table_name, filter)
+    values (v_admin, 'punch_push', 'punches', 'id=eq.' || p_punch::text);
+    select count(*) into v_n from public.audit_log l
+     where l.admin_id = v_admin and l.event = 'punch_push' and l.at > now() - interval '1 hour';
+    if v_n <= 60 then return next v_admin; end if;
+  end loop;
+  return;
+end;
+$function$;
+revoke all on function public.admin_punch_push_claim(uuid[], uuid) from public, anon, authenticated;
+grant execute on function public.admin_punch_push_claim(uuid[], uuid) to service_role;
+
+-- 5 ---------------------------------------------------------------------------------------------------------------
+-- Same job, same schedule (20261101_purge_expired_sessions_cron.sql, live text), plus the watch's rows.
+select cron.alter_job(
+  (select jobid from cron.job where jobname = 'purge-expired-sessions'),
+  command := $job$
+    delete from public.admin_sessions  where expires_at < now();
+    delete from public.portal_sessions where expires_at < now();
+    delete from public.admin_watch_sessions where expires_at < now();
+    delete from public.audit_log where event in ('punch_push', 'watch_decide', 'watch_decided') and at < now() - interval '2 days';
+  $job$);
