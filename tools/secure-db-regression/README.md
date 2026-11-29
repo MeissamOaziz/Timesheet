@@ -101,5 +101,22 @@ nothing is deployed without both of these.
    - The database side (ticket limits, single use, the mailbox gate, who is an owner) was proven by a rolled-back run
      on the database, described in the header of that migration. The eight tables are deliberately NOT in
      `APP_TABLES` and none of the eight functions is callable by anon, so the allowlist stays as it is.
+10. **Admin Apple Watch** (2026-11-28): migration `20261201_admin_watch.sql`, secure-db actions `watch_whos_in`, `watch_requests`,
+   `watch_decide`, `watch_signout` (watch token) and `watch_issue`, `watch_status`, `watch_signout`, `follows_get`,
+   `follows_set` (phone session), send-push mode `punch_event`.
+   - diff-test group `watch`: a watch token on every table route, on every non-watch action, together with a session token,
+     a kiosk id or a PIN proof (all 403, nothing upstream); malformed, unknown, expired, Free, suspended and super-admin
+     watch tokens (401); a manager outside their sites (not_found / 403); reviewed_by and admin_id in a body ignored; the
+     missed-punch approval refused (`needs_phone`) when the sequence check is not clean; decision and hand-over limits; the
+     two tables unreachable through the table path. Run with `watch` as the group allowed to differ.
+   - `watch-punch-rules-test.mjs`: the copy of the admin app's punch rules inside secure-db (between the "punchRules port"
+     BEGIN and END lines) runs the app's own test cases, and is compared with the app's file on 20 000 random situations
+     when the app repo is on the machine (`ADMIN_APP_DIR`, default `~/punchclock-admin`). Also the company time-zone helper.
+   - `send-push-punch-event-test.mjs`: who gets a punch notification (active, same account, a manager only for their site,
+     Growth and up, 60 an hour), the text (plain, one line, EN/FR), the unchanged auth gate, no token in a log.
+   - The database side (hashing, one watch per phone session, cascade on phone sign-out, 10 hand-overs an hour, 25 follows,
+     who is in over 16 h, the atomic approval, the trigger queueing one call only with a follower, grants and RLS) was proven
+     by a rolled-back run of the migration plus assertions on 2026-11-28 (nothing persisted). Repeat it before applying.
+   - `admin_watch_sessions` and `admin_punch_follows` are deliberately NOT in `APP_TABLES`; no new function is granted to anon.
 
 Needs Node 22 or newer (runs the TypeScript directly).

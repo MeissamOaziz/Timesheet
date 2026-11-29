@@ -1,6 +1,8 @@
 // send-push — Supabase Edge Function
 // Sends Expo push notifications to one or more employees' registered devices (employee_ids) and/or
 // to admins' devices (admin_ids: owners, co-admins, managers, registered by the admin app).
+// Mode punch_event {punch_id} (2026-11-28, admin watch): called by the punches_follow_push trigger; the recipients and
+// the text are worked out here from the database (see punchEvent), never taken from the request.
 // Zero-infra choice matching "I have Expo Go": Expo's own hosted push API, no Firebase/APNs
 // integration needed. Same shape as the email functions (punch-alerts, send-weekly-digest) —
 // this is push's equivalent of Resend.
@@ -83,6 +85,117 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
+// Every registered device of these admins (admin app), one entry per device.
+async function adminTokens(adminIds: string[]): Promise<string[]> {
+  const tokens: string[] = [];
+  // Up to MAX_IDS admins x 10 devices can exceed PostgREST's 1000-row cap, so order and page.
+  for (let offset = 0; offset < 5000; offset += 1000) {
+    const res = await rest(`admin_push_tokens?admin_id=in.(${adminIds.join(',')})&select=token&order=token.asc&limit=1000&offset=${offset}`);
+    if (!res.ok) break;
+    const rows: Array<{ token: string }> = await res.json();
+    tokens.push(...rows.map((r) => r.token));
+    if (rows.length < 1000) break;
+  }
+  return tokens;
+}
+
+// ---- Punch events (admin watch, 2026-11-28) -----------------------------------------------------
+// The punches_follow_push trigger sends ONLY {mode:'punch_event', punch_id} (with the cron secret) when someone follows
+// that employee. Everything else is read again here: the punch, its followers, and for each follower whether they may
+// still see it right now. Dropped: an admin who is not active (or past an end date), the super admin, anyone outside the
+// account that owns the punch's company, a manager not assigned to the punch's site (else the employee's site), and
+// everyone when the account is under Growth. Each admin gets at most 60 an hour. Lock-screen text is the employee's
+// name, IN/OUT, site and time, control characters removed and trimmed; English or French by the admin's language.
+// An old punch (an approved missed punch from last week, a late sync) is not announced as if it had just happened.
+const PUNCH_PUSH_PER_ADMIN_HOUR = 60;
+const PUNCH_PUSH_MAX_AGE_MS = 6 * 3600 * 1000;
+const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+async function restRows(path: string): Promise<any[] | null> {
+  try {
+    const r = await rest(path);
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => null);
+    return Array.isArray(j) ? j : null;
+  } catch { return null; }
+}
+// Plain text for a lock screen: no control, bidi or zero-width characters, one line, at most `max` characters.
+function pushText(s: unknown, max = 60): string {
+  return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, max);
+}
+const PLAIN_ID = /^[A-Za-z0-9_-]{1,200}$/;
+
+async function punchEvent(punchId: unknown): Promise<Response> {
+  if (typeof punchId !== 'string' || !UUID_RE.test(punchId)) return json({ ok: false, error: 'valid punch_id is required' }, 400);
+  const p = (await restRows(`punches?id=eq.${punchId}&select=id,emp_id,emp_name,company_id,site_id,site_name,type,punch_time,punched_at&limit=1`))?.[0];
+  if (!p || !PLAIN_ID.test(String(p.emp_id ?? '')) || !PLAIN_ID.test(String(p.company_id ?? ''))) return json({ ok: true, sent: 0 });
+  if (p.type !== 'IN' && p.type !== 'OUT') return json({ ok: true, sent: 0 });
+  const at = p.punched_at ? Date.parse(p.punched_at) : NaN;
+  if (!Number.isFinite(at) || Date.now() - at > PUNCH_PUSH_MAX_AGE_MS) return json({ ok: true, sent: 0, note: 'not a recent punch' });
+
+  const follows = (await restRows(`admin_punch_follows?employee_id=eq.${p.emp_id}&select=admin_id&order=admin_id.asc&limit=1000`)) || [];
+  const followerIds = [...new Set(follows.map((f) => f.admin_id).filter((a) => typeof a === 'string' && UUID_RE.test(a)))];
+  if (!followerIds.length) return json({ ok: true, sent: 0 });
+
+  const emp = (await restRows(`employees?id=eq.${p.emp_id}&select=name,site_id,company_id&limit=1`))?.[0];
+  const company = (await restRows(`companies?id=eq.${p.company_id}&select=admin_id&limit=1`))?.[0];
+  if (!emp || emp.company_id !== p.company_id || !company || !PLAIN_ID.test(String(company.admin_id ?? ''))) return json({ ok: true, sent: 0 });
+  const ownerId = company.admin_id as string;
+  const current = (a: any) => !!a && a.status === 'active' && (!a.expires_at || Date.parse(a.expires_at) > Date.now());
+  const owner = (await restRows(`admins?id=eq.${ownerId}&select=id,role,status,expires_at,parent_admin_id&limit=1`))?.[0];
+  if (!current(owner) || owner.role !== 'admin' || owner.parent_admin_id) return json({ ok: true, sent: 0 });
+  // Punch notifications are Growth and up (admin_plan_rank: 2 growth, 3 business, 4 unlimited). One account, one plan.
+  const rankRes = await rest('rpc/admin_plan_rank', { method: 'POST', body: JSON.stringify({ p_admin: ownerId }) });
+  const rank = rankRes.ok ? await rankRes.json().catch(() => null) : null;
+  if (typeof rank !== 'number' || rank < 2) return json({ ok: true, sent: 0 });
+
+  const siteId = PLAIN_ID.test(String(p.site_id ?? '')) ? p.site_id as string : PLAIN_ID.test(String(emp.site_id ?? '')) ? emp.site_id as string : null;
+  const people = (await restRows(`admins?id=in.(${followerIds.join(',')})&select=id,role,status,expires_at,parent_admin_id,lang&limit=${followerIds.length}`)) || [];
+  let eligible = people.filter((a) => current(a) && (a.role === 'admin' || a.role === 'manager') && (a.id === ownerId || a.parent_admin_id === ownerId));
+  const managers = eligible.filter((a) => a.role === 'manager').map((a) => a.id as string);
+  if (managers.length) {
+    const assigned = siteId
+      ? new Set(((await restRows(`manager_sites?manager_id=in.(${managers.join(',')})&site_id=eq.${siteId}&select=manager_id&limit=${managers.length}`)) || []).map((m) => m.manager_id))
+      : new Set();
+    eligible = eligible.filter((a) => a.role !== 'manager' || assigned.has(a.id));
+  }
+  // At most 60 an hour per admin (one audit row per admin per push sent).
+  const since = new Date(Date.now() - 3600 * 1000).toISOString();
+  const counts = await Promise.all(eligible.map((a) =>
+    restRows(`audit_log?admin_id=eq.${a.id}&event=eq.punch_push&at=gte.${encodeURIComponent(since)}&select=id&limit=${PUNCH_PUSH_PER_ADMIN_HOUR}`)));
+  eligible = eligible.filter((_, i) => counts[i] !== null && counts[i]!.length < PUNCH_PUSH_PER_ADMIN_HOUR);
+  if (!eligible.length) return json({ ok: true, sent: 0 });
+
+  let siteName = '';
+  if (siteId) {
+    const s = (await restRows(`sites?id=eq.${siteId}&select=name,company_id&limit=1`))?.[0];
+    siteName = s && s.company_id === p.company_id ? pushText(s.name, 40) : '';
+  }
+  if (!siteName) siteName = pushText(p.site_name, 40);
+  const hm = /^(\d{2}):(\d{2})/.exec(String(p.punch_time ?? ''));
+  const time = hm ? `${hm[1]}:${hm[2]}` : '';
+  const title = pushText(emp.name || p.emp_name, 60) || 'PunchClock Crew';
+  const line = (fr: boolean) => [p.type === 'IN' ? (fr ? 'Arrivée' : 'Clocked in') : (fr ? 'Sortie' : 'Clocked out'), siteName, time]
+    .filter(Boolean).join(' · ');
+
+  let sent = 0, failed = 0;
+  for (const fr of [false, true]) {
+    const group = eligible.filter((a) => (String(a.lang ?? '').toLowerCase().startsWith('fr')) === fr).map((a) => a.id as string);
+    if (!group.length) continue;
+    const tokens = [...new Set(await adminTokens(group))];
+    if (tokens.length) {
+      const r = await sendToTokens(tokens, title, line(fr), { type: 'punch', v: 1 });
+      sent += r.sent; failed += r.errors.length;
+    }
+    // Counted whether or not the admin has a device registered right now: the limit is on what we try to send.
+    await rest('audit_log', {
+      method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(group.map((id) => ({ admin_id: id, event: 'punch_push', table_name: 'punches', filter: `id=eq.${punchId}` }))),
+    }).catch(() => null);
+  }
+  return json({ ok: true, sent, failed });
+}
+
 async function sendToTokens(tokens: string[], title: string, body: string, data?: Record<string, unknown>) {
   let sent = 0;
   const errors: string[] = [];
@@ -130,6 +243,16 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true, test: true, sent: result.sent, failed: result.errors.length }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
   }
 
+  // A punch by an employee someone follows (admin watch). Only the punch id is taken from the request.
+  if ((body as { mode?: unknown }).mode === 'punch_event') {
+    try {
+      return await punchEvent((body as { punch_id?: unknown }).punch_id);
+    } catch (e) {
+      console.error('send-push punch_event error:', (e as Error).message);
+      return new Response(JSON.stringify({ ok: false, error: 'Internal error' }), { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+  }
+
   // Every id is interpolated into a PostgREST in.(...) list, so only well-formed UUIDs get through.
   const employeeIds = Array.isArray(body.employee_ids)
     ? body.employee_ids.filter((x): x is string => typeof x === 'string' && UUID_RE.test(x)).slice(0, MAX_IDS)
@@ -152,14 +275,7 @@ Deno.serve(async (req) => {
       tokens = rows.map((r) => r.token);
     }
     if (adminIds.length) {
-      // Up to MAX_IDS admins x 10 devices can exceed PostgREST's 1000-row cap, so order and page.
-      for (let offset = 0; offset < 5000; offset += 1000) {
-        const res = await rest(`admin_push_tokens?admin_id=in.(${adminIds.join(',')})&select=token&order=token.asc&limit=1000&offset=${offset}`);
-        if (!res.ok) break;
-        const rows: Array<{ token: string }> = await res.json();
-        tokens.push(...rows.map((r) => r.token));
-        if (rows.length < 1000) break;
-      }
+      tokens.push(...(await adminTokens(adminIds)));
       tokens = [...new Set(tokens)]; // one message per device even if a token were ever in both tables
     }
     if (!tokens.length) {
