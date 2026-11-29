@@ -92,6 +92,8 @@ r = await sdb({ action: 'watch_issue' });
 sig['watch_issue, no session'] = { status: r.status };
 r = await sdb({ action: 'follows_set', body: { employee_id: '00000000-0000-0000-0000-000000000000', on: true } });
 sig['follows_set, no session'] = { status: r.status };
+r = await sdb({ action: 'watch_signout_all' });
+sig['watch_signout_all, no session'] = { status: r.status };
 r = await sdb({ table: 'admin_watch_sessions', method: 'GET', filter: 'limit=1' });
 sig['anon read admin_watch_sessions'] = { status: r.status, leaked: Array.isArray(r.body) && r.body.length > 0 };
 

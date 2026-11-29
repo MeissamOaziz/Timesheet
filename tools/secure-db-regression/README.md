@@ -117,6 +117,11 @@ nothing is deployed without both of these.
    - The database side (hashing, one watch per phone session, cascade on phone sign-out, 10 hand-overs an hour, 25 follows,
      who is in over 16 h, the atomic approval, the trigger queueing one call only with a follower, grants and RLS) was proven
      by a rolled-back run of the migration plus assertions on 2026-11-28 (nothing persisted). Repeat it before applying.
+   - Review fixes (2026-11-29), also in group `watch`: 503 (never 401) when a lookup cannot be answered, `watch_signout_all`,
+     follows pruned when out of scope, decisions pinned to the request's site. `send-push-punch-event-test.mjs` covers the
+     trigger's own `punch_push_secret` (punch_event only), the cap claimed in the database first (`admin_punch_push_claim`)
+     and future-dated punches. The rolled-back run was repeated on 2026-11-29 with the claim, the secret, the 6-hour
+     trigger condition, the purge job and the approval's company checks.
    - `admin_watch_sessions` and `admin_punch_follows` are deliberately NOT in `APP_TABLES`; no new function is granted to anon.
 
 Needs Node 22 or newer (runs the TypeScript directly).

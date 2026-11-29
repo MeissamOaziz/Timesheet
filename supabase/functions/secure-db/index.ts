@@ -2182,10 +2182,12 @@ function zonedTimeToUtcIso(date: string, time: string, tz: string): string | nul
 // table route, no other action, never together with a sessionToken or a kiosk id. Role, status and plan are read again
 // on every call, so a removed manager or a downgraded account loses the watch at once. Managers only ever see and decide
 // what is at their own sites. Phone actions (sessionToken): watch_issue, watch_status, watch_signout, follows_get,
-// follows_set. The two tables are deliberately NOT in APP_TABLES: these actions are the only way to them.
+// follows_set, watch_signout_all. The two tables are deliberately NOT in APP_TABLES: these actions are the only way to them.
+// A lookup that cannot be answered (database error) gives 503, never 401: the watch must not forget a good token because
+// of an outage. 401 means the lookup was answered and the token or the person is not valid.
 // Plans (owner, 2026-11-29): the watch and punch notifications (follows) from Growth up. Free and Starter are refused.
 const WATCH_ACTIONS = new Set(['watch_whos_in', 'watch_requests', 'watch_decide', 'watch_signout']);
-const WATCH_PHONE_ACTIONS = new Set(['watch_issue', 'watch_status', 'watch_signout', 'follows_get', 'follows_set']);
+const WATCH_PHONE_ACTIONS = new Set(['watch_issue', 'watch_status', 'watch_signout', 'watch_signout_all', 'follows_get', 'follows_set']);
 const WATCH_TOKEN_RE = /^[0-9a-f]{64}$/;
 const FOLLOWS_MAX = 25;
 const WATCH_DECIDE_PER_10MIN = 30;
@@ -2219,28 +2221,73 @@ async function rpcRows(fn: string, args: Record<string, unknown>): Promise<any[]
 
 // The caller as of now: active (not a pending invitation), not past an end date, owner / co-admin / manager of an active
 // account, never the super admin. rank = the account's plan (admin_plan_rank: 0 free, 1 starter, 2 growth, ...).
-async function watchPerson(adminId: string): Promise<{ caller: Caller; rank: number } | null> {
-  if (!TOKEN_RE.test(adminId)) return null;
+// 'unavailable' = a lookup could not be answered; 'invalid' = answered, and this person may not use the watch.
+type WatchPersonResult = { caller: Caller; rank: number } | 'invalid' | 'unavailable';
+async function watchPerson(adminId: string): Promise<WatchPersonResult> {
+  if (!TOKEN_RE.test(adminId)) return 'invalid';
   const cols = 'id,parent_admin_id,role,status,expires_at';
-  const me = (await restJson(`admins?id=eq.${adminId}&select=${cols}&limit=1`))?.[0];
-  if (!me) return null;
+  const meRows = await restJson(`admins?id=eq.${adminId}&select=${cols}&limit=1`);
+  if (meRows === null) return 'unavailable';
+  const me = meRows[0];
+  if (!me) return 'invalid';
   const ownerId = typeof me.parent_admin_id === 'string' && me.parent_admin_id ? me.parent_admin_id : me.id;
-  if (!TOKEN_RE.test(ownerId)) return null;
-  const owner = ownerId === me.id ? me : (await restJson(`admins?id=eq.${ownerId}&select=${cols}&limit=1`))?.[0];
-  if (!owner) return null;
+  if (!TOKEN_RE.test(ownerId)) return 'invalid';
+  let owner = me;
+  if (ownerId !== me.id) {
+    const ownerRows = await restJson(`admins?id=eq.${ownerId}&select=${cols}&limit=1`);
+    if (ownerRows === null) return 'unavailable';
+    owner = ownerRows[0];
+    if (!owner) return 'invalid';
+  }
   const current = (row: any): boolean => row.status === 'active' && (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
-  if (!current(me) || !current(owner)) return null;
-  if (me.role !== 'admin' && me.role !== 'manager') return null;
-  if (owner.role !== 'admin') return null;
-  const rank = await planRpc('admin_plan_rank', { p_admin: adminId });
+  if (!current(me) || !current(owner)) return 'invalid';
+  if (me.role !== 'admin' && me.role !== 'manager') return 'invalid';
+  if (owner.role !== 'admin') return 'invalid';
+  let rank: unknown = null;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_plan_rank`, {
+      method: 'POST',
+      headers: { 'apikey': SERVICE_KEY, 'Authorization': `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_admin: adminId }),
+    });
+    if (!r.ok) return 'unavailable';
+    rank = await r.json();
+  } catch { return 'unavailable'; }
   return { caller: { adminId, primaryAdminId: ownerId, role: me.role }, rank: typeof rank === 'number' ? rank : 0 };
 }
 
-// The account's companies and, for a manager, their sites (null = every site of those companies).
-async function watchScope(c: Caller): Promise<{ companies: string[]; sites: string[] | null }> {
-  const companies = (await ownedCompanyIds(c.primaryAdminId)).filter((id) => TOKEN_RE.test(id));
-  const sites = c.role === 'manager' ? [...(await managerSiteSet(c.adminId))].filter((id) => TOKEN_RE.test(id)) : null;
-  return { companies, sites };
+// The account's companies and, for a manager, their sites (null = every site of those companies). null when the database
+// could not answer (the caller then gets 503).
+type WatchScope = { companies: string[]; sites: string[] | null };
+async function watchScope(c: Caller): Promise<WatchScope | null> {
+  const cos = await restJson(`companies?admin_id=eq.${c.primaryAdminId}&select=id`);
+  if (cos === null) return null;
+  const companies = cos.map((r: { id: unknown }) => r.id).filter((id): id is string => typeof id === 'string' && TOKEN_RE.test(id));
+  if (c.role !== 'manager') return { companies, sites: null };
+  const ms = await restJson(`manager_sites?manager_id=eq.${c.adminId}&select=site_id`);
+  if (ms === null) return null;
+  return { companies, sites: ms.map((r: { site_id: unknown }) => r.site_id).filter((id): id is string => typeof id === 'string' && TOKEN_RE.test(id)) };
+}
+
+// This admin's follows that they may still see (of the account; a manager: at their own sites). Follows that fell out of
+// scope (a manager moved, an employee moved site) are deleted here, so they never count toward the 25 and never come back
+// by surprise. null when the database could not answer.
+async function followsInScope(c: Caller, sc: WatchScope): Promise<string[] | null> {
+  const rows = await restJson(`admin_punch_follows?admin_id=eq.${c.adminId}&select=employee_id&order=created_at.asc&limit=100`);
+  if (rows === null) return null;
+  const ids = rows.map((r) => r.employee_id).filter((e) => typeof e === 'string' && TOKEN_RE.test(e));
+  if (!ids.length) return [];
+  const emps = await restJson(`employees?id=in.(${ids.join(',')})&select=id,company_id,site_id&limit=${ids.length}`);
+  if (emps === null) return null;
+  const ok = new Set(emps.filter((e: any) => sc.companies.includes(e.company_id) && (!sc.sites || (typeof e.site_id === 'string' && sc.sites.includes(e.site_id))))
+    .map((e: any) => e.id));
+  const gone = ids.filter((e) => !ok.has(e));
+  if (gone.length) {
+    const del = await svcWrite('DELETE', `admin_punch_follows?admin_id=eq.${c.adminId}&employee_id=in.(${gone.join(',')})`);
+    if (!del.ok) return null;
+    logAudit(c.adminId, 'punch_follow_pruned', 'admin_punch_follows', 'DELETE', String(gone.length));
+  }
+  return ids.filter((e) => ok.has(e));
 }
 
 async function siteNames(ids: unknown[], companies: string[]): Promise<Map<string, string>> {
@@ -2267,18 +2314,22 @@ async function timeOffInScope(rows: any[], mine: Set<string>): Promise<any[]> {
 // Watch side: the caller is whoever owns the watch token. Signing out works whatever has happened to the account since.
 async function watchTokenAction(action: string, watchToken: string, rawBody: unknown): Promise<Response> {
   if (!WATCH_TOKEN_RE.test(watchToken)) return watchNo('Unauthorized', 401);
-  const sess = (await rpcRows('_admin_watch_session_lookup', { p_token: watchToken }))?.[0];
+  const found = await rpcRows('_admin_watch_session_lookup', { p_token: watchToken });
+  if (found === null) return watchNo('Service unavailable', 503);
+  const sess = found[0];
   if (!sess || typeof sess.admin_id !== 'string' || !TOKEN_RE.test(sess.admin_id) || !sess.expires_at || new Date(sess.expires_at).getTime() <= Date.now()) {
     return watchNo('Unauthorized', 401);
   }
   if (action === 'watch_signout') {
-    await rpcValue('admin_watch_signout', { p_watch_token: watchToken, p_phone_session: null });
+    if ((await rpcValue('admin_watch_signout', { p_watch_token: watchToken, p_phone_session: null })) === null) return watchNo('Service unavailable', 503);
     return jsonResp({ ok: true });
   }
   const person = await watchPerson(sess.admin_id);
-  if (!person || person.rank < 2) return watchNo('Unauthorized', 401);
+  if (person === 'unavailable') return watchNo('Service unavailable', 503);
+  if (person === 'invalid' || person.rank < 2) return watchNo('Unauthorized', 401);
   const c = person.caller;
   const sc = await watchScope(c);
+  if (!sc) return watchNo('Service unavailable', 503);
   const b = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as Record<string, unknown>;
 
   if (action === 'watch_whos_in') {
@@ -2344,22 +2395,27 @@ async function watchTokenAction(action: string, watchToken: string, rawBody: unk
   logAudit(c.adminId, 'watch_decided', kind, decision, `${result}:${id}`);
   if (result === 'error') return watchNo('Could not save the decision', 503);
   if (result === 'done') {
-    // The usual decision notice (email / employee push), by the same path as the phone and the website.
-    try { await notifyRequestAction(c, null, null, { kind, request_id: id, mode: 'decision' }); } catch { /* the decision is saved */ }
+    // The usual decision notice (email / employee push), by the same path as the phone and the website. Not awaited: the
+    // decision is saved, and the watch gets its answer without waiting for the mail.
+    const notice = notifyRequestAction(c, null, null, { kind, request_id: id, mode: 'decision' }).then(() => {}).catch(() => {});
+    // @ts-ignore EdgeRuntime is a Supabase Edge Functions global
+    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(notice);
   }
   return jsonResp({ ok: true, result });
 }
 
 type DecideResult = 'done' | 'already_decided' | 'needs_phone' | 'not_found' | 'error';
 async function watchDecide(
-  c: Caller, sc: { companies: string[]; sites: string[] | null }, kind: string, id: string, decision: string,
+  c: Caller, sc: WatchScope, kind: string, id: string, decision: string,
 ): Promise<DecideResult> {
   if (!sc.companies.length || (sc.sites && !sc.sites.length)) return 'not_found';
   const cos = `company_id=in.(${sc.companies.join(',')})`;
   const table = kind === 'time_off' ? 'time_off' : 'missed_punch_requests';
   const cols = kind === 'time_off' ? 'id,company_id,site_id,emp_id,status'
     : 'id,company_id,site_id,emp_id,emp_name,type,requested_date,requested_time,status';
-  const row = (await restJson(`${table}?id=eq.${id}&${cos}&select=${cols}&limit=1`))?.[0];
+  const found = await restJson(`${table}?id=eq.${id}&${cos}&select=${cols}&limit=1`);
+  if (found === null) return 'error';
+  const row = found[0];
   // Another account's request, one outside a manager's sites and one that does not exist all answer the same.
   if (!row || !sc.companies.includes(row.company_id)) return 'not_found';
   if (sc.sites) {
@@ -2372,7 +2428,10 @@ async function watchDecide(
   const stamp = { status: decision, reviewed_by: c.adminId, reviewed_at: new Date().toISOString() };
 
   if (kind === 'time_off' || decision === 'denied') {
-    const upd = await svcWrite('PATCH', `${table}?id=eq.${id}&status=eq.pending&${cos}`, stamp, true);
+    // Pinned to the site the scope was checked on: a request moved to another site in between matches nothing.
+    const atSite = row.site_id == null ? 'site_id=is.null' : TOKEN_RE.test(String(row.site_id)) ? `site_id=eq.${row.site_id}` : '';
+    if (!atSite) return 'not_found';
+    const upd = await svcWrite('PATCH', `${table}?id=eq.${id}&status=eq.pending&${cos}&${atSite}`, stamp, true);
     if (!upd.ok) return 'error';
     return upd.rows.length ? 'done' : 'already_decided';
   }
@@ -2405,11 +2464,20 @@ async function watchPhoneAction(action: string, caller: Caller | null, sessionTo
   if (!caller || !sessionToken) return watchNo('Unauthorized', 401);
   const b = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as Record<string, unknown>;
   if (action === 'watch_signout') {
-    await rpcValue('admin_watch_signout', { p_watch_token: null, p_phone_session: sessionToken });
+    if ((await rpcValue('admin_watch_signout', { p_watch_token: null, p_phone_session: sessionToken })) === null) return watchNo('Service unavailable', 503);
     return jsonResp({ ok: true });
   }
+  // Every watch of this admin, whichever phone session issued it. Any plan, any role: ending access is never refused.
+  if (action === 'watch_signout_all') {
+    if (!TOKEN_RE.test(caller.adminId)) return watchNo('Unauthorized', 401);
+    const del = await svcWrite('DELETE', `admin_watch_sessions?admin_id=eq.${caller.adminId}&select=admin_id`, undefined, true);
+    if (!del.ok) return watchNo('Service unavailable', 503);
+    logAudit(caller.adminId, 'admin_watch_signout_all', 'admin_watch_sessions', 'DELETE', String(del.rows.length));
+    return jsonResp({ ok: true, signed_out: del.rows.length });
+  }
   const person = await watchPerson(caller.adminId);
-  if (!person) return watchNo('Forbidden', 403);
+  if (person === 'unavailable') return watchNo('Service unavailable', 503);
+  if (person === 'invalid') return watchNo('Forbidden', 403);
   // Turning a follow OFF is never refused for the plan (an account that moved down can still tidy up).
   if (person.rank < 2 && !(action === 'follows_set' && b.on === false)) return watchNo('plan', 402);
   const c = person.caller;
@@ -2436,16 +2504,14 @@ async function watchPhoneAction(action: string, caller: Caller | null, sessionTo
   }
 
   const sc = await watchScope(c);
+  if (!sc) return watchNo('Service unavailable', 503);
   // Employees this caller may follow: of the account, and for a manager at their own sites.
   const inScope = (e: any): boolean => !!e && sc.companies.includes(e.company_id) && (!sc.sites || (typeof e.site_id === 'string' && sc.sites.includes(e.site_id)));
 
   if (action === 'follows_get') {
-    const rows = await restJson(`admin_punch_follows?admin_id=eq.${c.adminId}&select=employee_id&order=created_at.asc&limit=100`);
-    if (rows === null) return watchNo('Could not read your notifications', 503);
-    const ids = rows.map((r) => r.employee_id).filter((e) => typeof e === 'string' && TOKEN_RE.test(e));
-    const emps = ids.length ? (await restJson(`employees?id=in.(${ids.join(',')})&select=id,company_id,site_id&limit=${ids.length}`)) || [] : [];
-    const ok = new Set(emps.filter(inScope).map((e: any) => e.id));
-    return jsonResp({ ok: true, allowed: person.rank >= 2, max: FOLLOWS_MAX, employee_ids: ids.filter((e) => ok.has(e)) });
+    const ids = await followsInScope(c, sc);
+    if (ids === null) return watchNo('Could not read your notifications', 503);
+    return jsonResp({ ok: true, allowed: person.rank >= 2, max: FOLLOWS_MAX, employee_ids: ids });
   }
 
   // follows_set
@@ -2460,9 +2526,9 @@ async function watchPhoneAction(action: string, caller: Caller | null, sessionTo
   if (person.rank < 2) return watchNo('plan', 402);
   const emp = (await restJson(`employees?id=eq.${empId}&select=id,company_id,site_id&limit=1`))?.[0];
   if (!inScope(emp)) return watchNo('Forbidden', 403);
-  const mineNow = await restJson(`admin_punch_follows?admin_id=eq.${c.adminId}&select=employee_id&limit=${FOLLOWS_MAX + 1}`);
+  const mineNow = await followsInScope(c, sc);
   if (mineNow === null) return watchNo('Could not save. Please try again.', 503);
-  if (mineNow.some((r) => r.employee_id === empId)) return jsonResp({ ok: true });
+  if (mineNow.includes(empId)) return jsonResp({ ok: true });
   if (mineNow.length >= FOLLOWS_MAX) return watchNo('limit', 409);
   // The database holds the limit too (a per-admin lock, then a count), so two parallel taps cannot make 26.
   const made = await svcWrite('POST', 'admin_punch_follows', { admin_id: c.adminId, employee_id: empId });
