@@ -175,7 +175,7 @@ Text (the playbook is English):
 
 ## Open points for the owner (not decided by this draft)
 
-1. 2. The "coming soon" band and the FAQ say "iPhone and Android". The watch is Apple only; the copy above says "Apple Watch" explicitly.
+1. The "coming soon" band and the FAQ say "iPhone and Android". The watch is Apple only; the copy above says "Apple Watch" explicitly.
 2. FAQ numbering: `faq.q32` on main is "Is there a mobile app?", while branch arrival-release-copy also defines `faq.q32` for the reminder question. One must take a new number; the watch FAQ above needs the next free one.
 3. The "no punch notification" checklist in the playbook is derived from the stated rules (plan, per-employee switch, 25 limit, manager sites, phone notifications). Confirm the order against the real behaviour.
 4. Exact on-watch and in-app wording (button labels, menu names) comes from the brief; check it against the app strings.
