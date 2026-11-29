@@ -167,10 +167,11 @@ const scopeRows = {
 };
 
 // ---- admin Apple Watch (added 2026-11-28) ----
-// Watch tokens (64 hex) -> the admin behind them. wS: a Starter owner (rank 1). wX: suspended. wR: has used up its decisions.
+// Watch tokens (64 hex) -> the admin behind them. wS: a Starter owner (rank 1; the watch is Growth and up since 2026-11-29).
+// g1: a Growth owner (rank 2). wX: suspended. wR: has used up its decisions.
 const W = (ch) => ch.repeat(64);
 const watchTokens = { [W('a')]: { admin: 'a1' }, [W('b')]: { admin: 'a2' }, [W('c')]: { admin: 'b1' }, [W('d')]: { admin: 'a1', expired: true },
-  [W('e')]: { admin: 'sa' }, [W('1')]: { admin: 'wX' }, [W('2')]: { admin: 'wR' } };
+  [W('e')]: { admin: 'sa' }, [W('1')]: { admin: 'wX' }, [W('2')]: { admin: 'wR' }, [W('3')]: { admin: 'wS' }, [W('4')]: { admin: 'g1' } };
 admins.wS = { id: 'wS', parent_admin_id: null, role: 'admin', status: 'active' }; sessions.tokWS = 'wS'; companiesOf.wS = ['cWS'];
 admins.wX = { id: 'wX', parent_admin_id: null, role: 'admin', status: 'suspended' };
 admins.wR = { id: 'wR', parent_admin_id: null, role: 'admin', status: 'active' }; companiesOf.wR = ['c1'];
@@ -221,7 +222,7 @@ function makeFetch() {
       if (p.name === 'rpc/_resolve_portal_session') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_token === 'ptokE1' ? E_OWN : b.p_token === 'ptokOther' ? E_OTHER : null); }
       if (p.name === 'rpc/has_paid_features') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_admin !== 'b1'); }
       if (p.name === 'rpc/company_has_paid_features') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_company !== 'c9'); }
-      if (p.name === 'rpc/admin_plan_rank') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_admin === 'b1' ? 0 : b.p_admin === 'wS' ? 1 : 3); }
+      if (p.name === 'rpc/admin_plan_rank') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j(b.p_admin === 'b1' ? 0 : b.p_admin === 'wS' ? 1 : b.p_admin === 'g1' ? 2 : 3); }
       // ---- admin Apple Watch (added 2026-11-28) ----
       if (p.name === 'rpc/_admin_watch_session_lookup') { let b = {}; try { b = JSON.parse(init.body); } catch { } const w = watchTokens[b.p_token]; return j(w ? [{ admin_id: w.admin, expires_at: w.expired ? PAST : FUTURE }] : []); }
       if (p.name === 'rpc/admin_watch_whos_in') return j([
@@ -1145,7 +1146,14 @@ const cases = [
   R('watch', 'phone: signs the watch out', { action: 'watch_signout', ...own },
     r => { const c = r.calls.find(x => x.startsWith('POST /rest/v1/rpc/admin_watch_signout')); return r.status === 200 && !!c && JSON.parse(c.slice(c.indexOf(' {') + 1)).p_phone_session === 'tokOwner' && JSON.parse(c.slice(c.indexOf(' {') + 1)).p_watch_token === null; }),
   R('watch', 'phone: follows, Growth and up', { action: 'follows_get', ...own }, r => r.status === 200 && r.obj?.allowed === true && r.obj.max === 25 && JSON.stringify(r.obj.employee_ids) === JSON.stringify([E_OWN])),
-  R('watch', 'phone: follows on Starter (allowed false)', { action: 'follows_get', sessionToken: 'tokWS' }, r => r.status === 200 && r.obj?.allowed === false),
+  R('watch', 'phone: follows on Starter are refused (402 plan)', { action: 'follows_get', sessionToken: 'tokWS' }, r => r.status === 402 && r.obj?.error === 'plan' && !r.calls.some(c => /admin_punch_follows/.test(c))),
+  R('watch', 'phone: a Starter account may not connect a watch (402 plan)', { action: 'watch_issue', sessionToken: 'tokWS' }, r => r.status === 402 && r.obj?.error === 'plan' && !r.calls.some(c => /admin_issue_watch_session/.test(c))),
+  R('watch', 'phone: watch status on Starter (402 plan)', { action: 'watch_status', sessionToken: 'tokWS' }, r => r.status === 402 && !r.calls.some(c => /admin_watch_status/.test(c))),
+  R('watch', 'phone: a Growth owner connects a watch', { action: 'watch_issue', sessionToken: 'tokGrowth' }, r => r.status === 200 && r.obj?.ok === true && r.obj.token === 'f'.repeat(64)),
+  R('watch', 'phone: follows on Growth (allowed true)', { action: 'follows_get', sessionToken: 'tokGrowth' }, r => r.status === 200 && r.obj?.allowed === true && r.obj.max === 25),
+  R('watch', 'a Starter watch is refused (401)', { action: 'watch_whos_in', watchToken: W('3') }, r => r.status === 401 && !r.calls.some(c => /whos_in/.test(c))),
+  R('watch', 'a Starter watch cannot decide (401)', { action: 'watch_decide', body: { kind: 'time_off', id: TO_OK, decision: 'approved' }, watchToken: W('3') }, r => r.status === 401 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('watch', 'a Growth owner watch sees who is in', { action: 'watch_whos_in', watchToken: W('4') }, r => r.status === 200 && r.obj?.ok === true && r.calls.some(c => c.startsWith('POST /rest/v1/rpc/admin_watch_whos_in') && c.includes('"c5"'))),
   R('watch', 'phone: following on Starter is refused (402 plan)', { action: 'follows_set', body: { employee_id: E_OWN, on: true }, sessionToken: 'tokWS' }, r => r.status === 402 && r.obj?.error === 'plan' && !r.calls.some(c => /^POST \/rest\/v1\/admin_punch_follows/.test(c))),
   R('watch', 'phone: un-following always works', { action: 'follows_set', body: { employee_id: E_OWN, on: false }, sessionToken: 'tokWS' }, r => r.status === 200 && r.calls.some(c => c.startsWith(`DELETE /rest/v1/admin_punch_follows?admin_id=eq.wS&employee_id=eq.${E_OWN}`))),
   R('watch', 'phone: following another account\'s employee is refused', { action: 'follows_set', body: { employee_id: E_OTHER, on: true }, ...own }, r => r.status === 403 && !r.calls.some(c => /^POST \/rest\/v1\/admin_punch_follows/.test(c))),
