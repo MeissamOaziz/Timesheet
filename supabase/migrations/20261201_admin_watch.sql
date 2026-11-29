@@ -4,12 +4,12 @@
 --
 -- 1. admin_watch_sessions: the watch's token, stored only as _session_hash(token). A child of ONE phone session
 --    (admin_sessions.token, which is itself a hash since 2026-11-20): when that session row goes, the watch goes too
---    (on delete cascade). Today that is a logout on the phone, a forgot-password reset (which removes the admin's
---    sessions) or the daily purge of expired sessions. NOTE: a password change from the settings (change_own_password)
---    does NOT end the admin's other sessions today, so it does not end their watches either; the phone action
---    watch_signout_all ends every watch of the admin. Expiry = the phone session's expiry, at most 30 days. One watch per
---    phone session (unique). Handing over is limited to 10 an hour per admin, counted under a per-admin transaction lock
---    so parallel calls cannot slip under it.
+--    (on delete cascade): a logout on the phone, a forgot-password reset (which removes the admin's sessions), the
+--    daily purge of expired sessions, and (section 6, owner's OK 2026-11-29) a password change, which now ends every
+--    OTHER session of the admin and every watch, including the one linked to the phone that made the change. The phone
+--    action watch_signout_all also ends every watch of the admin. Expiry = the phone session's expiry, at most 30 days.
+--    One watch per phone session (unique). Handing over is limited to 10 an hour per admin, counted under a per-admin
+--    transaction lock so parallel calls cannot slip under it.
 -- 2. admin_punch_follows: "notify me when this employee punches". At most 25 per admin, enforced in the database (a
 --    per-admin lock, then a count) so two parallel requests cannot make 26.
 -- 3. Functions, all service_role only: issue / look up / sign out / status of a watch session, who is in now (one
@@ -23,6 +23,9 @@
 --    admin_punch_push_claim: send-push's 60-an-hour cap per admin, written BEFORE it is judged, under a per-admin lock.
 -- 5. The daily purge-expired-sessions job also removes expired watch sessions and the watch's high-volume audit rows
 --    (punch_push, watch_decide, watch_decided) after 2 days.
+-- 6. change_own_password (re-created from its live definition; same arguments, answers, grants and failures): after a
+--    successful change, the admin's other sessions and all of their watches are removed (a stolen session or a lost
+--    watch dies with the old password). The session that made the change keeps working.
 --
 -- Neither table is in secure-db's APP_TABLES: the table path refuses them (deny by default) and only the new actions reach
 -- them. RLS on, no policies, no anon/authenticated privilege, service_role only (docs/new-table-checklist.md).
@@ -391,3 +394,55 @@ select cron.alter_job(
     delete from public.admin_watch_sessions where expires_at < now();
     delete from public.audit_log where event in ('punch_push', 'watch_decide', 'watch_decided') and at < now() - interval '2 days';
   $job$);
+
+-- 6 ---------------------------------------------------------------------------------------------------------------
+-- Live definition as of 2026-11-29, unchanged except the block after the UPDATE. Grants are kept by CREATE OR REPLACE
+-- (postgres, service_role and anon, which the website calls it with; it is in anon-function-allowlist.txt).
+CREATE OR REPLACE FUNCTION public.change_own_password(p_token text, p_curpass text, p_newpass text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE v_admin uuid; v_stored text; v_email text; v_key text; v_sessions int; v_watches int;
+BEGIN
+  IF p_token IS NULL THEN
+    RETURN json_build_object('ok', false, 'error', 'no_session');
+  END IF;
+  SELECT s.admin_id INTO v_admin FROM admin_sessions s WHERE s.token = public._session_hash(p_token) AND s.expires_at > now();
+  IF v_admin IS NULL THEN
+    RETURN json_build_object('ok', false, 'error', 'no_session');
+  END IF;
+  SELECT a.password, a.email INTO v_stored, v_email FROM admins a
+   WHERE a.id = v_admin AND a.status IN ('active','pending_invite') FOR UPDATE;
+  IF v_stored IS NULL THEN
+    RETURN json_build_object('ok', false, 'error', 'no_session');
+  END IF;
+  IF NOT public._password_ok(p_newpass, v_email) THEN
+    RETURN json_build_object('ok', false, 'error', 'weak_password');
+  END IF;
+  v_key := 'id:' || v_admin::text;
+  IF public._auth_locked(v_key) THEN
+    RETURN json_build_object('ok', false, 'error', 'too_many_attempts');
+  END IF;
+  IF extensions.crypt(coalesce(p_curpass, ''), v_stored) IS DISTINCT FROM v_stored THEN
+    PERFORM public._auth_fail(v_key, v_admin, 'change_password');
+    RETURN json_build_object('ok', false, 'error', 'wrong_current');
+  END IF;
+  PERFORM public._auth_clear(v_key);
+
+  UPDATE admins SET password = extensions.crypt(p_newpass, extensions.gen_salt('bf', 10))
+   WHERE id = v_admin;
+
+  -- New password: every other session of this admin ends (their watches go with them, on delete cascade), and so does
+  -- every watch of this admin, including the one linked to the session that stays (it must be linked again).
+  DELETE FROM admin_sessions s WHERE s.admin_id = v_admin AND s.token <> public._session_hash(p_token);
+  GET DIAGNOSTICS v_sessions = ROW_COUNT;
+  DELETE FROM admin_watch_sessions w WHERE w.admin_id = v_admin;
+  GET DIAGNOSTICS v_watches = ROW_COUNT;
+  INSERT INTO audit_log (admin_id, event, table_name, detail)
+  VALUES (v_admin, 'password_changed_sessions_ended', 'admin_sessions', jsonb_build_object('sessions', v_sessions, 'watches', v_watches));
+
+  RETURN json_build_object('ok', true);
+END;
+$function$;

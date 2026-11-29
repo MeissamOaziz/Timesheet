@@ -122,6 +122,9 @@ nothing is deployed without both of these.
      trigger's own `punch_push_secret` (punch_event only), the cap claimed in the database first (`admin_punch_push_claim`)
      and future-dated punches. The rolled-back run was repeated on 2026-11-29 with the claim, the secret, the 6-hour
      trigger condition, the purge job and the approval's company checks.
+   - `change_own_password` (section 6 of the migration, owner's OK 2026-11-29): a rolled-back run proved a wrong current
+     password changes nothing, a success keeps the caller's session and ends the admin's other sessions and every watch,
+     another admin is untouched, and the signature, answers and grants (postgres, service_role, anon) are unchanged.
    - `admin_watch_sessions` and `admin_punch_follows` are deliberately NOT in `APP_TABLES`; no new function is granted to anon.
 
 Needs Node 22 or newer (runs the TypeScript directly).
