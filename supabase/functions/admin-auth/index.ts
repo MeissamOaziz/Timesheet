@@ -1243,6 +1243,21 @@ async function aRecoveryRegenerate(b: J): Promise<J> {
   if (!codes) down();
   return { ok: true, recovery_codes: codes };
 }
+// AI apps (Claude, ChatGPT) connected by these admins stop working: the connection is marked revoked (reason
+// "owner", one of the table's allowed reasons), its tokens and any code waiting to be exchanged are deleted. The AI
+// connector checks role, sites and plan on every call but not the second step, so a connection made before the
+// protection existed would otherwise outlive it. Any failure is 503, before the caller is told anything went well.
+// Returns how many connections were switched off.
+async function revokeAiGrants(adminIds: string[]): Promise<number> {
+  const list = adminIds.filter((x) => UUID_RE.test(String(x))).slice(0, 200);
+  if (list.length === 0) return 0;
+  const done = await write('PATCH', `mcp_grants?admin_id=in.(${list.join(',')})&revoked_at=is.null`, { revoked_at: isoAt(now()), revoked_reason: 'owner' });
+  if (!done) down();
+  const grantIds = done!.map((g) => g.id).filter((x) => UUID_RE.test(String(x)));
+  if (grantIds.length > 0 && !(await db('DELETE', `mcp_tokens?grant_id=in.(${grantIds.join(',')})`, undefined, 'return=minimal')).ok) down();
+  if (!(await db('DELETE', `mcp_auth_codes?admin_id=in.(${list.join(',')})`, undefined, 'return=minimal')).ok) down();
+  return grantIds.length;
+}
 // The owner's switch. The owner is the caller; the database checks it again (owner, plan, own second step).
 async function aSetRequire(b: J): Promise<J> {
   const c = await callerOf(b);
@@ -1250,7 +1265,19 @@ async function aSetRequire(b: J): Promise<J> {
   await needFresh(c, b);
   if (!c.isOwner) fail(403, 'not_owner');
   const r = await rpc('_set_require_2fa', { p_owner: c.id, p_on: b.on });
-  if (r && r.ok === true) return { ok: true, require_2fa: r.require_2fa === true, sessions_ended: Number(r.sessions_ended) || 0 };
+  if (r && r.ok === true) {
+    let dropped = 0;
+    if (r.require_2fa === true) {
+      // The database has just signed out the sub-admins who have no second step; their AI connections go with them.
+      // Pressing the switch again repeats this, so a failure here (503) is safe to retry.
+      const team = await rows(`admins?parent_admin_id=eq.${q(c.id)}&select=id&limit=200`);
+      const without: string[] = [];
+      for (const m of team) if (typeof m.id === 'string' && (await mfaState(m.id)) !== 'enrolled') without.push(m.id);
+      dropped = await revokeAiGrants(without);
+      if (dropped > 0) await audit(c.id, 'ai_apps_revoked', { count: dropped, why: 'require_2fa' });
+    }
+    return { ok: true, require_2fa: r.require_2fa === true, sessions_ended: Number(r.sessions_ended) || 0, ai_disconnected: dropped };
+  }
   const e = r && typeof r.error === 'string' ? r.error : '';
   if (e === 'plan') fail(403, 'plan');
   if (e === 'not_owner') fail(403, 'not_owner');
@@ -1266,13 +1293,20 @@ async function aResetAdmin(b: J): Promise<J> {
   if (!c.isOwner) fail(403, 'not_owner');
   const t = (await rows(`admins?id=eq.${q(target)}&parent_admin_id=eq.${q(c.id)}&select=id&limit=1`))[0];
   if (!t || t.id === c.id) fail(404, 'not_found');
-  // Sessions and tickets go first: if anything fails midway, the admin is signed out and still protected, never
-  // unprotected and still signed in.
-  for (const table of ['admin_sessions', 'auth_tickets', 'admin_totp', 'admin_passkeys', 'admin_recovery_codes']) {
+  // Sessions and tickets go first, so nobody can use a live session to make a new AI connection while the clean-up
+  // runs; then the AI connections (a reset usually means a lost or stolen phone, and a connection made under the old
+  // protection must not outlive it); the second-step rows go last. If anything fails midway, the admin is signed out
+  // and still protected, never unprotected and still signed in (503, and the owner can simply press Reset again).
+  for (const table of ['admin_sessions', 'auth_tickets']) {
     const gone = await db('DELETE', `${table}?admin_id=eq.${q(t.id)}`, undefined, 'return=minimal');
     if (!gone.ok) down();
   }
-  await audit(c.id, 'second_step_reset', { target: t.id });
+  const aiDropped = await revokeAiGrants([t.id]);
+  for (const table of ['admin_totp', 'admin_passkeys', 'admin_recovery_codes']) {
+    const gone = await db('DELETE', `${table}?admin_id=eq.${q(t.id)}`, undefined, 'return=minimal');
+    if (!gone.ok) down();
+  }
+  await audit(c.id, 'second_step_reset', { target: t.id, ai_apps: aiDropped });
   await audit(t.id, 'second_step_reset', { by: c.id });
   await notify(t.id, 'reset');
   return { ok: true };

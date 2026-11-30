@@ -229,7 +229,7 @@ for (const lang of ['en', 'fr']) {
       ['refused', 401, { ok: false, error: 'refused' }, /Google/],
       ['a server error', 500, { ok: false, error: 'server_error' }, lang === 'fr' ? /pas disponible/ : /not available/],
       ['an answer that is not JSON', 502, '<html>bad gateway</html>', lang === 'fr' ? /pas disponible/ : /not available/],
-      ['two-step needed (step 5 is not on this page yet)', 200, { ok: false, mfa_required: true, enroll: false, ticket: 'a'.repeat(64) }, lang === 'fr' ? /deux étapes/ : /two-step/],
+      ['two-step needed but too many tickets drawn', 429, { ok: false, error: 'too_many', mfa_required: true, too_many: true }, lang === 'fr' ? /Trop de tentatives/ : /Too many attempts/],
       ['"ok" without a session token', 200, { ok: true, admin_id: ROW.id }, lang === 'fr' ? /pas disponible/ : /not available/],
       ['markup in the error name', 400, { ok: false, error: '<img src=x onerror=window.__x=1>' }, lang === 'fr' ? /pas disponible/ : /not available/],
     ];
@@ -452,13 +452,14 @@ for (const lang of ['en', 'fr']) {
     await t.close();
   }
   {
-    // An account with two-step sign-in: nothing can be changed here until step 5 brings the second step to the page.
+    // An account with two-step sign-in: Connect and Disconnect are there like for any account (the confirmation they
+    // ask for is the second step, see tools/two-step-test.mjs).
     const TOKEN = 'sessTok_' + 'Q'.repeat(32);
     const t = await open(lang, { before: `try{ sessionStorage.setItem('pc_sess', JSON.stringify({id:'${ROW.id}',name:'Gina Test',email:'gina@example.test',role:'admin',plan:'starter',token:'${TOKEN}'})); }catch(e){}` });
     t.world.authAnswer = b => b.action === 'security_status' ? { status: 200, body: { ok: true, state: 'enrolled', identities: [{ provider: 'google', email: 'gina@example.test' }], providers: { google: true, apple: true } } } : { status: 401, body: { ok: false, error: 'refused' } };
     await t.page.evaluate(() => { window.refreshCache = async () => {}; openProfile(); });
     await t.page.waitForFunction(() => document.querySelectorAll('#provAcctList .prov-row').length === 2, null, { timeout: 8000 });
-    ok('two-step account: listed, with no Connect or Disconnect button', (await t.page.evaluate(() => document.querySelectorAll('#provAcctList button').length)) === 0 && (lang === 'fr' ? /deux étapes/ : /two-step/).test(await text(t.page, 'provAcctList')));
+    ok('two-step account: listed with a Connect button for each, and no "cannot be changed" note', (await t.page.evaluate(() => document.querySelectorAll('#provAcctList button').length)) === 2 && !(lang === 'fr' ? /deux étapes/ : /two-step/).test(await text(t.page, 'provAcctList')));
     await t.close();
   }
   {

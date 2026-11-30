@@ -53,6 +53,8 @@ button.primary{background:var(--accent);color:#fff}
 button.primary:disabled{opacity:.5;cursor:not-allowed}
 button.secondary{background:var(--surface);border-color:var(--border);color:var(--text)}
 button:focus-visible,.lang:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.alts{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
+button.alt{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
 .small{font-size:13px;color:var(--text3);margin:12px 0 0}
 .small a{color:var(--accent)}
 .foot{max-width:500px;font-size:12px;color:var(--text3);text-align:center;margin-top:16px}
@@ -132,6 +134,12 @@ en:{
   superNo:'This account cannot be connected to an AI app.',
   allow:'Allow read-only access', cancel:'Cancel', working:'Connecting…', returning:'Returning to {app}…',
   errGeneric:'Something went wrong. Please try again.', errRate:'Too many attempts. Please wait an hour and try again.', errNet:'No connection. Check your internet and try again.',
+  secH:'Second step', secCode:'Enter the 6-digit code from your authenticator app.', secRecovery:'Enter one of your recovery codes. Each one works once.', secPasskey:'Use the passkey of this device (Windows Hello, Touch ID, Face ID, fingerprint or a security key).',
+  codeLabel:'Code', recoveryLabel:'Recovery code', verify:'Verify', usePasskey:'Use a passkey', useApp:'Use the authenticator app', useRecovery:'Use a recovery code', passkeyBtn:'Use my passkey', passkeyPrep:'Getting ready…',
+  secBad:'That did not work. Check it and try again. After several wrong tries, sign in again.', secLocked:'Too many tries. Codes are paused for a while. Try a passkey or a recovery code, or try again later.',
+  secGone:'This sign-in took too long or was already used. Press Cancel, then connect again from {app}.', secShape:'Enter the 6 digits shown in the app.', passkeyNo:'The passkey was not used. Try again or choose another method.',
+  secDown:'Two-step sign-in is not available right now. Please try again in a few minutes.',
+  setupH:'Set up two-step sign-in first', setupP:'Your account owner requires a second step. Set it up on PunchClock Crew first, then come back to {app} and connect again.', setupGo:'Open PunchClock Crew',
   foot:'PunchClock Crew never shares your password with an AI app.'
 },
 fr:{
@@ -159,6 +167,12 @@ fr:{
   superNo:'Ce compte ne peut pas être connecté à une application IA.',
   allow:'Autoriser l’accès en lecture seule', cancel:'Annuler', working:'Connexion…', returning:'Retour à {app}…',
   errGeneric:'Une erreur est survenue. Veuillez réessayer.', errRate:'Trop de tentatives. Veuillez attendre une heure et réessayer.', errNet:'Pas de connexion. Vérifiez votre accès Internet et réessayez.',
+  secH:'Deuxième étape', secCode:'Entrez le code à 6 chiffres de votre application d’authentification.', secRecovery:'Entrez un de vos codes de récupération. Chacun ne fonctionne qu’une fois.', secPasskey:'Utilisez la clé d’accès de cet appareil (Windows Hello, Touch ID, Face ID, empreinte ou clé de sécurité).',
+  codeLabel:'Code', recoveryLabel:'Code de récupération', verify:'Vérifier', usePasskey:'Utiliser une clé d’accès', useApp:'Utiliser l’application d’authentification', useRecovery:'Utiliser un code de récupération', passkeyBtn:'Utiliser ma clé d’accès', passkeyPrep:'Préparation…',
+  secBad:'Ça n’a pas fonctionné. Vérifiez et réessayez. Après plusieurs essais ratés, reconnectez-vous.', secLocked:'Trop d’essais. Les codes sont suspendus un moment. Essayez une clé d’accès ou un code de récupération, ou réessayez plus tard.',
+  secGone:'Cette connexion a pris trop de temps ou a déjà servi. Appuyez sur Annuler, puis reconnectez-vous depuis {app}.', secShape:'Entrez les 6 chiffres affichés dans l’application.', passkeyNo:'La clé d’accès n’a pas été utilisée. Réessayez ou choisissez une autre méthode.',
+  secDown:'La connexion en deux étapes est indisponible pour le moment. Veuillez réessayer dans quelques minutes.',
+  setupH:'Configurez d’abord la connexion en deux étapes', setupP:'Le propriétaire de votre compte exige une deuxième étape. Configurez-la d’abord dans PunchClock Crew, puis revenez dans {app} et reconnectez-vous.', setupGo:'Ouvrir PunchClock Crew',
   foot:'PunchClock Crew ne transmet jamais votre mot de passe à une application IA.'
 }};
 
@@ -166,7 +180,7 @@ var lang='en';
 try{ var sl=localStorage.getItem('pc_admin_lang'); lang=(sl==='fr'||sl==='en')?sl:((navigator.language||'').toLowerCase().indexOf('fr')===0?'fr':'en'); }catch(_){ lang=(navigator.language||'').toLowerCase().indexOf('fr')===0?'fr':'en'; }
 
 // ── state ──
-var S={view:'wait',request:null,appKey:null,token:null,info:null,error:null,busy:false,tick:false,loginError:false};
+var S={view:'wait',request:null,appKey:null,token:null,info:null,error:null,busy:false,tick:false,loginError:false,ticket:null,sec:null};
 
 function appLabel(){ return S.appKey&&APPS[S.appKey]?APPS[S.appKey].name:STR[lang].anyApp; }
 function tr(key){
@@ -219,7 +233,79 @@ function signIn(email,pass){
     S.busy=false;
     // The token stays in this page's memory only: signing in here does not sign the browser in to the app.
     if(m&&m.ok&&typeof m.session_token==='string'&&TOKEN_RE.test(m.session_token)){ S.token=m.session_token; load(); }
+    // This account has a second step (or must set one up): no session yet, only a ticket for it.
+    else if(m&&m.mfa_required===true&&m.too_many!==true&&typeof m.ticket==='string'&&/^[0-9a-f]{64}$/.test(m.ticket)){ startSecond(m.ticket,m.enroll===true); }
     else { S.loginError=true; render(); }
+  });
+}
+
+// ── the second step ──
+// The ticket and the session live in this page's memory only. A session is kept only when the server hands one out.
+var AUTH_URL=SUPA_URL+'/functions/v1/admin-auth';
+function authApi(action,body){
+  var ctl=new AbortController(), timer=setTimeout(function(){ctl.abort();},20000), payload={action:action};
+  Object.keys(body||{}).forEach(function(k){ payload[k]=body[k]; });
+  return fetch(AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY},body:JSON.stringify(payload),signal:ctl.signal})
+    .then(function(res){ return res.json().catch(function(){return null;}).then(function(data){ clearTimeout(timer); return {status:res.status,data:(data&&typeof data==='object')?data:{ok:false}}; }); },
+      function(){ clearTimeout(timer); return {status:0,data:{ok:false}}; });
+}
+function b64uToBuf(s){ s=String(s||'').replace(/-/g,'+').replace(/_/g,'/'); s+='==='.slice((s.length+3)%4); var bin=atob(s), out=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out.buffer; }
+function bufToB64u(buf){ var b=new Uint8Array(buf), s=''; for(var i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function passkeyOk(){ return !!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.get&&window.isSecureContext); }
+function startSecond(ticket,enroll){
+  if(enroll){ S.ticket=null; S.sec=null; S.view='setup'; render(); return; }   // setting it up happens on PunchClock Crew itself
+  S.ticket=ticket; S.sec={method:null,methods:{},pk:null,err:'',busy:false,gen:0,dead:false};
+  S.view='second'; render();
+  authApi('ticket_info',{ticket:ticket}).then(function(r){
+    if(S.ticket!==ticket||!S.sec) return;
+    var d=r.data;
+    if(d.ok!==true||d.purpose!=='mfa'){ S.sec.dead=true; render(); return; }
+    S.sec.methods=d.methods||{};
+    S.sec.method=S.sec.methods.totp?'totp':(S.sec.methods.passkey&&passkeyOk()?'passkey':'recovery');
+    render();
+    if(S.sec.method==='passkey') secPkPrepare();
+  });
+}
+function setMethod(m){ var s=S.sec; if(!s||s.busy) return; s.method=m; s.err=''; render(); if(m==='passkey') secPkPrepare(); }
+function secondSubmit(){
+  var s=S.sec, ticket=S.ticket; if(!s||s.busy||!ticket) return;
+  var inp=doc.getElementById('cCode'), raw=inp?String(inp.value||''):'', recovery=s.method==='recovery';
+  var code=recovery?raw.trim():raw.replace(/\s/g,'');
+  if(recovery?!code:!/^[0-9]{6}$/.test(code)){ s.err=recovery?'secBad':'secShape'; render(); return; }
+  s.busy=true; s.err=''; render();
+  authApi('second_step',{ticket:ticket,method:recovery?'recovery':'totp',code:code}).then(function(r){ secondAnswer(ticket,r); });
+}
+function secondAnswer(ticket,r){
+  if(S.ticket!==ticket||!S.sec){                  // an answer that arrives after Cancel / "use another account" is dropped, and the session it brings is ended
+    var late=r&&r.data&&r.data.ok===true&&typeof r.data.session_token==='string'&&TOKEN_RE.test(r.data.session_token)?r.data.session_token:null;
+    if(late) fetch(SUPA_URL+'/rest/v1/rpc/admin_logout',{method:'POST',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:late})}).catch(function(){});
+    return;
+  }
+  var s=S.sec, d=r.data; s.busy=false;
+  if(d.ok===true&&typeof d.session_token==='string'&&TOKEN_RE.test(d.session_token)){ S.token=d.session_token; S.ticket=null; S.sec=null; load(); return; }
+  s.err=(r.status===429||d.error==='locked'||d.error==='too_many')?'secLocked':(r.status===0?'errNet':(r.status>=500?'secDown':'secBad'));
+  render();
+}
+// The challenge is fetched ahead, so the click can open the passkey window at once.
+function secPkPrepare(){
+  var s=S.sec, ticket=S.ticket; if(!s||!ticket) return;
+  var gen=(s.gen=(s.gen||0)+1); s.pk=null;
+  authApi('passkey_options',{ticket:ticket}).then(function(r){
+    if(S.ticket!==ticket||!S.sec||S.sec.gen!==gen) return;
+    var pk=r.data&&r.data.publicKey;
+    if(r.data&&r.data.ok===true&&pk&&typeof pk.challenge==='string') S.sec.pk=pk; else S.sec.err=r.status===0?'errNet':'secBad';
+    render();
+  });
+}
+function secPkClick(){
+  var s=S.sec, ticket=S.ticket; if(!s||s.busy||!s.pk||!ticket) return;
+  var pk=s.pk; s.pk=null; s.busy=true; s.err=''; render();
+  var opts=Object.assign({},pk,{challenge:b64uToBuf(pk.challenge),allowCredentials:(pk.allowCredentials||[]).map(function(c){ return Object.assign({},c,{id:b64uToBuf(c.id)}); })});
+  navigator.credentials.get({publicKey:opts}).then(function(cred){
+    return authApi('second_step',{ticket:ticket,method:'passkey',credential:{id:cred.id,type:'public-key',response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),authenticatorData:bufToB64u(cred.response.authenticatorData),signature:bufToB64u(cred.response.signature)}}});
+  }).then(function(r){ secondAnswer(ticket,r); },function(){
+    if(S.ticket!==ticket||!S.sec) return;
+    S.sec.busy=false; S.sec.err='passkeyNo'; render(); secPkPrepare();
   });
 }
 function decide(decision){
@@ -261,7 +347,45 @@ function render(){
   if(v==='gone'){ card.appendChild(el('h1',null,tr('goneH'))); card.appendChild(el('p',null,tr('gone'))); return; }
   card.appendChild(el('h1',null,tr('h1')));
   if(v==='login'){ renderLogin(card); return; }
+  if(v==='second'){ renderSecond(card); return; }
+  if(v==='setup'){ renderSetup(card); return; }
   renderConsent(card);
+}
+function renderSecond(card){
+  var s=S.sec; if(!s) return;
+  var cancel=button('secondary',tr('cancel'),function(){ S.ticket=null; S.sec=null; decide('deny'); });   // nothing late may sign this page in after Cancel
+  if(s.dead){ card.appendChild(note('err',tr('secGone'))); var a0=el('div','actions'); a0.appendChild(cancel); card.appendChild(a0); return; }
+  var m=s.method;
+  if(!m){ card.appendChild(el('p','lead',tr('wait'))); var a1=el('div','actions'); a1.appendChild(cancel); card.appendChild(a1); return; }
+  card.appendChild(el('p','lead',tr('secH')+'. '+tr(m==='totp'?'secCode':m==='recovery'?'secRecovery':'secPasskey')));
+  if(s.err) card.appendChild(note('err',tr(s.err)));
+  var acts=el('div','actions');
+  if(m==='passkey'){
+    var go=button('primary',tr(s.pk?'passkeyBtn':'passkeyPrep'),secPkClick); go.disabled=s.busy||!s.pk;
+    acts.appendChild(cancel); acts.appendChild(go); card.appendChild(acts);
+  }else{
+    var form=el('form'); form.setAttribute('novalidate','');
+    var f=el('div','field'), lab=el('label',null,tr(m==='totp'?'codeLabel':'recoveryLabel')), inp=el('input');
+    inp.type='text'; inp.id='cCode'; inp.autocomplete=m==='totp'?'one-time-code':'off'; inp.maxLength=m==='totp'?7:24; inp.disabled=s.busy;
+    inp.setAttribute('inputmode',m==='totp'?'numeric':'text'); inp.setAttribute('spellcheck','false'); inp.setAttribute('autocapitalize','off'); lab.htmlFor='cCode';
+    f.appendChild(lab); f.appendChild(inp); form.appendChild(f);
+    var ok=el('button','primary',tr('verify')); ok.type='submit'; ok.disabled=s.busy;
+    acts.appendChild(cancel); acts.appendChild(ok); form.appendChild(acts);
+    form.addEventListener('submit',function(ev){ ev.preventDefault(); secondSubmit(); });
+    card.appendChild(form);
+    if(!s.busy) setTimeout(function(){ try{inp.focus();}catch(_){} },0);
+  }
+  var me=s.methods||{}, row=el('div','alts');
+  if(m!=='totp'&&me.totp) row.appendChild(button('alt',tr('useApp'),function(){ setMethod('totp'); }));
+  if(m!=='passkey'&&me.passkey&&passkeyOk()) row.appendChild(button('alt',tr('usePasskey'),function(){ setMethod('passkey'); }));
+  if(m!=='recovery'&&me.recovery) row.appendChild(button('alt',tr('useRecovery'),function(){ setMethod('recovery'); }));
+  if(row.childNodes.length) card.appendChild(row);
+}
+function renderSetup(card){
+  card.appendChild(el('p','lead',tr('setupH')));
+  card.appendChild(note('warn',tr('setupP')));
+  var p=el('p','small'), a=el('a',null,tr('setupGo')); a.href=HOME; a.target='_blank'; a.rel='noopener'; p.appendChild(a); card.appendChild(p);
+  var acts=el('div','actions'); acts.appendChild(button('secondary',tr('cancel'),function(){ S.ticket=null; S.sec=null; decide('deny'); })); card.appendChild(acts);
 }
 function renderLogin(card){
   card.appendChild(el('p',null,tr('loginP')));
@@ -293,7 +417,7 @@ function renderConsent(card){
   var who=el('div','who');
   var line=el('div'); line.appendChild(doc.createTextNode(tr('signedAs')+' ')); line.appendChild(el('span','name',I.person||''));
   line.appendChild(doc.createTextNode(' ('+tr('role_'+(I.role==='owner'||I.role==='manager'?I.role:'admin'))+')')); who.appendChild(line);
-  who.appendChild(button('switch',tr('notYou'),function(){ S.token=null; S.info=null; S.view='login'; S.loginError=false; render(); }));
+  who.appendChild(button('switch',tr('notYou'),function(){ S.token=null; S.info=null; S.ticket=null; S.sec=null; S.view='login'; S.loginError=false; render(); }));
   card.appendChild(who);
 
   var sc=el('div','scope');

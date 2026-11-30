@@ -42,7 +42,7 @@ const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const T = {
   admins: [], companies: [], admin_sessions: [], admin_identities: [], admin_totp: [], admin_passkeys: [],
   admin_recovery_codes: [], admin_security_settings: [], auth_tickets: [], auth_used_proofs: [],
-  auth_second_step_attempts: [], audit_log: [],
+  auth_second_step_attempts: [], audit_log: [], mcp_grants: [], mcp_tokens: [], mcp_auth_codes: [],
 };
 const dbLog = [];             // every database call: "METHOD table?query" or "RPC name"
 const mails = [];             // every mail handed to the mail provider
@@ -94,6 +94,10 @@ function constraintError(table, r, others) {
       if (others.some((x) => x.proof_hash === r.proof_hash)) return 'duplicate key (proof_hash)';
       return null;
     case 'auth_second_step_attempts': return fk();
+    case 'mcp_grants':   // the real table's rules: only these reasons, and revoked_at / revoked_reason come as a pair
+      if (r.revoked_reason != null && !['user', 'owner', 'password_change', 'deactivated', 'ai_apps_off', 'token_reuse', 'support'].includes(r.revoked_reason)) return 'mcp_grants_reason_check';
+      if ((r.revoked_at == null) !== (r.revoked_reason == null)) return 'mcp_grants_revoked_pair';
+      return fk();
     case 'admins':
       if (!lenOk(r.email, 3, 320) || !lenOk(r.password, 1, 200) || !lenOk(r.name, 1, 200)) return 'not null';
       return null;
@@ -113,6 +117,7 @@ function withDefaults(table, r) {
     case 'admin_passkeys': return { id: randomUUID(), sign_count: 0, backup_eligible: null, backup_state: null, transports: null, label: null, created_at: now, last_used_at: null, ...r };
     case 'admin_recovery_codes': return { id: randomUUID(), used_at: null, created_at: now, ...r };
     case 'auth_second_step_attempts': return { id: randomUUID(), at: now, ...r };
+    case 'mcp_grants': return { id: randomUUID(), client: 'claude', created_at: now, last_used_at: null, revoked_at: null, revoked_reason: null, ...r };
     case 'audit_log': return { id: T.audit_log.length + 1, at: now, ...r };
     default: return { ...r };
   }
@@ -1133,8 +1138,37 @@ let olivia;
   olivia = await enrolTotp('owner');
   check('(owner has an authenticator)', olivia.confirm.body?.ok === true);
   const coSess = mkSession('co');
+  // AI apps (Claude, ChatGPT) connected before the switch: each connection has tokens and a pending code of its own.
+  const aiGrant = (key, o = {}) => {
+    const g = withDefaults('mcp_grants', { admin_id: ids[key], ...o });
+    T.mcp_grants.push(g); T.mcp_tokens.push({ grant_id: g.id, token_hash: sha('tok' + g.id), kind: 'access' }); T.mcp_auth_codes.push({ admin_id: ids[key], code_hash: sha('code' + g.id) });
+    return g;
+  };
+  const gOwner = aiGrant('owner'), gCo = aiGrant('co'), gMgr = aiGrant('mgr'), gPat = aiGrant('pat'), gEnrolled = aiGrant('sub3'), gOther = aiGrant('othersub');
+  const gOldRevoked = aiGrant('co', { client: 'chatgpt', revoked_at: iso(Date.now() - 86400e3), revoked_reason: 'user' });
+  T.admin_totp.push(withDefaults('admin_totp', { admin_id: ids.sub3, secret_enc: 'v1.planted.planted0000000000000000', confirmed_at: iso() }));   // sub3 already has a second step
   let r = await call('set_require_2fa', { session_token: olivia.sess, stepup: olivia.stepup, on: true });
   check('the owner switches "require" on', r.body?.ok === true && T.admin_security_settings.some((s) => s.owner_id === ids.owner && s.require_2fa), JSON.stringify(r.body));
+  const live = (g) => T.mcp_grants.find((x) => x.id === g.id).revoked_at == null;
+  const tokensOf = (g) => T.mcp_tokens.filter((x) => x.grant_id === g.id).length;
+  check('AI apps of admins who still have no second step are disconnected (co-admin, manager, pending invitee)', !live(gCo) && !live(gMgr) && !live(gPat));
+  check('...with the reason "owner", their tokens and pending codes gone', [gCo, gMgr, gPat].every((g) => T.mcp_grants.find((x) => x.id === g.id).revoked_reason === 'owner' && tokensOf(g) === 0)
+    && !T.mcp_auth_codes.some((c) => [ids.co, ids.mgr, ids.pat].includes(c.admin_id)));
+  check('the owner\'s own connection, and that of an admin who already has a second step, stay', live(gOwner) && tokensOf(gOwner) === 1 && live(gEnrolled) && tokensOf(gEnrolled) === 1);
+  check('another company\'s connections are never touched', live(gOther) && tokensOf(gOther) === 1 && T.mcp_auth_codes.some((c) => c.admin_id === ids.othersub));
+  check('a connection revoked earlier keeps its original reason', T.mcp_grants.find((x) => x.id === gOldRevoked.id).revoked_reason === 'user');
+  check('the answer says how many were disconnected, and it is logged', r.body.ai_disconnected === 3 && T.audit_log.some((l) => l.admin_id === ids.owner && l.event === 'ai_apps_revoked' && l.detail?.count === 3));
+  T.admin_totp = T.admin_totp.filter((t) => t.admin_id !== ids.sub3);
+  {
+    // a connection that somehow appeared meanwhile is caught by pressing the switch again (the switch is idempotent)
+    const late = aiGrant('mgr');
+    const again = await call('set_require_2fa', { session_token: olivia.sess, stepup: olivia.stepup, on: true });
+    check('pressing "require" again disconnects a connection that slipped in', again.body?.ok === true && !live(late) && again.body.ai_disconnected >= 1);
+    const tmp = mkSession('co');
+    const stolen = await call('set_require_2fa', { session_token: tmp, stepup: 'a.b', on: true });
+    T.admin_sessions = T.admin_sessions.filter((s) => s.token !== sha(tmp));   // leave the sessions as the later tests expect them
+    check('a co-admin pressing it disconnects nothing', refused(stolen, [401, 403]) && live(gOwner) && live(gOther));
+  }
   check('sub-admins without a second step are signed out', (await call('security_status', { session_token: coSess })).status === 401);
 
   // ── the hostile case: a stolen password must not be enough to set up the thief's own second step ──
@@ -1369,8 +1403,25 @@ freshHour();
     r = await call('reset_admin_second_step', { session_token: olivia.sess, stepup: fresh, admin_id: junk });
     check('an id that is not a plain id is refused: ' + JSON.stringify(junk).slice(0, 24), refused(r, [400]) && mfaState(ids.co) === 'enrolled');
   }
+  // AI apps connected under the old protection go too: a reset usually means a lost or stolen phone
+  const rGrant = (key) => { const g = withDefaults('mcp_grants', { admin_id: ids[key] }); T.mcp_grants.push(g); T.mcp_tokens.push({ grant_id: g.id, token_hash: sha('rt' + g.id), kind: 'refresh' }); T.mcp_auth_codes.push({ admin_id: ids[key], code_hash: sha('rc' + g.id) }); return g; };
+  const rgCo = rGrant('co'), rgSub2 = rGrant('sub2'), rgOwner = rGrant('owner');
+  {
+    // if the AI connections cannot be cleared: the admin is already signed out everywhere, and is still PROTECTED
+    // (second step and recovery codes kept); pressing Reset again finishes the job
+    tableDown = 'mcp_grants';
+    const codesBefore = T.admin_recovery_codes.filter((c) => c.admin_id === ids.co).length;
+    const x = await call('reset_admin_second_step', { session_token: olivia.sess, stepup: fresh, admin_id: ids.co });
+    tableDown = null;
+    check('a reset that cannot clear AI connections fails (503) with the admin signed out but still protected',
+      refused(x, [503]) && sessionsOf('co') === 0 && mfaState(ids.co) === 'enrolled' && T.admin_recovery_codes.filter((c) => c.admin_id === ids.co).length === codesBefore);
+    check('and nothing was reported as done (no "reset" log, no mail)', !T.audit_log.some((l) => l.event === 'second_step_reset' && l.detail?.target === ids.co) && !mails.some((m) => m.subject.includes('reset')));
+  }
   mails.length = 0;
   r = await call('reset_admin_second_step', { session_token: olivia.sess, stepup: fresh, admin_id: ids.co });
+  check('the reset disconnects that admin\'s AI apps (reason "owner", tokens and codes gone) and nobody else\'s',
+    T.mcp_grants.find((g) => g.id === rgCo.id).revoked_reason === 'owner' && !T.mcp_tokens.some((t) => t.grant_id === rgCo.id) && !T.mcp_auth_codes.some((c) => c.admin_id === ids.co)
+    && T.mcp_grants.find((g) => g.id === rgSub2.id).revoked_at == null && T.mcp_grants.find((g) => g.id === rgOwner.id).revoked_at == null);
   check('the owner resets their own co-admin: second step, recovery codes and sessions are gone', r.body?.ok === true && mfaState(ids.co) === 'must_enroll' && !T.admin_recovery_codes.some((c) => c.admin_id === ids.co) && sessionsOf('co') === 0 && (await call('security_status', { session_token: coS })).status === 401, JSON.stringify(r.body));
   check('the admin is told by mail', mails.some((m) => m.to === 'carl@example.test'));
   check('the reset is logged', T.audit_log.some((l) => l.event === 'second_step_reset'));

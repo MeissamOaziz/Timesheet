@@ -88,6 +88,16 @@ nothing is deployed without both of these.
      answer but a session from the server signs anyone in, that the session goes nowhere but our own server, that
      server text is never shown as markup, and that the buttons do not exist on a clock-in tablet, in the demo or at
      another address.
+   - `tools/two-step-test.mjs` (part of `node check.mjs`): the website's side of the second step, in French and
+     English: the window at sign-in (code, recovery code, passkey, a required set-up with the mailbox code, the QR
+     code decoded back), My Profile (set up, add or remove a method, new recovery codes, locked on Free), the owner's
+     card (switch, who has it, reset), Connected accounts, and connect.html. It checks that a ticket, a recovery code
+     or an authenticator key is never kept in storage or the address and is wiped when the window closes, that only a
+     session from the server signs anyone in (never after the window was closed), that `mint_admin_session` answers
+     once for a wrong password and `verify_admin_login` is never asked about a two-step account, and that server text
+     is never shown as markup.
+   - The owner's switch and a reset also disconnect AI apps (Claude, ChatGPT) of the admins concerned (`mcp_grants`
+     revoked with reason `owner`, tokens and pending codes deleted); `admin-auth-test.mjs` and its mutation check cover it.
    - The database side (ticket limits, single use, the mailbox gate, who is an owner) was proven by a rolled-back run
      on the database, described in the header of that migration. The eight tables are deliberately NOT in
      `APP_TABLES` and none of the eight functions is callable by anon, so the allowlist stays as it is.

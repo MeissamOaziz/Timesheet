@@ -209,8 +209,39 @@ the previous 48 hours.
   punchclock.ca, or use email and password; nothing is lost.
 - We receive only the name, the address and an account identifier. Never the Google or Apple password, never
   contacts, mail or files. It is written in the privacy policy (sections 1, 6 and 9).
-- Two-step sign-in (authenticator app or passkey) is not on the website yet. If a customer asks: "it is coming",
-  nothing more about when.
+- Two-step sign-in: see the next section.
+
+## Two-step sign-in for admins (since 2026-11-30)
+
+- What it is: after the password (or Google, or Apple) the person must give a second proof: a 6-digit code from an
+  authenticator app, a passkey (Windows Hello, Touch ID, Face ID, fingerprint, security key) or one of ten recovery
+  codes (each works once). Admins only. Employees (portal) and the clock-in tablet (PIN) are not concerned.
+- Plan: Starter and up (same rule as geofencing). Free sees it locked in My Profile with "See plans". An account that
+  already has it keeps it if it later drops to Free.
+- Where: My Profile, "Two-step sign-in": set up the authenticator (QR code, or type the key), add or remove passkeys,
+  make new recovery codes. Every change first asks to confirm it is you (the password, a connected Google or Apple
+  account, or, once the account has a second step, the second step itself). Recovery codes are shown once: if they
+  are lost, My Profile, "New codes" makes ten new ones (the old ones stop working).
+- The owner: Admins page, card "Two-step sign-in for your team": a switch "Require two-step sign-in for all admins"
+  (the owner needs their own second step first), who has it on, and "Reset" for someone who lost their phone. Turning
+  the switch on signs out every co-admin and manager who has no second step and disconnects their AI apps (Claude,
+  ChatGPT); they set it up at their next sign-in (a password sign-in first asks for a code mailed to the account
+  address). Co-admins and managers cannot change this.
+- Lost phone: sign in with a recovery code, then set up a new authenticator. No recovery codes left: the owner uses
+  "Reset" on the Admins page (the person is signed out everywhere and emailed). **An owner who lost both the phone
+  and every recovery code has no way back by themselves**: do not reset on an email request alone; send it to
+  the product owner, who checks who it is.
+- Five wrong codes stop that sign-in; codes are also paused after 5 wrong in 15 minutes or 20 in a day. The person is
+  told to wait, use a passkey or a recovery code, or sign in again. The owner is emailed when this happens.
+- Emails the person gets: two-step set up, a method removed, a recovery code used, locked, reset by the owner.
+- The AI apps page (connect.html) asks for the second step too. An account that must still set it up is sent to
+  punchclock.ca first.
+- The phone apps (PunchClock Crew Admin) cannot ask for the second step yet. Until the next app build, an account with
+  two-step on cannot sign in to the Admin app and sees "wrong email or password". Tell the owner before requiring it
+  if admins use the app. Planned for the next build.
+- Old pages open in a browser tab (cached) show "wrong email or password" for such an account: reload the page.
+- Where it is written for customers: FAQ "What is two-step sign-in?", the help centre (Security), the pricing card
+  (Starter), the privacy policy (sections 1 and 3).
 
 ## Phone clock-in: the quick way (since 2026-11-17)
 
@@ -352,7 +383,7 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
 |---|---|---|---|---|
 | Company / sites / employees / admins | 1 / 1 / 10 / 1 | 1 / 2 / 25 / 2 | 3 / 6 / 60 / 4 | unlimited / unlimited / unlimited / 6 |
 | PIN clock-in on the customer's own tablet or computer (we supply no device), dashboard and activity log, PDF reports, missed clock-out alerts | yes | yes | yes | yes |
-| Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary) | no | yes | yes | yes |
+| Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary), two-step sign-in for admins (authenticator app or passkey; locked on Free, no preview; an account that already has it keeps it after a downgrade) | no | yes | yes | yes |
 | Lunch breaks, visitor check-in | no | no | yes | yes |
 | Scheduling (shifts, holidays and the Québec holiday button, work labels, calendar sync for employees) | 14-day trial only | $14.95 add-on, 14-day trial | included | included |
 

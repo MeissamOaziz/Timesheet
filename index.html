@@ -120,6 +120,7 @@ if (window.top !== window.self) {
     "Suivi des heures supplémentaires / Overtime tracking (plan Débutant et plus / Starter plan and above)",
     "Rapport des heures de soir / Evening hours report (plan Débutant et plus / Starter plan and above)",
     "Correction des pointages / Punch corrections (plan Débutant et plus / Starter plan and above)",
+    "Connexion en deux étapes (application d’authentification ou clé d’accès) / Two-step sign-in (authenticator app or passkey) (plan Débutant et plus / Starter plan and above)",
     "Pointage à distance avec position GPS / Remote clock-in with GPS location",
     "Planification des quarts de travail / Shift scheduling",
     "Demandes de congé en ligne / Online time-off requests",
@@ -1814,6 +1815,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li class="dim" data-i18n="land.f.free12">Add, edit &amp; delete punches</li>
           <li class="dim" data-i18n="land.f.free13">Evening hours report</li>
           <li class="dim" data-i18n="land.f.free14">Geofencing</li>
+          <li class="dim" data-i18n="land.f.free17">Two-step sign-in</li>
           <li class="dim" data-i18n="land.f.free15">Employee portal &amp; remote clock-in</li>
           <li class="dim" data-i18n="land.f.free16">Time-off requests</li>
           <li class="dim" data-i18n="land.f.free10">Lunch break tracking (Growth+)</li>
@@ -1839,6 +1841,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.start13">Geofencing</li>
           <li data-i18n="land.f.start14">Employee portal &amp; remote clock-in</li>
           <li data-i18n="land.f.start15">Time-off tracking &amp; requests</li>
+          <li data-i18n="land.f.start16">Two-step sign-in (authenticator app or passkey)</li>
           <li class="dim" data-i18n="land.f.startSched">Employee scheduling: $14.95/mo add-on (included in Growth+)</li>
           <li data-i18n="land.f.start8">1 co-admin included</li>
           <li class="dim" data-i18n="land.f.start9">Lunch break tracking (Growth+)</li>
@@ -2908,6 +2911,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         </div>
         <!-- "+ Invite Admin or Manager" now lives in the page header (adminHeaderBtn). -->
       </div>
+      <div id="teamSecurity" style="display:none;margin-bottom:16px"></div>
       <div id="coAdminMsg" style="margin-bottom:8px"></div>
       <div class="table-wrap"><table>
         <thead><tr><th data-i18n="col.name">Name</th><th data-i18n="col.email">Email</th><th data-i18n="col.role">Role</th><th data-i18n="col.status">Status</th><th data-i18n="col.actions">Actions</th></tr></thead>
@@ -2916,6 +2920,11 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div id="coAdminCardsContainer"></div>
     </div>
   </div>
+</div>
+
+<!-- TWO-STEP SIGN-IN window: second step at sign-in, set-up, "confirm it is you". Filled by ssRender(); emptied when closed. -->
+<div class="modal-overlay" id="ssModal" style="z-index:9600" data-no-dismiss>
+  <div class="modal" style="max-width:440px" role="dialog" aria-modal="true"><div id="ssBody"></div></div>
 </div>
 
 <!-- CREATE ADMIN MODAL -->
@@ -3903,6 +3912,15 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <label data-i18n="profile.confirmPw">Confirm New Password</label>
         <div class="pw-wrap"><input type="password" id="profileConfirmPw" autocomplete="new-password"><button type="button" class="pw-toggle" onclick="togglePw('profileConfirmPw',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       </div>
+    </div>
+
+    <!-- Two-step sign-in: filled by ssProfileLoad() when the profile opens -->
+    <div id="ssProf" style="display:none">
+      <hr class="divider" style="margin:16px 0">
+      <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px" data-i18n="ss.title">Two-step sign-in</p>
+      <p style="font-size:11px;color:var(--text3);margin-bottom:10px" data-i18n="ss.hint">Ask for a second step after your password.</p>
+      <div id="ssProfMsg"></div>
+      <div id="ssProfBody"></div>
     </div>
 
     <!-- Connected accounts (Google, Apple): filled by providerAccountsLoad() when the profile opens -->
@@ -4955,6 +4973,7 @@ async function supaFetch(method,table,opts={},_retried){
       if(res.status===401 && Sess.get() && !_isTransientAuthFault(text)){
         _healStaleClient();
         Sess.clear();
+        try{ ssForget(); }catch(_){}
         try{ document.body.classList.remove('role-admin','role-manager'); updateNav(); showLanding(); }catch(_){}
         showToast(t('msg.sessionExpired')||'Your session has expired. Please log in again.','error');
       }
@@ -5819,7 +5838,7 @@ function hideLegal(type) {
   document.getElementById(type==='tos'?'tosPage':'privacyPage').classList.remove('show');
 }
 
-const FAQ_SALES=[1,32,2,6,7,8,24,31,11,12,13,15,16,19,25,26,27,28,29,33];
+const FAQ_SALES=[1,32,2,6,7,8,24,31,11,12,13,15,16,19,25,26,27,28,29,33,34];
 
 function renderFAQ(){
   const acc=document.getElementById('faqAccordion');
@@ -5899,6 +5918,16 @@ async function _ownAdminRow(adminId, token){
   try{
     return await supaFetch('GET','admins',{filter:`id=eq.${adminId}&select=id,name,email,role,plan,status,parent_admin_id,extra_seats,stripe_customer_id,stripe_subscription_id,scheduling_addon,scheduling_trial_ends_at`,token:token||undefined});
   }catch(_){ return null; }
+}
+// The session door, for the roads that sign in with a password: a session, or (two-step applies) a ticket for the
+// second step. Never throws. One wrong password is counted once, here.
+async function _mintOrTicket(email,pass){
+  try{
+    const m=await DB.rpc('mint_admin_session',{p_email:(email||'').toLowerCase(),p_pass:pass});
+    if(m&&m.ok&&m.session_token) return {token:m.session_token};
+    if(m&&m.mfa_required) return {mfa:{ticket:typeof m.ticket==='string'?m.ticket:null,enroll:m.enroll===true,tooMany:m.too_many===true}};
+  }catch(_){}
+  return {};
 }
 async function _mintSessionToken(email,pass){
   try{
@@ -7438,6 +7467,9 @@ const HELP_ARTICLES=[
   {id:'providersignin', tk:'faq.q33', dk:'faq.a33', cat:'security', icon:'i-key', pages:[],
    kw:{en:'google apple sign in login continue with connected accounts connect disconnect gmail icloud no password single sign on',
        fr:'google apple connexion connecter continuer avec comptes associés associer dissocier gmail icloud sans mot de passe'}},
+  {id:'twostep', tk:'faq.q34', dk:'faq.a34', cat:'security', icon:'i-key', pages:[],
+   kw:{en:'two step 2fa mfa authenticator app passkey recovery codes second step security verification code lost phone windows hello face id touch id',
+       fr:'deux etapes 2fa mfa application authentification cle d acces codes de recuperation deuxieme etape securite verification telephone perdu windows hello face id touch id'}},
 ];
 const HELP_CATS=[['fix','help.catFix'],['setup','help.catSetup'],['daily','help.catDaily'],['payroll','help.catPayroll'],
                  ['security','help.catSecurity'],['team','help.catTeam']];
@@ -7901,26 +7933,39 @@ function mobileNav(page){
 async function doLogin(){
   const email=document.getElementById('loginEmail').value.trim().toLowerCase();
   const pass=document.getElementById('loginPass').value;
+  let _minted=null;
   try{
-    const rows=await DB.rpc('verify_admin_login',{p_email:email,p_pass:pass});
-    if(!rows||!rows.length){showMsg('loginMsg',t('msg.invalidLogin')+'<div style="margin-top:6px;font-size:12px;opacity:.9">'+t('login.empHint')+' <a href="employee.html" style="color:inherit;font-weight:600;text-decoration:underline">'+t('login.empLink')+'</a></div>','error');return;}
+    const rememberMe = document.getElementById('rememberMe')?.checked || false;
+    // The session door first: it checks the password (a wrong one is counted once) and answers with a session or,
+    // when two-step applies to this account, a ticket for the second step.
+    const first=await _mintOrTicket(email,pass);
+    if(first.mfa){
+      if(first.mfa.tooMany||!first.mfa.ticket){ showMsg('loginMsg',providerErrorText('too_many'),'error'); return; }
+      const lp=document.getElementById('loginPass'); if(lp) lp.value='';
+      ssBeginSignin({ticket:first.mfa.ticket,enroll:first.mfa.enroll,first:'password',msgId:'loginMsg',remember:rememberMe,label:email});
+      return;
+    }
+    const _tok=first.token||null; _minted=_tok;
+    const dropTok=()=>{ if(_tok){ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:_tok})).catch(()=>{}); }catch(_){} } };
+    const rows=_tok?await DB.rpc('verify_admin_login',{p_email:email,p_pass:pass}):[];
+    if(!rows||!rows.length){dropTok();showMsg('loginMsg',t('msg.invalidLogin')+'<div style="margin-top:6px;font-size:12px;opacity:.9">'+esc(t('msg.loginMaybeLocked'))+'</div><div style="margin-top:6px;font-size:12px;opacity:.9">'+t('login.empHint')+' <a href="employee.html" style="color:inherit;font-weight:600;text-decoration:underline">'+t('login.empLink')+'</a></div>','error');return;}
     const admin=rows[0];
-    if(admin.expires_at&&new Date(admin.expires_at)<new Date()){showMsg('loginMsg','Your temporary access has expired.','error');return;}
+    if(admin.expires_at&&new Date(admin.expires_at)<new Date()){dropTok();showMsg('loginMsg','Your temporary access has expired.','error');return;}
     // Check if suspended
-    if(admin.status === 'suspended'){showMsg('loginMsg',t('msg.suspended'),'error');return;}
+    if(admin.status === 'suspended'){dropTok();showMsg('loginMsg',t('msg.suspended'),'error');return;}
     if(admin.status === 'pending_invite'){
       // First login for co-admin — redirect to set password
+      dropTok();
       pendingInviteAdmin = {...admin, _tmp: pass}; // temp password stays in memory; activating needs it again
       navigate('setpassword');
       return;
     }
     if(admin.status === 'pending_approval'){
+      dropTok();
       showMsg('loginMsg',t('msg.pendingApproval')||'Your request is pending approval. You will receive an email once the administrator approves it.','info');
       return;
     }
     // Fetch full admin record to get parent_admin_id, extra_seats, stripe info
-    const rememberMe = document.getElementById('rememberMe')?.checked || false;
-    const _tok = await _mintSessionToken(email, pass);
     const fullRows = await _ownAdminRow(admin.id, _tok);
     const full = fullRows?.[0] || admin;
     Sess.set({
@@ -7954,7 +7999,10 @@ async function doLogin(){
     if(isSuperAdmin()) Ctx.clear();   // start on the platform pages, not inside the last customer opened
     await refreshCache();
     navigate(isSuperAdmin()?'platform':'dashboard');
-  }catch(e){showMsg('loginMsg',/too_many_attempts/.test((e&&(e._raw||e.message))||'')?t('msg.loginLocked'):t('msg.connError')+': '+e.message,'error');}
+  }catch(e){
+    if(_minted&&!((Sess.get()||{}).token===_minted)){ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:_minted})).catch(()=>{}); }catch(_){} }   // a session that was minted but not kept
+    showMsg('loginMsg',/too_many_attempts/.test((e&&(e._raw||e.message))||'')?t('msg.loginLocked'):t('msg.connError')+': '+e.message,'error');
+  }
 }
 
 // ═══════════════════════════════════════════════════
@@ -7975,7 +8023,15 @@ async function doSetInvitePassword(){
       return;
     }
     // Log in as the co-admin
-    const _tok=await _mintSessionToken(pendingInviteAdmin.email, pw);
+    const _first=await _mintOrTicket(pendingInviteAdmin.email, pw);
+    if(_first.mfa){
+      pendingInviteAdmin=null; document.getElementById('setpassNew').value=''; document.getElementById('setpassConfirm').value='';
+      if(_first.mfa.tooMany||!_first.mfa.ticket){ showMsg('setpassMsg',providerErrorText('too_many'),'error'); return; }
+      ssBeginSignin({ticket:_first.mfa.ticket,enroll:_first.mfa.enroll,first:'password',msgId:'setpassMsg',remember:false,landing:'admin'});
+      return;
+    }
+    const _tok=_first.token||null;
+    if(!_tok){ pendingInviteAdmin=null; showToast(t('msg.connError'),'error'); navigate('login'); return; }   // the account is active: signing in works from the login page
     const fullRows=await _ownAdminRow(pendingInviteAdmin.id, _tok);
     const full=fullRows?.[0]||pendingInviteAdmin;
     Sess.set({
@@ -8043,7 +8099,15 @@ async function doAcceptInvite(){
       return;
     }
     const newAdmin=[{id:acc.id,name:acc.name,email:acc.email,role:acc.role}];
-    const _tok=await _mintSessionToken(newAdmin[0].email, pass);
+    const _first=await _mintOrTicket(newAdmin[0].email, pass);
+    if(_first.mfa){
+      pendingInvitation=null; ['acceptPass','acceptPassConfirm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      if(_first.mfa.tooMany||!_first.mfa.ticket){ showMsg('acceptInviteMsg',providerErrorText('too_many'),'error'); return; }
+      ssBeginSignin({ticket:_first.mfa.ticket,enroll:_first.mfa.enroll,first:'password',msgId:'acceptInviteMsg',remember:false,landing:'admin',label:newAdmin[0].email});
+      return;
+    }
+    const _tok=_first.token||null;
+    if(!_tok){ pendingInvitation=null; showToast(t('msg.connError'),'error'); navigate('login'); return; }
     const fullRows=await _ownAdminRow(newAdmin[0].id, _tok);
     const full=fullRows?.[0]||newAdmin[0];
     Sess.set({
@@ -8362,6 +8426,7 @@ async function doVerify(){
     // Company was created atomically by the RPC and returned to us.
     const newCo = reg.company ? [reg.company] : null;
     const _tok=await _mintSessionToken(newAdmin[0].email, pendingVerify.pass);
+    if(!_tok){ pendingVerify=null; showToast(t('msg.connError'),'error'); navigate('login'); return; }
     Sess.set({id:newAdmin[0].id,name:newAdmin[0].name,email:newAdmin[0].email,role:'admin',plan:'free',token:_tok});
     DB.update('admins',`id=eq.${newAdmin[0].id}`,{last_login:new Date().toISOString()});
     if(newCo?.[0]) Ctx.set({co:newCo[0],site:null});
@@ -8403,7 +8468,7 @@ function provCfg(){
     fn:SUPA_URL+'/functions/v1/admin-auth',
     google:{label:'Google',client:'907746368-vebslbvokc7jheihvvpoi09rctl8o7rf.apps.googleusercontent.com',js:'https://accounts.google.com/gsi/client'},
     apple:{label:'Apple',client:'ca.punchclock.crew.web',back:'https://www.punchclock.ca/',js:'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js'},
-    msg:{login:'loginMsg',register:'registerMsg',profile:'provAcctMsg'}
+    msg:{login:'loginMsg',register:'registerMsg',profile:'provAcctMsg',ss:'ssProvMsg'}
   };
 }
 var _provS;
@@ -8486,6 +8551,8 @@ async function providerMount(where){
   }catch(_){ slot.innerHTML=''; }   // Google's script did not load (offline, blocked): email and password still work
 }
 function providerRemount(){
+  const sf=_ssS&&_ssS.f;
+  if(sf&&sf.kind==='acct'&&sf.stage==='fresh'&&document.getElementById('provGoogle-ss')){ providerMount('ss'); return; }
   if(isLoggedIn()){ if(document.getElementById('provGoogle-profile')) providerMount('profile'); }
   else if(currentPage==='login'||currentPage==='register') providerMount(currentPage);
 }
@@ -8528,12 +8595,15 @@ async function providerGot(provider,idToken,rawNonce,where,names){
   // A late answer must never land on somebody else: sign-in and sign-up proofs count only while nobody is signed
   // in, and a proof made in My Profile only for the admin who opened that section.
   const me=Sess.get();
-  if(where==='profile' ? !(me&&S.acct&&S.acct.adminId===me.id) : !!me) return;
+  if(where==='profile' ? !(me&&S.acct&&S.acct.adminId===me.id)
+     : where==='ss' ? !(me&&ssS().f&&ssS().f.kind==='acct'&&ssS().f.stage==='fresh'&&ssS().f.adminId===me.id)
+     : !!me) return;
   if(!idToken||typeof idToken!=='string'){ showMsg(msgId,providerErrorText('refused',provider),'error'); return; }
   S.busy=true;
   showMsg(msgId,'<span class="mini-spin"></span> '+esc(t('auth.checking')),'info');
   try{
     if(where==='profile') await providerProfileProof(provider,idToken,rawNonce);
+    else if(where==='ss') await ssProviderProof(provider,idToken,rawNonce);
     else await providerSignIn(provider,idToken,rawNonce,where,names||{});
   }catch(e){
     console.warn('Sign-in with '+provider+' failed:',e&&e.message);
@@ -8552,7 +8622,12 @@ async function providerSignIn(provider,idToken,rawNonce,where,names){
     await providerEnter(d.session_token,d.admin_id,msgId,{remember:where==='login'?!!(rm&&rm.checked):undefined});
     return;
   }
-  if(d.mfa_required){ showMsg(msgId,d.too_many?providerErrorText('too_many',provider):esc(t('auth.twoStepNotHere')),'error'); return; }
+  if(d.mfa_required){
+    if(d.too_many||typeof d.ticket!=='string'){ showMsg(msgId,providerErrorText('too_many',provider),'error'); return; }
+    const rm2=document.getElementById('rememberMe');
+    ssBeginSignin({ticket:d.ticket,enroll:d.enroll===true,first:provider,msgId:msgId,remember:where==='login'?!!(rm2&&rm2.checked):undefined});
+    return;
+  }
   if(d.signup&&typeof d.signup.token==='string'){ providerOfferSignup(provider,d.signup,names); return; }
   showMsg(msgId,providerErrorText(d.error,provider),'error');
 }
@@ -8601,7 +8676,7 @@ async function providerEnter(token,adminId,msgId,opts){
     if(isSuperAdmin()) Ctx.clear();
     await load();
     if(box) box.innerHTML='';
-    navigate(isSuperAdmin()?'platform':'dashboard');
+    navigate(isSuperAdmin()?'platform':(opts.landing||'dashboard'));
   }
   return true;
 }
@@ -8692,13 +8767,13 @@ async function providerAccountsLoad(){
 function providerAccountsRender(){
   const a=provS().acct, list=document.getElementById('provAcctList');
   if(!a||!list) return;
-  const d=a.status, ids=Array.isArray(d.identities)?d.identities:[], locked=d.state==='enrolled';
+  const d=a.status, ids=Array.isArray(d.identities)?d.identities:[];
   const small='width:auto;padding:0 12px;height:32px;font-size:12px;flex-shrink:0';
   list.innerHTML=['google','apple'].filter(p=>d.providers[p]).map(p=>{
     const id=ids.find(i=>i&&i.provider===p);
-    const btn=locked?'':`<button type="button" class="btn-secondary" style="${small}" onclick="providerAccountAsk('${id?'unlink':'link'}','${p}')">${esc(t(id?'auth.disconnect':'auth.connect'))}</button>`;
+    const btn=`<button type="button" class="btn-secondary" style="${small}" onclick="providerAccountAsk('${id?'unlink':'link'}','${p}')">${esc(t(id?'auth.disconnect':'auth.connect'))}</button>`;
     return `<div class="prov-row"><div class="prov-who"><b>${esc(provLabel(p))}</b><span>${esc(id?(id.email||t('auth.connOn')):t('auth.connOff'))}</span></div>${btn}</div>`;
-  }).join('')+(locked?`<p style="font-size:12px;color:var(--text3);margin:0 0 8px">${esc(t('auth.conn2fa'))}</p>`:'');
+  }).join('');
 }
 function providerAccountAsk(kind,provider){
   const S=provS(), a=S.acct;
@@ -8737,6 +8812,7 @@ function providerAccountStep(){
     return;
   }
   const fresh=!!a.stepup&&(Date.now()-a.stepupAt<9*60000);
+  if(!fresh&&a.status.state==='enrolled'){ a.stage='stepup'; a.stepup=null; ssFreshForAccounts(a); return; }
   if(!fresh){
     a.stage='stepup'; a.stepup=null;
     const have=(a.status.identities||[]).map(i=>i&&i.provider);
@@ -8808,9 +8884,642 @@ async function providerAccountsReload(okText){
   if(okText) showMsg('provAcctMsg',esc(okText),'success');
 }
 
+// ═══════════════════════════════════════════════════
+// TWO-STEP SIGN-IN (the second step at sign-in, set-up in My Profile, the owner's controls)
+// ═══════════════════════════════════════════════════
+// The page only walks the person through it. The admin-auth function decides everything: whether a code is right,
+// whether a passkey is ours, whether a session is given. What this code takes care of:
+//   - a sign-in ticket lives in this page's memory only (never in storage, never in an address),
+//   - a session is kept only when the server hands one out (always through providerEnter, like every other sign-in),
+//   - the recovery codes and the authenticator key are drawn once and wiped from the page when the window closes,
+//   - every name, address and label that came from the server is shown as text, never as markup,
+//   - a late answer to a window that was closed or replaced is dropped.
+// Everything is a hoisted function and the state is created on first use, like the Google / Apple section above.
+var _ssS;
+function ssS(){ return _ssS||(_ssS={f:null,owner:null,prof:null}); }
+function ssNew(kind,props){ const S=ssS(); S.f=Object.assign({kind:kind,stage:'wait',err:'',busy:false,method:null},props||{}); return S.f; }
+function ssLive(f){ return !!f&&ssS().f===f; }
+function ssOpen(){ const m=document.getElementById('ssModal'); if(m) m.classList.add('open'); }
+// Closes the window and forgets everything in it (codes, keys, tickets).
+function ssClose(){
+  const S=ssS(); S.f=null;
+  const m=document.getElementById('ssModal'); if(m) m.classList.remove('open');
+  const b=document.getElementById('ssBody'); if(b) b.innerHTML='';
+}
+// Nothing of the two-step state outlives a session (sign-out, a 401, another person signing in on this tab).
+function ssForget(){
+  ssClose();
+  const S=ssS(); S.owner=null; S.prof=null;
+  ['teamSecurity','ssProfBody','ssProfMsg'].forEach(id=>{ const e=document.getElementById(id); if(e) e.innerHTML=''; });
+  ['teamSecurity','ssProf'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display='none'; });
+}
+// A session the server gave to a window that was closed meanwhile: end it, best effort.
+function ssDropLate(r){
+  const d=r&&r.data;
+  if(d&&d.ok===true&&typeof d.session_token==='string'){ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:d.session_token})).catch(()=>{}); }catch(_){} }
+}
+function ssCancel(){
+  const f=ssS().f;
+  ssClose();
+  if(f&&typeof f.onCancel==='function'){ try{ f.onCancel(f); }catch(_){} }
+}
+function ssPasskeyOk(){ return !!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&window.isSecureContext); }
+function ssB64uToBuf(s){
+  s=String(s||'').replace(/-/g,'+').replace(/_/g,'/'); s+='==='.slice((s.length+3)%4);
+  const bin=atob(s), out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+  return out.buffer;
+}
+function ssBufToB64u(buf){
+  const b=new Uint8Array(buf); let s='';
+  for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function ssDecodeOptions(pk,kind){
+  const o=Object.assign({},pk);
+  o.challenge=ssB64uToBuf(pk.challenge);
+  if(kind==='create'){
+    o.user=Object.assign({},pk.user,{id:ssB64uToBuf(pk.user.id)});
+    o.excludeCredentials=(pk.excludeCredentials||[]).map(c=>Object.assign({},c,{id:ssB64uToBuf(c.id)}));
+  }else{
+    o.allowCredentials=(pk.allowCredentials||[]).map(c=>Object.assign({},c,{id:ssB64uToBuf(c.id)}));
+  }
+  return o;
+}
+// The browser's answer, in the shape the server reads. Called straight from a click: some browsers refuse a
+// passkey request that does not start from one.
+async function ssPasskeyMake(pk){
+  const cred=await navigator.credentials.create({publicKey:ssDecodeOptions(pk,'create')});
+  if(!cred||!cred.response) throw new Error('none');
+  let transports=[]; try{ if(cred.response.getTransports) transports=cred.response.getTransports()||[]; }catch(_){}
+  return {id:cred.id,type:'public-key',response:{clientDataJSON:ssBufToB64u(cred.response.clientDataJSON),attestationObject:ssBufToB64u(cred.response.attestationObject),transports:transports}};
+}
+async function ssPasskeyGet(pk){
+  const cred=await navigator.credentials.get({publicKey:ssDecodeOptions(pk,'get')});
+  if(!cred||!cred.response) throw new Error('none');
+  return {id:cred.id,type:'public-key',response:{clientDataJSON:ssBufToB64u(cred.response.clientDataJSON),authenticatorData:ssBufToB64u(cred.response.authenticatorData),signature:ssBufToB64u(cred.response.signature)}};
+}
+function ssPkErrKey(e){
+  const n=e&&e.name;
+  if(n==='NotAllowedError'||n==='AbortError') return 'ss.err.passkeyNo';
+  if(n==='InvalidStateError') return 'ss.err.passkeyHave';
+  if(n==='NotSupportedError'||n==='SecurityError') return 'ss.err.passkeyUnsupported';
+  return 'ss.err.unavailable';
+}
+// What to tell the person about an answer that was not a success. Server wording is never shown, only our own.
+function ssErrKey(r,ctx){
+  const st=r.status, e=(r.data&&r.data.error)||'';
+  if(st===0) return 'ss.err.net';
+  if(e==='plan') return 'ss.err.plan';
+  if(e==='required') return 'ss.err.required';
+  if(e==='too_many_passkeys') return 'ss.err.tooManyPasskeys';
+  if(e==='owner_not_enrolled') return 'ss.err.ownerNot';
+  if(e==='not_owner') return 'ss.err.notOwner';
+  if(e==='mail_failed') return 'ss.err.mail';
+  if(st===429||e==='locked'||e==='too_many') return 'ss.err.locked';
+  if(st>=500||e==='unavailable'||e==='not_configured') return 'ss.err.unavailable';
+  if(ctx==='mail') return 'ss.err.mailWrong';
+  return 'ss.err.refused';
+}
+// One step with a busy state. A thrown error becomes "unavailable"; nothing is left half-drawn.
+async function ssRun(f,fn){
+  if(!ssLive(f)||f.busy) return;
+  f.busy=true; f.err=''; ssRender();
+  try{ await fn(); }catch(e){ if(ssLive(f)) f.err=ssPkErrKey(e); }
+  if(ssLive(f)){ f.busy=false; ssRender(); }
+}
+function ssGrouped(secret){ return String(secret||'').replace(/(.{4})/g,'$1 ').trim(); }
+// Short, so the built-in QR encoder (about 200 bytes) can draw it; authenticator apps default to SHA-1, 6 digits, 30 s.
+function ssOtpUri(secret,label){
+  const issuer='PunchClock%20Crew';
+  let u='otpauth://totp/'+issuer+':'+encodeURIComponent(label||'')+'?secret='+secret+'&issuer='+issuer;
+  if(!label||u.length>190) u='otpauth://totp/'+issuer+'?secret='+secret+'&issuer='+issuer;
+  return u;
+}
+
+// ── drawing ──────────────────────────────────────────────────────────────────────────────────
+function ssRender(){
+  const f=ssS().f, body=document.getElementById('ssBody');
+  if(!f||!body) return;
+  const X=k=>esc(t(k));
+  const dis=f.busy?' disabled':'';
+  const err=f.err?`<div class="msg error" role="alert" style="margin:0 0 12px">${X(f.err)}</div>`:'';
+  const cancel=`<button type="button" class="btn-secondary" style="width:auto;padding:0 14px" onclick="ssCancel()">${X('common.cancel')}</button>`;
+  const head=(tk,ik)=>`<h3 style="margin:0 0 6px">${X(tk)}</h3>`+(ik?`<p style="font-size:13px;color:var(--text2);line-height:1.5;margin:0 0 14px">${X(ik)}</p>`:'');
+  const field=(label,id,maxlen,mode,ac)=>`<div class="form-group" style="margin-bottom:12px"><label for="${id}">${X(label)}</label><input type="text" id="${id}" inputmode="${mode}" autocomplete="${ac}" maxlength="${maxlen}" spellcheck="false" autocapitalize="off" style="letter-spacing:2px;font-size:17px" onkeydown="if(event.key==='Enter')ssSubmit()"${dis}></div>`;
+  const go=(label)=>`<button type="button" class="btn-primary" style="width:auto;padding:0 18px" onclick="ssSubmit()"${dis}>${X(label)}</button>`;
+  const row=(inner)=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${inner}</div>`;
+  const alt=(label,m)=>`<button type="button" class="link-btn" style="font-size:12.5px" onclick="ssSetMethod('${m}')"${dis}>${X(label)}</button>`;
+  // the method panel shared by the sign-in window and the "confirm it is you" window
+  const methodPanel=(has)=>{
+    const m=f.method; let p='';
+    if(m==='totp') p+=field('ss.m.codeLabel','ssCode',7,'numeric','one-time-code')+row(go('ss.m.verify')+cancel);
+    else if(m==='recovery') p+=field('ss.m.recoveryLabel','ssCode',24,'text','off')+row(go('ss.m.verify')+cancel);
+    else if(m==='passkey') p+=row(`<button type="button" class="btn-primary" style="width:auto;padding:0 18px" onclick="ssPkClick()"${(f.busy||!f.pk)?' disabled':''}>${X(f.pk?'ss.m.passkeyBtn':'ss.e.passkeyPrep')}</button>`+cancel);
+    const links=[];
+    if(m!=='totp'&&has.totp) links.push(alt('ss.m.useApp','totp'));
+    if(m!=='passkey'&&has.passkey) links.push(alt('ss.m.usePasskey','passkey'));
+    if(m!=='recovery'&&has.recovery) links.push(alt('ss.m.useRecovery','recovery'));
+    return p+(links.length?`<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px">${links.join('')}</div>`:'');
+  };
+  let h='';
+  switch(f.stage){
+    case 'wait':
+      h=head(f.kind==='signin'?'ss.m.title':'ss.f.title')+`<p style="font-size:13px;color:var(--text2)"><span class="mini-spin"></span> ${X('auth.checking')}</p>`+row(cancel);
+      break;
+    case 'error':
+      h=head(f.kind==='signin'?'ss.m.title':'ss.f.title')+err+row(cancel);
+      break;
+    case 'mfa':
+      h=head('ss.m.title',f.method==='totp'?'ss.m.codePrompt':f.method==='recovery'?'ss.m.recoveryPrompt':'ss.m.passkeyPrompt')+err+methodPanel(f.methods||{});
+      break;
+    case 'mail':
+      h=head('ss.e.title','ss.e.why')+err+(f.mailSent
+        ? `<p style="font-size:13px;color:var(--text);line-height:1.5;margin:0 0 12px">${X('ss.e.mailPrompt')}</p>`+field('ss.e.mailLabel','ssCode',8,'numeric','one-time-code')+row(go('ss.e.continue')+cancel)+`<p style="font-size:12px;color:var(--text3);margin:12px 0 0">${X('ss.e.mailNoResend')}</p>`
+        : row(`<button type="button" class="btn-primary" style="width:auto;padding:0 18px" onclick="ssMailSend()"${dis}>${X('ss.e.mailSend')}</button>`+cancel));
+      break;
+    case 'choose': {
+      const m=f.methods||{}, any=m.totp||(m.passkey&&ssPasskeyOk());
+      h=head('ss.e.title','ss.e.why')+err+(any
+        ? (m.totp?`<button type="button" class="btn-primary" style="width:100%;margin-bottom:8px" onclick="ssChoose('totp')"${dis}>${X('ss.e.chooseApp')}</button>`:'')
+          +(m.passkey&&ssPasskeyOk()?`<button type="button" class="btn-secondary" style="width:100%;margin-bottom:8px" onclick="ssChoose('passkey')"${dis}>${X('ss.e.choosePasskey')}</button>`:'')
+        : `<div class="msg error" role="alert">${X('ss.err.unavailable')}</div>`)+row(cancel);
+      break;
+    }
+    case 'totp-setup':
+      h=head('ss.e.appTitle','ss.e.scan')+err
+        +`<div style="text-align:center;margin:6px 0 10px"><div id="ssQr" style="display:inline-block;background:#fff;padding:10px;border-radius:8px;min-width:60px;min-height:60px"></div></div>`
+        +`<p style="font-size:12px;color:var(--text2);margin:0 0 12px">${X('ss.e.cantScan')} <code id="ssKey" style="user-select:all;word-break:break-all;font-size:13px">${esc(ssGrouped(f.secret))}</code></p>`
+        +field('ss.m.codeLabel','ssCode',7,'numeric','one-time-code')+row(go('ss.m.verify')+cancel);
+      break;
+    case 'passkey-ready':
+      h=head('ss.e.passkeyTitle','ss.e.passkeyHelp')+err+row(`<button type="button" class="btn-primary" style="width:auto;padding:0 18px" onclick="ssPkClick()"${(f.busy||!f.pk)?' disabled':''}>${X(f.pk?'ss.e.passkeyGo':'ss.e.passkeyPrep')}</button>`+cancel);
+      break;
+    case 'codes':
+      h=head('ss.r.title','ss.r.body')
+        +`<div id="ssCodes" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--surface2);padding:12px;border-radius:8px;margin-bottom:12px">${(f.codes||[]).map(c=>`<span>${esc(c)}</span>`).join('')}</div>`
+        +`<div style="display:flex;gap:8px;margin-bottom:12px"><button type="button" class="btn-secondary" style="width:auto;padding:0 14px" id="ssCopyBtn" onclick="ssCopyCodes()">${X('ss.r.copy')}</button><button type="button" class="btn-secondary" style="width:auto;padding:0 14px" onclick="ssPrintCodes()">${X('ss.r.print')}</button></div>`
+        +`<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px;cursor:pointer"><input type="checkbox" id="ssSaved" style="width:15px;height:15px;accent-color:var(--accent)" onchange="document.getElementById('ssCodesGo').disabled=!this.checked"> ${X('ss.r.saved')}</label>`
+        +`<button type="button" class="btn-primary" id="ssCodesGo" style="width:auto;padding:0 18px" disabled onclick="ssCodesDone()">${X('ss.r.continue')}</button>`;
+      break;
+    case 'confirm':
+      h=head(f.titleKey||'ss.f.title')+`<p style="font-size:13.5px;line-height:1.55;color:var(--text);margin:0 0 16px">${esc(f.confirmText||'')}</p>`+err
+        +row(`<button type="button" class="${f.danger===false?'btn-primary':'btn-danger'}" style="width:auto;padding:0 16px" onclick="ssConfirmGo()"${dis}>${X(f.confirmBtnKey||'ss.confirm.go')}</button>`+cancel);
+      break;
+    case 'fresh': {
+      const st=f.status||{};
+      if(st.state==='enrolled'){
+        h=head('ss.f.title','ss.f.second')+err+methodPanel({totp:!!st.totp,passkey:(st.passkeys||[]).length>0&&ssPasskeyOk(),recovery:(st.recovery_codes_left||0)>0});
+      }else{
+        const have=(st.identities||[]).map(i=>i&&i.provider).filter(p=>p==='google'||p==='apple');
+        const prov=(have.length&&providerAllowedHere())
+          ? `<div class="prov-or"><span>${X('auth.confirmWith')}</span></div><div id="ssProvMsg"></div><div class="prov-box">${have.includes('google')?'<div class="prov-google" id="provGoogle-ss"></div>':''}${have.includes('apple')?`<button type="button" class="prov-apple" onclick="providerApple('ss')"><svg aria-hidden="true"><use href="#i-apple"/></svg><span>${X('auth.apple')}</span></button>`:''}</div>`
+          : '';
+        h=head('ss.f.title','ss.f.password')+err
+          +`<div class="form-group" style="margin-bottom:12px"><label for="ssPw">${X('profile.currentPw')}</label><input type="password" id="ssPw" autocomplete="current-password" onkeydown="if(event.key==='Enter')ssSubmit()"${dis}></div>`
+          +row(go('ss.f.confirm')+cancel)+prov;
+      }
+      break;
+    }
+  }
+  body.innerHTML=h;
+  if(f.stage==='totp-setup'){ try{ renderQrInto(document.getElementById('ssQr'),ssOtpUri(f.secret,f.label),200,t('ss.e.qrAlt')); }catch(_){} }
+  if(f.stage==='fresh'&&document.getElementById('provGoogle-ss')) providerMount('ss');
+  if(!f.busy){ const i=document.getElementById('ssCode')||document.getElementById('ssPw'); if(i){ try{ i.focus(); }catch(_){} } }
+}
+function ssSetMethod(m){
+  const f=ssS().f; if(!f||f.busy) return;
+  f.method=m; f.err='';
+  if(m==='passkey'){ f.pk=null; ssRender(); ssPkPrepare(f); } else ssRender();
+}
+
+// ── a sign-in that needs the second step ─────────────────────────────────────────────────────
+// o: {ticket, enroll, first:'password'|'google'|'apple', msgId, remember, label, landing}
+function ssBeginSignin(o){
+  const f=ssNew('signin',{ticket:o.ticket,enroll:!!o.enroll,first:o.first||'password',msgId:o.msgId||'loginMsg',remember:o.remember,label:o.label||'',landing:o.landing||null});
+  ssOpen(); ssRender();
+  ssTicketLoad(f);
+}
+async function ssTicketLoad(f){
+  const r=await authCall('ticket_info',{ticket:f.ticket});
+  if(!ssLive(f)) return;
+  const d=r.data;
+  if(d.ok!==true){
+    ssClose();
+    showMsg(f.msgId,esc(t(r.status===0?'ss.err.net':(r.status>=500?'ss.err.unavailable':'ss.err.expired'))),'error');
+    return;
+  }
+  f.methods=d.methods||{};
+  if(d.purpose==='enroll'){ f.enroll=true; f.stage=d.may_enroll===true?'choose':'mail'; }
+  else{
+    f.enroll=false; f.stage='mfa';
+    f.method=f.methods.totp?'totp':(f.methods.passkey&&ssPasskeyOk()?'passkey':'recovery');
+  }
+  ssRender();
+  if(f.stage==='mfa'&&f.method==='passkey') ssPkPrepare(f);
+}
+async function ssMailSend(){
+  const f=ssS().f; if(!f||f.kind!=='signin') return;
+  await ssRun(f,async()=>{
+    const r=await authCall('enroll_email_send',{ticket:f.ticket});
+    if(!ssLive(f)) return;
+    if(r.data.ok===true) f.mailSent=true; else f.err=ssErrKey(r);
+  });
+}
+async function ssChoose(m){
+  const f=ssS().f; if(!f||f.kind!=='signin'||f.busy) return;
+  if(m==='totp'){
+    await ssRun(f,async()=>{
+      const r=await authCall('enroll_totp_begin',{ticket:f.ticket});
+      if(!ssLive(f)) return;
+      if(r.data.ok===true&&typeof r.data.secret==='string'){ f.secret=r.data.secret; f.stage='totp-setup'; } else f.err=ssErrKey(r);
+    });
+  }else if(m==='passkey'){
+    f.stage='passkey-ready'; f.pk=null; f.err=''; ssRender(); ssPkPrepare(f);
+  }
+}
+// Asks the server for the passkey challenge ahead of time, so the click that follows can call the browser at once.
+async function ssPkPrepare(f){
+  if(!ssLive(f)) return;
+  const mine=f.pkTry=(f.pkTry||0)+1;
+  let r;
+  if(f.kind==='signin') r=await authCall('passkey_options',{ticket:f.ticket});
+  else if(f.pkMode==='register') r=await authCall('passkey_register_options',{session_token:f.token,stepup:f.stepup});
+  else r=await authCall('stepup_passkey_options',{session_token:f.token});
+  if(!ssLive(f)||f.pkTry!==mine) return;
+  if(r.data.ok===true&&r.data.publicKey&&typeof r.data.publicKey.challenge==='string'){ f.pk={options:r.data.publicKey,kind:r.data.kind||null,ticket:typeof r.data.ticket==='string'?r.data.ticket:null}; f.err=''; }
+  else{ f.pk=null; f.err=ssErrKey(r); if(f.kind==='acct'&&r.data.error==='stepup_required'){ ssAcctFail(f,r); } }
+  ssRender();
+}
+// The click. The browser's passkey window opens from here, then the answer goes to the server.
+async function ssPkClick(){
+  const f=ssS().f; if(!f||f.busy||!f.pk) return;
+  const pk=f.pk; f.pk=null;                                // each challenge is used once
+  f.busy=true; f.err=''; ssRender();
+  let cred=null, failed=null;
+  try{
+    const creating=(f.kind==='signin'&&f.enroll)||(f.kind==='acct'&&f.pkMode==='register');
+    cred=creating?await ssPasskeyMake(pk.options):await ssPasskeyGet(pk.options);
+  }catch(e){ failed=e; }
+  if(!ssLive(f)) return;
+  if(failed){ f.busy=false; f.err=ssPkErrKey(failed); ssRender(); if(f.stage==='mfa'||f.stage==='passkey-ready'||f.stage==='fresh'||f.pkMode) ssPkPrepare(f); return; }
+  try{
+    if(f.kind==='signin'){
+      const r=await authCall('second_step',{ticket:f.ticket,method:'passkey',credential:cred});
+      if(!ssLive(f)){ ssDropLate(r); return; }
+      f.busy=false; ssSigninAnswer(f,r);
+    }else if(f.pkMode==='register'){
+      const r=await authCall('passkey_register',{session_token:f.token,stepup:f.stepup,ticket:pk.ticket,credential:cred});
+      if(!ssLive(f)) return;
+      f.busy=false; ssAcctAnswer(f,r,'ss.done.passkey');
+    }else{
+      const r=await authCall('stepup',{session_token:f.token,method:'passkey',ticket:pk.ticket,credential:cred});
+      if(!ssLive(f)) return;
+      f.busy=false; ssFreshDone(f,r);
+    }
+  }catch(_){ if(ssLive(f)){ f.busy=false; f.err='ss.err.unavailable'; ssRender(); } }
+}
+// Enter on a field, or the main button.
+async function ssSubmit(){
+  const f=ssS().f; if(!f||f.busy) return;
+  const el=document.getElementById('ssCode')||document.getElementById('ssPw');
+  const raw=el?String(el.value||''):'';
+  if(f.stage==='fresh'&&(f.status||{}).state!=='enrolled'){
+    if(!raw){ f.err='ss.err.refused'; ssRender(); return; }
+    await ssRun(f,async()=>{ const r=await authCall('stepup',{session_token:f.token,method:'password',password:raw}); if(!ssLive(f)) return; el&&(el.value=''); ssFreshDone(f,r); });
+    return;
+  }
+  const recovery=f.method==='recovery'&&(f.stage==='mfa'||f.stage==='fresh');
+  const code=recovery?raw.trim():raw.replace(/\s/g,'');
+  if(f.stage==='mail'){
+    if(!/^[0-9]{8}$/.test(code)){ f.err='ss.err.mailWrong'; ssRender(); return; }
+    await ssRun(f,async()=>{
+      const r=await authCall('enroll_email_check',{ticket:f.ticket,code:code});
+      if(!ssLive(f)) return;
+      if(r.data.ok!==true){ f.err=ssErrKey(r,'mail'); return; }
+      const info=await authCall('ticket_info',{ticket:f.ticket});
+      if(!ssLive(f)) return;
+      if(info.data.ok===true&&info.data.may_enroll===true){ f.methods=info.data.methods||f.methods; f.stage='choose'; } else f.err=ssErrKey(info);
+    });
+    return;
+  }
+  if(!recovery&&!/^[0-9]{6}$/.test(code)){ f.err='ss.err.codeShape'; ssRender(); return; }
+  if(recovery&&!code){ f.err='ss.err.refused'; ssRender(); return; }
+  if(f.stage==='mfa'||(f.stage==='totp-setup'&&f.kind==='signin')){
+    await ssRun(f,async()=>{ const r=await authCall('second_step',{ticket:f.ticket,method:recovery?'recovery':'totp',code:code}); if(!ssLive(f)){ ssDropLate(r); return; } el&&(el.value=''); ssSigninAnswer(f,r); });
+  }else if(f.stage==='totp-setup'){
+    await ssRun(f,async()=>{ const r=await authCall('totp_setup_confirm',{session_token:f.token,stepup:f.stepup,code:code}); if(!ssLive(f)) return; el&&(el.value=''); ssAcctAnswer(f,r,'ss.done.totp'); });
+  }else if(f.stage==='fresh'){
+    await ssRun(f,async()=>{ const r=await authCall('stepup',{session_token:f.token,method:recovery?'recovery':'totp',code:code}); if(!ssLive(f)) return; el&&(el.value=''); ssFreshDone(f,r); });
+  }
+}
+function ssSigninAnswer(f,r){
+  const d=r.data;
+  if(d.ok===true&&typeof d.session_token==='string'&&typeof d.admin_id==='string'){
+    f.done={token:d.session_token,adminId:d.admin_id};
+    if(Array.isArray(d.recovery_codes)&&d.recovery_codes.length){ f.codes=d.recovery_codes.map(String); f.stage='codes'; f.err=''; ssRender(); return; }
+    ssSigninFinish(f);
+    return;
+  }
+  f.err=ssErrKey(r);
+  ssRender();
+}
+// The same road as every other sign-in: providerEnter loads the account and keeps the session.
+function ssSigninFinish(f){
+  const d=f.done; if(!d) return;
+  const msgId=f.msgId, remember=f.remember, first=f.first, landing=f.landing;
+  ssClose();
+  if(first==='password'){ try{ localStorage.removeItem('pc_kiosk_ever'); }catch(_){} }
+  providerEnter(d.token,d.adminId,msgId,{remember:remember,landing:landing}).catch(()=>{ showMsg(msgId,esc(t('ss.err.unavailable')),'error'); });
+}
+function ssCodesDone(){
+  const f=ssS().f; if(!f||f.stage!=='codes') return;
+  const tick=document.getElementById('ssSaved'); if(!tick||!tick.checked) return;     // the codes are shown once: only go on after "I saved these codes"
+  if(f.kind==='signin') ssSigninFinish(f);
+  else ssAcctDone(f,f.doneKey);
+}
+function ssCopyCodes(){
+  const f=ssS().f; if(!f||!f.codes) return;
+  const done=()=>{ const b=document.getElementById('ssCopyBtn'); if(b) b.textContent=t('ss.r.copied'); };
+  try{ navigator.clipboard.writeText(f.codes.join('\n')).then(done,()=>{}); }catch(_){}
+}
+function ssPrintCodes(){
+  const f=ssS().f; if(!f||!f.codes) return;
+  try{
+    const w=window.open('','_blank');
+    if(!w) return;
+    w.document.write('<!doctype html><meta charset="utf-8"><title>'+esc(t('ss.r.printTitle'))+'</title><body style="font-family:Arial,sans-serif;padding:24px"><h2>'+esc(t('ss.r.printTitle'))+'</h2><pre style="font-size:18px;line-height:1.8">'+f.codes.map(esc).join('\n')+'</pre>');
+    w.onafterprint=function(){ try{ w.close(); }catch(_){} };    // the tab holding the codes closes itself after printing
+    w.document.close(); w.focus(); w.print();
+  }catch(_){}
+}
+
+// ── a signed-in change: confirm it, prove it is you, then do it ────────────────────────────
+// o: {titleKey, confirmText, confirmBtnKey, danger, next(f), onFresh(f), onCancel(f), pkMode}
+function ssAcctStart(o){
+  const s=Sess.get();
+  if(!s||!s.token||isDemo()) return;
+  const f=ssNew('acct',Object.assign({stage:'wait',token:s.token,adminId:s.id,label:s.email||''},o||{}));
+  ssOpen(); ssRender();
+  authCall('security_status',{session_token:s.token}).then(r=>{
+    if(!ssLive(f)) return;
+    if(r.data.ok!==true){ f.stage='error'; f.err=(r.data.error==='no_session')?'msg.sessionExpired':ssErrKey(r); ssRender(); return; }
+    f.status=r.data;
+    f.stage=o&&o.confirmText?'confirm':'fresh';
+    ssFreshPrep(f); ssRender();
+  });
+}
+function ssFreshPrep(f){
+  if(f.stage!=='fresh') return;
+  const st=f.status||{};
+  if(st.state==='enrolled'){
+    const has={totp:!!st.totp,passkey:(st.passkeys||[]).length>0&&ssPasskeyOk(),recovery:(st.recovery_codes_left||0)>0};
+    f.method=has.totp?'totp':(has.passkey?'passkey':'recovery');
+    f.pk=null;
+    if(f.method==='passkey') setTimeout(()=>{ if(ssLive(f)) ssPkPrepare(f); },0);
+  }else f.method='password';
+}
+function ssConfirmGo(){
+  const f=ssS().f; if(!f||f.stage!=='confirm') return;
+  f.stage='fresh'; f.err=''; ssFreshPrep(f); ssRender();
+}
+// A set-up window for a registration must ask for the challenge only after the fresh proof, so it has its own mode.
+function ssFreshDone(f,r){
+  const d=r.data;
+  if(d.ok===true&&typeof d.stepup==='string'){
+    f.stepup=d.stepup; f.err='';
+    // The next step starts after the step that got us here has finished (it may hold the "busy" flag).
+    setTimeout(function(){
+      if(!ssLive(f)) return;
+      if(typeof f.onFresh==='function') f.onFresh(f);
+      else if(typeof f.next==='function') f.next(f);
+    },0);
+    return;
+  }
+  if(d.error==='no_session'){ f.stage='error'; f.err='msg.sessionExpired'; ssRender(); return; }
+  f.err=ssErrKey(r);
+  if(f.method==='passkey'){ f.pk=null; ssRender(); ssPkPrepare(f); return; }
+  ssRender();
+}
+// A change was refused: a fresh proof that ran out means "ask again", a session that ended means "sign in again".
+function ssAcctFail(f,r){
+  const e=r.data&&r.data.error;
+  if(e==='stepup_required'){ f.stepup=null; f.stage='fresh'; f.err=''; f.pkMode=null; ssFreshPrep(f); ssRender(); return; }
+  if(e==='no_session'){ f.stage='error'; f.err='msg.sessionExpired'; ssRender(); return; }
+  f.err=ssErrKey(r);
+  ssRender();
+}
+function ssAcctAnswer(f,r,doneKey){
+  const d=r.data;
+  if(d.ok===true){
+    if(typeof d.stepup==='string') f.stepup=d.stepup;
+    if(Array.isArray(d.recovery_codes)&&d.recovery_codes.length){ f.codes=d.recovery_codes.map(String); f.doneKey=doneKey; f.stage='codes'; f.err=''; ssRender(); return; }
+    ssAcctDone(f,doneKey);
+    return;
+  }
+  if(d.error==='wrong_code'){ f.err='ss.err.refused'; ssRender(); return; }
+  ssAcctFail(f,r);
+}
+function ssAcctDone(f,doneKey){
+  ssClose();
+  ssProfileLoad().then(()=>{ if(doneKey) showMsg('ssProfMsg',esc(t(doneKey)),'success'); });
+  ssOwnerLoad();
+  providerAccountsLoad();
+}
+
+// ── the actions (each runs after the confirmation and the fresh proof) ────────────────────────
+async function ssActTotpSetup(f){
+  await ssRun(f,async()=>{
+    const r=await authCall('totp_setup_begin',{session_token:f.token,stepup:f.stepup});
+    if(!ssLive(f)) return;
+    if(r.data.ok===true&&typeof r.data.secret==='string'){ f.secret=r.data.secret; f.stage='totp-setup'; f.err=''; }
+    else ssAcctFail(f,r);
+  });
+}
+async function ssActPasskeyAdd(f){
+  f.pkMode='register'; f.stage='passkey-ready'; f.pk=null; f.err=''; ssRender(); ssPkPrepare(f);
+}
+async function ssActRemove(f){
+  await ssRun(f,async()=>{
+    const r=f.removeKind==='totp'
+      ? await authCall('totp_remove',{session_token:f.token,stepup:f.stepup})
+      : await authCall('passkey_remove',{session_token:f.token,stepup:f.stepup,passkey_id:f.removeId});
+    if(!ssLive(f)) return;
+    if(r.data.ok===true) ssAcctDone(f,'ss.done.removed'); else ssAcctFail(f,r);
+  });
+}
+async function ssActNewCodes(f){
+  await ssRun(f,async()=>{
+    const r=await authCall('recovery_regenerate',{session_token:f.token,stepup:f.stepup});
+    if(!ssLive(f)) return;
+    ssAcctAnswer(f,r,'ss.done.codes');
+  });
+}
+async function ssActRequire(f){
+  await ssRun(f,async()=>{
+    const r=await authCall('set_require_2fa',{session_token:f.token,stepup:f.stepup,on:f.requireOn===true});
+    if(!ssLive(f)) return;
+    if(r.data.ok===true){
+      const on=r.data.require_2fa===true, n=Number(r.data.sessions_ended)||0, ai=Number(r.data.ai_disconnected)||0;
+      ssClose();
+      ssOwnerLoad().then(()=>showMsg('ssOwnMsg',esc(on?t('ss.o.onDone').replace('{n}',String(n)).replace('{ai}',String(ai)):t('ss.o.offDone')),'success'));
+      ssProfileLoad();
+    }else if(r.status>=500){
+      // The switch itself may already be on while the clean-up failed: show the truth, and say how to finish.
+      ssClose();
+      ssOwnerLoad().then(()=>showMsg('ssOwnMsg',esc(t('ss.o.maybeOn')),'error'));
+    }else ssAcctFail(f,r);
+  });
+}
+async function ssActReset(f){
+  await ssRun(f,async()=>{
+    const r=await authCall('reset_admin_second_step',{session_token:f.token,stepup:f.stepup,admin_id:f.resetId});
+    if(!ssLive(f)) return;
+    if(r.data.ok===true){
+      const name=f.resetName||'';
+      ssClose();
+      ssOwnerLoad().then(()=>showMsg('ssOwnMsg',esc(t('ss.o.resetDone').replace('{name}',name)),'success'));
+    }else ssAcctFail(f,r);
+  });
+}
+
+// ── My Profile, "Two-step sign-in" ───────────────────────────────────────────────────────────
+function ssSectionAllowed(){
+  const s=Sess.get();
+  return !!(s&&s.token&&!isDemo()&&location.origin==='https://www.punchclock.ca');
+}
+async function ssProfileLoad(){
+  const box=document.getElementById('ssProf');
+  if(!box) return;
+  const S=ssS(); S.prof=null;
+  const body=document.getElementById('ssProfBody'), msg=document.getElementById('ssProfMsg');
+  if(msg) msg.innerHTML=''; if(body) body.innerHTML='';
+  if(!ssSectionAllowed()){ box.style.display='none'; return; }
+  const s=Sess.get();
+  const r=await authCall('security_status',{session_token:s.token});
+  const now=Sess.get();
+  if(!now||now.token!==s.token) return;                  // somebody else signed in meanwhile
+  if(r.data.ok!==true){ box.style.display='none'; return; }
+  S.prof=r.data; box.style.display='';
+  ssProfileRender();
+}
+function ssDateText(v){
+  try{ return new Date(v).toLocaleDateString(_appLang==='fr'?'fr-CA':'en-CA',{year:'numeric',month:'short',day:'numeric'}); }catch(_){ return ''; }
+}
+function ssProfileRender(){
+  const d=ssS().prof, body=document.getElementById('ssProfBody');
+  if(!d||!body) return;
+  const X=k=>esc(t(k));
+  const small='width:auto;padding:0 12px;height:32px;font-size:12px;flex-shrink:0';
+  const btn=(label,fn,cls,off)=>`<button type="button" class="${cls||'btn-secondary'}" style="${small}" onclick="${fn}"${off?' disabled':''}>${esc(label)}</button>`;
+  const enrolled=d.state==='enrolled';
+  if(!enrolled&&d.plan_allows===false){
+    body.innerHTML=`<div class="prov-row"><div class="prov-who"><b>${X('ss.title')}</b><span>${X('ss.plan')}</span></div>${btn(t('ss.seePlans'),"closeModal('profileModal');showUpgradePlans()",'btn-primary')}</div>`;
+    return;
+  }
+  let h='';
+  if(d.state==='must_enroll') h+=`<p style="font-size:12px;color:var(--amber,#b45309);margin:0 0 8px">${X('ss.mustNote')}</p>`;
+  // authenticator app
+  h+=`<div class="prov-row"><div class="prov-who"><b>${X('ss.app')}</b><span>${X(d.totp?'ss.appOn':(d.totp_ready===false?'ss.notReady':'ss.appOff'))}</span></div>`
+    +(d.totp?btn(t('ss.remove'),'ssProfTotpRemove()'):btn(t('ss.setUp'),'ssProfTotp()','btn-secondary',d.totp_ready===false))+`</div>`;
+  // passkeys
+  const keys=Array.isArray(d.passkeys)?d.passkeys:[];
+  h+=`<div class="prov-row" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="prov-who"><b>${X('ss.passkeys')}</b><span>${X(keys.length?'ss.passkeysOn':'ss.passkeyNone')}</span></div>`
+    +(ssPasskeyOk()?btn(t('ss.addPasskey'),'ssProfPasskeyAdd()','btn-secondary',keys.length>=10):`<span style="font-size:11px;color:var(--text3)">${X('ss.noPasskeyHere')}</span>`)+`</div>`;
+  for(const k of keys){
+    if(!k||!/^[0-9a-f-]{36}$/i.test(String(k.id))) continue;
+    h+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:12.5px"><span>${esc(t('ss.passkeyItem').replace('{date}',ssDateText(k.created_at)))}</span>${btn(t('ss.remove'),"ssProfPasskeyRemove('"+k.id+"')")}</div>`;
+  }
+  h+=`</div>`;
+  // recovery codes
+  h+=`<div class="prov-row"><div class="prov-who"><b>${X('ss.recovery')}</b><span>${esc(enrolled?t('ss.codesLeft').replace('{n}',String(Number(d.recovery_codes_left)||0)):t('ss.codesNone'))}</span></div>`
+    +(enrolled?btn(t('ss.newCodes'),'ssProfCodes()'):'')+`</div>`;
+  body.innerHTML=h;
+}
+function ssProfTotp(){ ssAcctStart({next:ssActTotpSetup}); }
+function ssProfTotpRemove(){ ssAcctStart({confirmText:t('ss.confirm.removeApp'),confirmBtnKey:'ss.remove',removeKind:'totp',next:ssActRemove}); }
+function ssProfPasskeyAdd(){ ssAcctStart({next:ssActPasskeyAdd}); }
+function ssProfPasskeyRemove(id){
+  if(!/^[0-9a-f-]{36}$/i.test(String(id))) return;
+  ssAcctStart({confirmText:t('ss.confirm.removePasskey'),confirmBtnKey:'ss.remove',removeKind:'passkey',removeId:id,next:ssActRemove});
+}
+function ssProfCodes(){ ssAcctStart({confirmText:t('ss.confirm.newCodes'),confirmBtnKey:'ss.newCodes',danger:false,next:ssActNewCodes}); }
+// "Connected accounts" asks for the second step through this window when the account has one.
+function ssFreshForAccounts(a){
+  const host=document.getElementById('provAcctStep'); if(host) host.innerHTML='';
+  ssAcctStart({
+    onFresh:function(f){ a.stepup=f.stepup; a.stepupAt=Date.now(); ssClose(); providerAccountStep(); },
+    onCancel:function(){ if(a){ a.pending=null; a.stepup=null; a.stepupAt=0; } providerAccountStep(); }
+  });
+}
+// A Google or Apple proof made inside the "confirm it is you" window.
+async function ssProviderProof(provider,idToken,rawNonce){
+  const f=ssS().f;
+  if(!f||f.kind!=='acct'||f.stage!=='fresh'||f.busy) return;
+  const r=await authCall('stepup',{session_token:f.token,method:provider,id_token:idToken,nonce:rawNonce});
+  if(!ssLive(f)) return;
+  ssFreshDone(f,r);
+}
+
+// ── the owner's card on the Admins page ──────────────────────────────────────────────────────
+async function ssOwnerLoad(){
+  const box=document.getElementById('teamSecurity');
+  if(!box) return;
+  const S=ssS(), s=Sess.get();
+  box.innerHTML=''; box.style.display='none'; S.owner=null;     // never show what the last signed-in person left here while the answer is on its way
+  if(!s||!s.token||s.parent_admin_id||isSuperAdmin()||!ssSectionAllowed()) return;
+  const r=await authCall('security_status',{session_token:s.token});
+  const now=Sess.get();
+  if(!now||now.token!==s.token) return;
+  if(r.data.ok!==true||r.data.is_owner!==true) return;
+  S.owner=r.data; box.style.display='';
+  ssOwnerRender();
+}
+function ssOwnerRender(){
+  const d=ssS().owner, box=document.getElementById('teamSecurity');
+  if(!d||!box) return;
+  const X=k=>esc(t(k));
+  const small='width:auto;padding:0 12px;height:32px;font-size:12px;flex-shrink:0';
+  const on=d.require_2fa===true;
+  const locked=!on&&d.plan_allows===false;
+  const needSelf=!on&&!locked&&d.state!=='enrolled';
+  const team=Array.isArray(d.team)?d.team:[];
+  const roleOf=m=>m.role==='manager'?t('role.manager'):t('role.coAdmin');
+  const toggle=locked
+    ? `<button type="button" class="btn-primary" style="${small}" onclick="showUpgradePlans()">${X('ss.seePlans')}</button>`
+    : `<button type="button" class="${on?'btn-secondary':'btn-primary'}" style="${small}" onclick="ssOwnerRequire(${on?'false':'true'})"${needSelf?' disabled':''}>${X(on?'ss.o.turnOff':'ss.o.turnOn')}</button>`;
+  const rows=team.map(m=>{
+    const canReset=m.two_step===true&&/^[0-9a-f-]{36}$/i.test(String(m.id));
+    return `<div class="prov-row"><div class="prov-who"><b>${esc(m.name||m.email||'')}</b><span>${esc((m.email||'')+' · '+roleOf(m))}</span></div>`
+      +`<span class="pill ${m.two_step===true?'in':'out'}">${X(m.two_step===true?'ss.on':'ss.off')}</span>`
+      +(canReset?`<button type="button" class="btn-secondary" style="${small}" onclick="ssOwnerReset('${m.id}')">${X('ss.o.reset')}</button>`:'')+`</div>`;
+  }).join('');
+  box.innerHTML=`<div style="border:1px solid var(--border);border-radius:var(--r-md);padding:14px 16px;background:var(--surface)">`
+    +`<h3 style="font-size:14px;font-weight:600;margin:0 0 4px">${X('ss.o.title')}</h3>`
+    +`<p style="font-size:12px;color:var(--text2);line-height:1.5;margin:0 0 10px">${X('ss.o.desc')}</p>`
+    +`<div id="ssOwnMsg"></div>`
+    +`<div class="prov-row"><div class="prov-who"><b>${X('ss.o.require')}</b><span>${X(locked?'ss.o.plan':(on?'ss.on':'ss.off'))}</span></div>${toggle}</div>`
+    +(needSelf?`<p style="font-size:12px;color:var(--text3);margin:0 0 10px">${X('ss.o.needOwner')}</p>`:'')
+    +(team.length?`<p style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px">${X('ss.o.who')}</p>${rows}`:`<p style="font-size:12px;color:var(--text3);margin:6px 0 0">${X('ss.o.noTeam')}</p>`)
+    +`</div>`;
+}
+function ssOwnerRequire(on){
+  if(!ssS().owner) return;
+  ssAcctStart({titleKey:'ss.o.title',confirmText:t(on?'ss.o.confirmOn':'ss.o.confirmOff'),confirmBtnKey:on?'ss.o.turnOn':'ss.o.turnOff',danger:false,requireOn:on===true,next:ssActRequire});
+}
+function ssOwnerReset(id){
+  const d=ssS().owner;
+  if(!d||!/^[0-9a-f-]{36}$/i.test(String(id))) return;
+  const m=(d.team||[]).find(x=>x&&x.id===id);
+  if(!m) return;
+  const name=String(m.name||m.email||'');
+  ssAcctStart({titleKey:'ss.o.title',confirmText:t('ss.o.resetConfirm').replace('{name}',name),confirmBtnKey:'ss.o.resetBtn',resetId:id,resetName:name,next:ssActReset});
+}
+
 function logout(){
   C.acctCreatedAt=null; C.acctCreatedFor=null;
   if(_provS){ _provS.acct=null; _provS.signup=null; }   // nothing of "Connected accounts" outlives the session
+  ssForget();                                            // nor of the two-step window, My Profile section or owner card
   const _t=Sess.get()?.token; if(_t){try{DB.rpc('admin_logout',{p_token:_t});}catch(_){}}
   Sess.clear();
   Ctx.clear();
@@ -9282,6 +9991,7 @@ function openProfile(){
   document.getElementById('profilePwSection').classList.add('hidden');
   document.getElementById('profileMsg').style.display='none';
   providerAccountsLoad();   // "Connected accounts" (Google, Apple): filled when the server answers, hidden otherwise
+  ssProfileLoad();          // "Two-step sign-in": the same
   // Avatar initials
   const av=document.getElementById('profileAvatar');
   av.textContent=(s.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
@@ -11782,6 +12492,7 @@ async function saveInvite(){
 
 async function loadCoAdmins(){
   const sess=Sess.get(); if(!sess||isSuperAdmin())return;
+  ssOwnerLoad();   // the owner's two-step card (hidden for everyone else)
   const tbody=document.getElementById('coAdminsTableBody');
   const cards=document.getElementById('coAdminCardsContainer');
   const primaryAdminId = sess.parent_admin_id || sess.id;
@@ -17309,7 +18020,7 @@ function switchKioskOS(os, btn){
 
 // Paint a QR matrix into an element as a crisp canvas. Sized to whole pixels per module so the
 // code stays sharp — a scaled/blurry QR is a QR that phones refuse to scan.
-function renderQrInto(el, text, targetPx){
+function renderQrInto(el, text, targetPx, alt){
   if(!el) return;
   let matrix;
   try{ matrix = PCQR.encode(text); }
@@ -17324,7 +18035,7 @@ function renderQrInto(el, text, targetPx){
   cv.style.width = px+'px'; cv.style.height = px+'px';
   cv.style.display='block'; cv.style.borderRadius='6px';
   cv.setAttribute('role','img');
-  cv.setAttribute('aria-label', t('kiosk.qrAlt')||'QR code for the kiosk link');
+  cv.setAttribute('aria-label', alt||t('kiosk.qrAlt')||'QR code for the kiosk link');
   const g = cv.getContext('2d');
   g.scale(dpr,dpr);
   g.fillStyle='#ffffff'; g.fillRect(0,0,px,px);
@@ -19526,6 +20237,36 @@ en:{
 'sched.emailSaveNote':'This email will be saved to your profile so your admin can send you reports too.',
 'common.days.day':'Day of week',
 'common.cancel':'Cancel',
+'land.f.start16':'Two-step sign-in (authenticator app or passkey)','land.f.free17':'Two-step sign-in',
+'faq.q34':'What is two-step sign-in?','faq.a34':"An extra check after your password (or Google or Apple): a 6-digit code from an authenticator app on your phone, or a passkey (Windows Hello, Touch ID, Face ID or a fingerprint). If someone learns your password, they still cannot get in. Set it up under <strong>My Profile → Two-step sign-in</strong>; you also get ten recovery codes in case you lose your phone. The account owner can require it for every admin and manager, see who has it, and reset it for someone who lost their phone. It is included from the Starter plan. Employees and the clock-in tablet are not affected.",
+'ss.title':'Two-step sign-in','ss.hint':'After your password, Google or Apple, ask for a second step: a code from an authenticator app, or a passkey (Windows Hello, Touch ID, Face ID, fingerprint). Recovery codes get you back in if you lose your phone.',
+'ss.plan':'Two-step sign-in is included from the Starter plan.','ss.seePlans':'See plans','ss.on':'On','ss.off':'Off',
+'ss.app':'Authenticator app','ss.appOn':'On: a code is asked at sign-in.','ss.appOff':'Not set up.','ss.notReady':'Not available right now. A passkey works.','ss.setUp':'Set up','ss.remove':'Remove',
+'ss.passkeys':'Passkeys','ss.passkeysOn':'Asked at sign-in.','ss.passkeyNone':'No passkey yet.','ss.passkeyItem':'Passkey added {date}','ss.addPasskey':'Add a passkey','ss.noPasskeyHere':'This browser cannot use passkeys.',
+'ss.recovery':'Recovery codes','ss.codesLeft':'{n} unused codes left','ss.codesNone':'Made when you set up your first method.','ss.newCodes':'New codes',
+'ss.mustNote':'Your account owner requires two-step sign-in. Set up one method to keep signing in.',
+'ss.m.title':'Second step','ss.m.codePrompt':'Enter the 6-digit code from your authenticator app.','ss.m.recoveryPrompt':'Enter one of your recovery codes. Each one works once.','ss.m.passkeyPrompt':'Use the passkey of this device (Windows Hello, Touch ID, Face ID, fingerprint or a security key).',
+'ss.m.codeLabel':'Code','ss.m.recoveryLabel':'Recovery code','ss.m.verify':'Verify','ss.m.passkeyBtn':'Use my passkey','ss.m.useApp':'Use the authenticator app','ss.m.usePasskey':'Use a passkey','ss.m.useRecovery':'Use a recovery code',
+'ss.e.title':'Set up two-step sign-in','ss.e.why':'Your account owner requires a second step. Set it up now to continue.','ss.e.mailSend':'Email me a code','ss.e.mailPrompt':'We sent an 8-digit code to your account email. Enter it to continue. It works once.',
+'ss.e.mailLabel':'Code from the email','ss.e.mailNoResend':'Nothing arrived? Close this window and sign in again.','ss.e.continue':'Continue','ss.e.chooseApp':'Authenticator app','ss.e.choosePasskey':'Passkey',
+'ss.e.appTitle':'Authenticator app','ss.e.scan':'Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password…), then enter the 6-digit code it shows.','ss.e.cantScan':'Cannot scan? Type this key into the app:','ss.e.qrAlt':'QR code to add PunchClock Crew to your authenticator app',
+'ss.e.passkeyTitle':'Passkey','ss.e.passkeyHelp':'Your device will ask for Windows Hello, Touch ID, Face ID or your fingerprint.','ss.e.passkeyGo':'Create a passkey on this device','ss.e.passkeyPrep':'Getting ready…',
+'ss.r.title':'Save your recovery codes','ss.r.body':'If you lose your phone, each of these codes lets you in once. They are shown only now. Keep them somewhere safe, away from this computer.','ss.r.copy':'Copy','ss.r.copied':'Copied','ss.r.print':'Print','ss.r.saved':'I saved these codes','ss.r.continue':'Continue','ss.r.printTitle':'PunchClock Crew recovery codes',
+'ss.f.title':'Confirm it is you','ss.f.second':'Enter a code from your authenticator app or a recovery code, or use a passkey.','ss.f.password':'Enter your password to continue.','ss.f.confirm':'Confirm',
+'ss.done.totp':'Authenticator app set up.','ss.done.passkey':'Passkey added.','ss.done.removed':'Removed.','ss.done.codes':'New recovery codes made. The old ones no longer work.',
+'ss.confirm.removeApp':'Remove the authenticator app? Codes from it will stop working.','ss.confirm.removePasskey':'Remove this passkey?','ss.confirm.newCodes':'Make new recovery codes? The old ones stop working.','ss.confirm.go':'Continue',
+'ss.err.refused':'That did not work. Check it and try again. After several wrong tries, sign in again.','ss.err.codeShape':'Enter the 6 digits shown in the app.','ss.err.locked':'Too many tries. Codes are paused for a while. Try a passkey or a recovery code, or try again later.',
+'ss.err.expired':'This sign-in took too long or was already used. Please sign in again.','ss.err.unavailable':'Two-step sign-in is not available right now. Please try again in a few minutes.','ss.err.net':'No connection. Check your internet and try again.',
+'ss.err.mail':'We could not send the email. Please sign in again in a few minutes.','ss.err.mailWrong':'That code is not right. Check the email and try again.','ss.err.plan':'Two-step sign-in is included from the Starter plan.',
+'ss.err.required':'Your account owner requires two-step sign-in, so the last method cannot be removed.','ss.err.tooManyPasskeys':'You already have 10 passkeys. Remove one first.','ss.err.passkeyNo':'The passkey was not used. Try again or choose another method.',
+'ss.err.passkeyHave':'This device already has a passkey for your account.','ss.err.ownerNot':'Set up two-step sign-in for yourself first (My Profile), then switch this on.','ss.err.passkeyUnsupported':'This browser cannot use passkeys. Use the authenticator app.','ss.err.notOwner':'Only the account owner can do this.',
+'ss.o.title':'Two-step sign-in for your team','ss.o.desc':'Require every admin and manager of your account to sign in with a second step. Each of them sets it up at their next sign-in.','ss.o.require':'Require two-step sign-in for all admins','ss.o.turnOn':'Turn on','ss.o.turnOff':'Turn off',
+'ss.o.confirmOn':'Admins and managers who have not set up a second step are signed out now and must set one up at their next sign-in. Their AI app connections are disconnected. The PunchClock Crew Admin phone app cannot ask for the second step yet, so until it can, these accounts cannot sign in to that app.',
+'ss.o.confirmOff':'Admins who already set up a second step keep it. Nobody is asked to set one up any more.','ss.o.needOwner':'Set up two-step sign-in for yourself first (My Profile), then switch this on.','ss.o.plan':'Two-step sign-in is included from the Starter plan.',
+'ss.o.who':'Who has it','ss.o.reset':'Reset','ss.o.resetBtn':'Reset it','ss.o.noTeam':'No other admins yet.',
+'ss.o.resetConfirm':'Reset the second step of {name}? They are signed out everywhere, lose their authenticator, passkeys and recovery codes, and their AI app connections are disconnected. If you require two-step sign-in, they set it up again at their next sign-in.',
+'ss.o.resetDone':'Reset. {name} was signed out and told by email.','ss.o.onDone':'Required. {n} admin(s) without a second step were signed out and {ai} AI app connection(s) were disconnected.','ss.o.offDone':'No longer required.','ss.o.maybeOn':'Something went wrong while switching this on. Check the switch below. If it says On, turn it off and on again to finish disconnecting the AI apps.',
+'msg.loginMaybeLocked':'Too many wrong tries pause sign-in for a few minutes.',
 'common.close':'Close',
 'nav.clockInOut':'Clock In/Out','nav.dashboard':'Dashboard','nav.admin':'Admin','nav.reports':'Reports',
 'dash.title':'Dashboard','dash.subtitle':'Your team at a glance','dash.refresh':'↻ Refresh','dash.clockedIn':'Clocked in now','dash.hoursToday':'Hours today','dash.hoursWeek':'Hours this week','dash.activeEmps':'Active employees','dash.currentlyIn':'Currently clocked in','dash.recentActivity':'Recent activity','dash.since':'since','dash.noneIn':'Nobody is clocked in right now.','dash.noActivity':'No recent activity.','dash.noSites':'No sites to show yet. Add a site to see your dashboard.',
@@ -20665,6 +21406,36 @@ fr:{
 'sched.emailSaveNote':'Ce courriel sera enregistré à votre profil afin que votre administrateur puisse aussi vous envoyer des rapports.',
 'common.days.day':'Jour de la semaine',
 'common.cancel':'Annuler',
+'land.f.start16':'Connexion en deux étapes (application d’authentification ou clé d’accès)','land.f.free17':'Connexion en deux étapes',
+'faq.q34':'Qu’est-ce que la connexion en deux étapes?','faq.a34':"Une vérification supplémentaire après votre mot de passe (ou Google ou Apple) : un code à 6 chiffres d’une application d’authentification sur votre téléphone, ou une clé d’accès (Windows Hello, Touch ID, Face ID ou empreinte). Si quelqu’un découvre votre mot de passe, il ne peut quand même pas entrer. Configurez-la sous <strong>Mon profil → Connexion en deux étapes</strong>; vous recevez aussi dix codes de récupération au cas où vous perdriez votre téléphone. Le propriétaire du compte peut l’exiger de tous les administrateurs et gestionnaires, voir qui l’a activée et la réinitialiser pour quelqu’un qui a perdu son téléphone. Elle est incluse à partir du forfait Débutant. Les employés et la tablette de pointage ne sont pas touchés.",
+'ss.title':'Connexion en deux étapes','ss.hint':'Après votre mot de passe, Google ou Apple, demandez une deuxième étape : un code d’une application d’authentification, ou une clé d’accès (Windows Hello, Touch ID, Face ID, empreinte). Les codes de récupération vous redonnent l’accès si vous perdez votre téléphone.',
+'ss.plan':'La connexion en deux étapes est incluse à partir du forfait Débutant.','ss.seePlans':'Voir les forfaits','ss.on':'Activée','ss.off':'Désactivée',
+'ss.app':'Application d’authentification','ss.appOn':'Activée : un code est demandé à la connexion.','ss.appOff':'Non configurée.','ss.notReady':'Indisponible pour le moment. Une clé d’accès fonctionne.','ss.setUp':'Configurer','ss.remove':'Retirer',
+'ss.passkeys':'Clés d’accès','ss.passkeysOn':'Demandées à la connexion.','ss.passkeyNone':'Aucune clé d’accès pour le moment.','ss.passkeyItem':'Clé d’accès ajoutée le {date}','ss.addPasskey':'Ajouter une clé d’accès','ss.noPasskeyHere':'Ce navigateur ne peut pas utiliser de clés d’accès.',
+'ss.recovery':'Codes de récupération','ss.codesLeft':'{n} codes inutilisés restants','ss.codesNone':'Créés quand vous configurez votre première méthode.','ss.newCodes':'Nouveaux codes',
+'ss.mustNote':'Le propriétaire de votre compte exige la connexion en deux étapes. Configurez une méthode pour continuer à vous connecter.',
+'ss.m.title':'Deuxième étape','ss.m.codePrompt':'Entrez le code à 6 chiffres de votre application d’authentification.','ss.m.recoveryPrompt':'Entrez un de vos codes de récupération. Chacun ne fonctionne qu’une fois.','ss.m.passkeyPrompt':'Utilisez la clé d’accès de cet appareil (Windows Hello, Touch ID, Face ID, empreinte ou clé de sécurité).',
+'ss.m.codeLabel':'Code','ss.m.recoveryLabel':'Code de récupération','ss.m.verify':'Vérifier','ss.m.passkeyBtn':'Utiliser ma clé d’accès','ss.m.useApp':'Utiliser l’application d’authentification','ss.m.usePasskey':'Utiliser une clé d’accès','ss.m.useRecovery':'Utiliser un code de récupération',
+'ss.e.title':'Configurer la connexion en deux étapes','ss.e.why':'Le propriétaire de votre compte exige une deuxième étape. Configurez-la maintenant pour continuer.','ss.e.mailSend':'Envoyez-moi un code par courriel','ss.e.mailPrompt':'Nous avons envoyé un code à 8 chiffres au courriel de votre compte. Entrez-le pour continuer. Il ne fonctionne qu’une fois.',
+'ss.e.mailLabel':'Code reçu par courriel','ss.e.mailNoResend':'Rien reçu? Fermez cette fenêtre et reconnectez-vous.','ss.e.continue':'Continuer','ss.e.chooseApp':'Application d’authentification','ss.e.choosePasskey':'Clé d’accès',
+'ss.e.appTitle':'Application d’authentification','ss.e.scan':'Scannez ce code QR avec une application d’authentification (Google Authenticator, Microsoft Authenticator, Authy, 1Password…), puis entrez le code à 6 chiffres qu’elle affiche.','ss.e.cantScan':'Impossible de scanner? Tapez cette clé dans l’application :','ss.e.qrAlt':'Code QR pour ajouter PunchClock Crew à votre application d’authentification',
+'ss.e.passkeyTitle':'Clé d’accès','ss.e.passkeyHelp':'Votre appareil demandera Windows Hello, Touch ID, Face ID ou votre empreinte.','ss.e.passkeyGo':'Créer une clé d’accès sur cet appareil','ss.e.passkeyPrep':'Préparation…',
+'ss.r.title':'Conservez vos codes de récupération','ss.r.body':'Si vous perdez votre téléphone, chacun de ces codes vous donne accès une fois. Ils ne sont affichés que maintenant. Gardez-les en lieu sûr, loin de cet ordinateur.','ss.r.copy':'Copier','ss.r.copied':'Copié','ss.r.print':'Imprimer','ss.r.saved':'J’ai conservé ces codes','ss.r.continue':'Continuer','ss.r.printTitle':'Codes de récupération PunchClock Crew',
+'ss.f.title':'Confirmez que c’est bien vous','ss.f.second':'Entrez un code de votre application d’authentification ou un code de récupération, ou utilisez une clé d’accès.','ss.f.password':'Entrez votre mot de passe pour continuer.','ss.f.confirm':'Confirmer',
+'ss.done.totp':'Application d’authentification configurée.','ss.done.passkey':'Clé d’accès ajoutée.','ss.done.removed':'Retiré.','ss.done.codes':'Nouveaux codes de récupération créés. Les anciens ne fonctionnent plus.',
+'ss.confirm.removeApp':'Retirer l’application d’authentification? Ses codes cesseront de fonctionner.','ss.confirm.removePasskey':'Retirer cette clé d’accès?','ss.confirm.newCodes':'Créer de nouveaux codes de récupération? Les anciens cesseront de fonctionner.','ss.confirm.go':'Continuer',
+'ss.err.refused':'Ça n’a pas fonctionné. Vérifiez et réessayez. Après plusieurs essais ratés, reconnectez-vous.','ss.err.codeShape':'Entrez les 6 chiffres affichés dans l’application.','ss.err.locked':'Trop d’essais. Les codes sont suspendus un moment. Essayez une clé d’accès ou un code de récupération, ou réessayez plus tard.',
+'ss.err.expired':'Cette connexion a pris trop de temps ou a déjà servi. Veuillez vous reconnecter.','ss.err.unavailable':'La connexion en deux étapes est indisponible pour le moment. Veuillez réessayer dans quelques minutes.','ss.err.net':'Pas de connexion. Vérifiez votre accès Internet et réessayez.',
+'ss.err.mail':'Nous n’avons pas pu envoyer le courriel. Veuillez vous reconnecter dans quelques minutes.','ss.err.mailWrong':'Ce code n’est pas le bon. Vérifiez le courriel et réessayez.','ss.err.plan':'La connexion en deux étapes est incluse à partir du forfait Débutant.',
+'ss.err.required':'Le propriétaire de votre compte exige la connexion en deux étapes : la dernière méthode ne peut pas être retirée.','ss.err.tooManyPasskeys':'Vous avez déjà 10 clés d’accès. Retirez-en une d’abord.','ss.err.passkeyNo':'La clé d’accès n’a pas été utilisée. Réessayez ou choisissez une autre méthode.',
+'ss.err.passkeyHave':'Cet appareil a déjà une clé d’accès pour votre compte.','ss.err.ownerNot':'Configurez d’abord la connexion en deux étapes pour vous-même (Mon profil), puis activez cette option.','ss.err.passkeyUnsupported':'Ce navigateur ne peut pas utiliser de clés d’accès. Utilisez l’application d’authentification.','ss.err.notOwner':'Seul le propriétaire du compte peut faire cela.',
+'ss.o.title':'Connexion en deux étapes pour votre équipe','ss.o.desc':'Exigez que chaque administrateur et gestionnaire de votre compte se connecte avec une deuxième étape. Chacun la configure à sa prochaine connexion.','ss.o.require':'Exiger la connexion en deux étapes pour tous les administrateurs','ss.o.turnOn':'Activer','ss.o.turnOff':'Désactiver',
+'ss.o.confirmOn':'Les administrateurs et gestionnaires qui n’ont pas configuré de deuxième étape sont déconnectés maintenant et doivent en configurer une à leur prochaine connexion. Leurs connexions aux applications IA sont coupées. L’application mobile PunchClock Crew Admin ne peut pas encore demander la deuxième étape : d’ici là, ces comptes ne peuvent pas s’y connecter.',
+'ss.o.confirmOff':'Les administrateurs qui ont déjà configuré une deuxième étape la gardent. On ne demandera plus à personne d’en configurer une.','ss.o.needOwner':'Configurez d’abord la connexion en deux étapes pour vous-même (Mon profil), puis activez cette option.','ss.o.plan':'La connexion en deux étapes est incluse à partir du forfait Débutant.',
+'ss.o.who':'Qui l’a activée','ss.o.reset':'Réinitialiser','ss.o.resetBtn':'La réinitialiser','ss.o.noTeam':'Aucun autre administrateur pour le moment.',
+'ss.o.resetConfirm':'Réinitialiser la deuxième étape de {name}? Cette personne est déconnectée partout, perd son application d’authentification, ses clés d’accès et ses codes de récupération, et ses connexions aux applications IA sont coupées. Si vous exigez la connexion en deux étapes, elle la reconfigure à sa prochaine connexion.',
+'ss.o.resetDone':'Réinitialisée. {name} a été déconnecté(e) et prévenu(e) par courriel.','ss.o.onDone':'Exigée. {n} administrateur(s) sans deuxième étape ont été déconnectés et {ai} connexion(s) à des applications IA ont été coupées.','ss.o.offDone':'N’est plus exigée.','ss.o.maybeOn':'Un problème est survenu pendant l’activation. Vérifiez l’interrupteur ci-dessous. S’il indique Activée, désactivez-le puis réactivez-le pour terminer la déconnexion des applications IA.',
+'msg.loginMaybeLocked':'Trop d’essais ratés suspendent la connexion pendant quelques minutes.',
 'common.close':'Fermer',
 'nav.clockInOut':'Entrée/Sortie','nav.dashboard':'Tableau de bord','nav.admin':'Admin','nav.reports':'Rapports',
 'dash.title':'Tableau de bord','dash.subtitle':'Votre équipe en un coup d\'œil','dash.refresh':'↻ Actualiser','dash.clockedIn':'Pointés en ce moment','dash.hoursToday':'Heures aujourd\'hui','dash.hoursWeek':'Heures cette semaine','dash.activeEmps':'Employés actifs','dash.currentlyIn':'Actuellement pointés','dash.recentActivity':'Activité récente','dash.since':'depuis','dash.noneIn':'Personne n\'est pointé en ce moment.','dash.noActivity':'Aucune activité récente.','dash.noSites':'Aucun site à afficher. Ajoutez un site pour voir votre tableau de bord.',

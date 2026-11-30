@@ -40,7 +40,8 @@ for(const lang of ['en','fr']){
   // 19 since 2026-11-28 (the list had grown to 18; q32 "Is there a mobile app?" makes 19), plus the
   // referral question while that offer is open.
   // 20 since 2026-11-29: q33 "Can I sign in with Google or Apple?" (asked before signing up; it is also a help article).
-  const faqWant = 20 +(await page.evaluate(()=>typeof referralOpen==='function'&&referralOpen()?1:0));
+  // 21 since 2026-11-30: q34 "What is two-step sign-in?" (same).
+  const faqWant = 21 +(await page.evaluate(()=>typeof referralOpen==='function'&&referralOpen()?1:0));
   ok('landing FAQ is trimmed to the pre-sale set', faq.count===faqWant, faq.count+' questions');
   ok('troubleshooting is no longer on the sales page',
      !/reset it|réinitialiser/i.test(faq.text) && !/alert emails|courriels d.alerte/i.test(faq.text));
