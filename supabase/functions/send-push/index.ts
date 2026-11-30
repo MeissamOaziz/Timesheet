@@ -51,8 +51,10 @@ async function loadCronSecret(): Promise<string> {
 // The punches trigger's own secret (internal_secrets 'punch_push_secret', 2026-11-28). It travels through pg_net's queue,
 // so it is worth less than the cron secret: it is accepted for mode punch_event and nothing else.
 let _punchSecret = '';
+let _punchSecretMissAt = 0;   // a missing row is remembered for 60 s, so unauthorised requests do not each cost a read
 async function loadPunchSecret(): Promise<string> {
   if (_punchSecret) return _punchSecret;
+  if (Date.now() - _punchSecretMissAt < 60_000) return '';
   try {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/internal_secrets?key=eq.punch_push_secret&select=value`, {
       headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
@@ -63,6 +65,7 @@ async function loadPunchSecret(): Promise<string> {
       if (typeof v === 'string' && v.length >= 32) _punchSecret = v;
     }
   } catch (_e) { /* fail closed */ }
+  if (!_punchSecret) _punchSecretMissAt = Date.now();
   return _punchSecret;
 }
 // 'full' = service key or cron secret (everything, as before); 'punch' = the trigger's secret (punch_event only).
@@ -121,7 +124,7 @@ async function adminTokens(adminIds: string[]): Promise<string[]> {
 }
 
 // ---- Punch events (admin watch, 2026-11-28) -----------------------------------------------------
-// The punches_follow_push trigger sends ONLY {mode:'punch_event', punch_id} (with the cron secret) when someone follows
+// The punches_follow_push trigger sends ONLY {mode:'punch_event', punch_id} (with its own punch_push_secret) when someone follows
 // that employee. Everything else is read again here: the punch, its followers, and for each follower whether they may
 // still see it right now. Dropped: an admin who is not active (or past an end date), the super admin, anyone outside the
 // account that owns the punch's company, a manager not assigned to the punch's site (else the employee's site), and
@@ -255,8 +258,18 @@ Deno.serve(async (req) => {
   } catch {
     return new Response(JSON.stringify({ ok: false, error: 'Invalid request body' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
   }
-  // The trigger's secret runs punch_event and nothing else (no probe, no test, no free-form push).
-  if (auth === 'punch' && (body as { mode?: unknown }).mode !== 'punch_event') return unauthorizedResponse(CORS);
+  // The trigger's secret runs punch_event and nothing else (no probe, no test, no free-form push): a hard branch, so no
+  // later branch can be reached with it whatever else the body carries.
+  if (auth === 'punch') {
+    const b = body as { mode?: unknown; action?: unknown; punch_id?: unknown };
+    if (b.mode !== 'punch_event' || b.action !== undefined) return unauthorizedResponse(CORS);
+    try {
+      return await punchEvent(b.punch_id);
+    } catch (e) {
+      console.error('send-push punch_event error:', (e as Error).message);
+      return new Response(JSON.stringify({ ok: false, error: 'Internal error' }), { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+  }
 
   // Harmless probe so a deployment can be verified without contacting Expo or any device.
   if (body.action === 'auth_probe') {

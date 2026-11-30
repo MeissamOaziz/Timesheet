@@ -167,7 +167,8 @@ test('the trigger\'s own secret runs punch_event and nothing else', async () => 
   const ok = await call({ mode: 'punch_event', punch_id: P_OK }, `Bearer ${PUSH}`);
   assert.equal(ok.status, 200);
   assert.ok(expo.length > 0);
-  for (const body of [{ admin_ids: [O], title: 'T', body: 'B' }, { employee_ids: [E1], title: 'T', body: 'B' }, { action: 'auth_probe' }, { action: 'test' }, { mode: 'other' }]) {
+  for (const body of [{ admin_ids: [O], title: 'T', body: 'B' }, { employee_ids: [E1], title: 'T', body: 'B' }, { action: 'auth_probe' }, { action: 'test' }, { mode: 'other' },
+    { mode: 'punch_event', action: 'test' }, { mode: 'punch_event', action: 'auth_probe' }, { mode: 'punch_event', punch_id: P_OK, action: 'test' }]) {
     const r = await call(body, `Bearer ${PUSH}`);
     assert.equal(r.status, 401, JSON.stringify(body));
     assert.equal(expo.length, 0);
