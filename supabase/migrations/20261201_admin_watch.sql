@@ -22,7 +22,7 @@
 --    so the secret travelling in pg_net's queue cannot run any other push). Wrapped so it can never fail a punch.
 --    admin_punch_push_claim: send-push's 60-an-hour cap per admin, written BEFORE it is judged, under a per-admin lock.
 -- 5. The daily purge-expired-sessions job also removes expired watch sessions and the watch's high-volume audit rows
---    (punch_push, watch_decide, watch_decided) after 2 days.
+--    (punch_push, watch_decide) after 2 days; watch_decided is the decision trail and is kept like the rest.
 -- 6. change_own_password (re-created from its live definition; same arguments, answers, grants and failures): after a
 --    successful change, the admin's other sessions and all of their watches are removed (a stolen session or a lost
 --    watch dies with the old password). The session that made the change keeps working.
@@ -392,7 +392,7 @@ select cron.alter_job(
     delete from public.admin_sessions  where expires_at < now();
     delete from public.portal_sessions where expires_at < now();
     delete from public.admin_watch_sessions where expires_at < now();
-    delete from public.audit_log where event in ('punch_push', 'watch_decide', 'watch_decided') and at < now() - interval '2 days';
+    delete from public.audit_log where event in ('punch_push', 'watch_decide') and at < now() - interval '2 days';
   $job$);
 
 -- 6 ---------------------------------------------------------------------------------------------------------------
@@ -435,13 +435,18 @@ BEGIN
    WHERE id = v_admin;
 
   -- New password: every other session of this admin ends (their watches go with them, on delete cascade), and so does
-  -- every watch of this admin, including the one linked to the session that stays (it must be linked again).
+  -- every watch of this admin, including the one linked to the session that stays (it must be linked again), and every
+  -- push registration (a lost phone stops showing names on its lock screen; the device that stays registers again on open).
   DELETE FROM admin_sessions s WHERE s.admin_id = v_admin AND s.token <> public._session_hash(p_token);
   GET DIAGNOSTICS v_sessions = ROW_COUNT;
   DELETE FROM admin_watch_sessions w WHERE w.admin_id = v_admin;
   GET DIAGNOSTICS v_watches = ROW_COUNT;
-  INSERT INTO audit_log (admin_id, event, table_name, detail)
-  VALUES (v_admin, 'password_changed_sessions_ended', 'admin_sessions', jsonb_build_object('sessions', v_sessions, 'watches', v_watches));
+  DELETE FROM admin_push_tokens t WHERE t.admin_id = v_admin;
+  BEGIN
+    INSERT INTO audit_log (admin_id, event, table_name, detail)
+    VALUES (v_admin, 'password_changed_sessions_ended', 'admin_sessions', jsonb_build_object('sessions', v_sessions, 'watches', v_watches));
+  EXCEPTION WHEN OTHERS THEN NULL;   -- the log must never undo a password change (as in mint_admin_session)
+  END;
 
   RETURN json_build_object('ok', true);
 END;
