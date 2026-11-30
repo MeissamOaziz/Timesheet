@@ -25,7 +25,7 @@ const M = [
   ['mcp', 'refresh reuse detection', "if (Date.now() - new Date(t.used_at).getTime() > REFRESH_GRACE_MS) {", "if (false) {"],
   ['mcp', 'refresh rotation', "&kind=eq.refresh&used_at=is.null&expires_at=gt.${q(nowIso())}`,\n      { used_at: nowIso() }, true);", "&kind=eq.refresh&expires_at=gt.${q(nowIso())}`,\n      { used_at: null }, true);"],
   ['mcp', 'refresh bound to app', "if (!gr.ok || !grantRow || grantRow.client !== app) return bad();", "if (!gr.ok || !grantRow) return bad();"],
-  ['mcp', 'refresh re-checks the person', "    if (!who.ok) {\n      if (who.why === 'error') return oauthErr('server_error', 'Please try again', 503);", "    if (false) {\n      if (who.why === 'error') return oauthErr('server_error', 'Please try again', 503);"],
+  ['mcp', 'refresh re-checks the person', "    if (!who.ok) {\n      if (who.why === 'error') {\n        // Not an accusation", "    if (false) {\n      if (who.why === 'error') {\n        // Not an accusation"],
   ['mcp', 'refresh expiry', "if (!t || !t.used_at || new Date(t.expires_at).getTime() <= Date.now()) return bad();", "if (!t) return bad();"],
   // the token's shape and its kind are each checked; either alone stops a refresh token used as an access token, so both are removed together
   ['mcp', 'a refresh token is not an access token (shape and kind checks together)', [
@@ -39,6 +39,13 @@ const M = [
   ['mcp', 'revoked connection refused', "mcp_grants?id=eq.${grantId}&revoked_at=is.null&select=id,admin_id,client,last_used_at", "mcp_grants?id=eq.${grantId}&select=id,admin_id,client,last_used_at"],
   ['mcp', 'live person check per call', "if (!who.ok) return who.why === 'error' ? 'unavailable' : null;", ""],
   ['mcp', 'owner switch checked', "if (o.ai_apps_enabled !== true) return { ok: false, why: 'ai_apps_off' };", ""],
+  ['mcp', 'a required second step that is missing blocks every call', "  if (mfa === 'must_enroll') return { ok: false, why: 'second_step_needed' };\n", ""],
+  ['mcp', 'a second-step state that cannot be read is not fine', "  if (mfa === null) return { ok: false, why: 'error' };\n", ""],
+  ['mcp', 'only the three known second-step answers count', "return s === 'enrolled' || s === 'must_enroll' || s === 'none' ? s : null;", "return typeof s === 'string' && s !== 'must_enroll' ? 'none' : s;"],
+  ['mcp', 'a refresh by an admin who must set up a second step cancels the connection', "super_admin: 'support', ai_apps_off: 'ai_apps_off', second_step_needed: 'owner',", "super_admin: 'support', ai_apps_off: 'ai_apps_off', second_step_needed: null,"],
+  ['mcp', 'an outage gives back only a refresh token this very call used up', "        if (marked) await db('PATCH', `mcp_tokens?token_hash=eq.${hash}&kind=eq.refresh`, { used_at: null });", "        if (true) await db('PATCH', `mcp_tokens?token_hash=eq.${hash}&kind=eq.refresh`, { used_at: null });"],
+  ['mcp', 'an outage at refresh gives the refresh token back (the retry is not theft)', "        if (marked) await db('PATCH', `mcp_tokens?token_hash=eq.${hash}&kind=eq.refresh`, { used_at: null });\n", ""],
+  ['mcp', 'the log names why a connection was cut at refresh', "${who.why === 'second_step_needed' ? who.why : reason}", "${reason}"],
   ['mcp', 'super admin refused', "if (a.role === 'super_admin') return { ok: false, why: 'super_admin' };", ""],
   ['mcp', 'person must be active', "if (a.status !== 'active' || lapsed(a)) return { ok: false, why: 'deactivated' };", "if (lapsed(a)) return { ok: false, why: 'deactivated' };"],
   ['mcp', 'owner must be active', "if (!o || o.status !== 'active' || lapsed(o)) return { ok: false, why: 'deactivated' };", "if (!o || lapsed(o)) return { ok: false, why: 'deactivated' };"],

@@ -45,6 +45,9 @@ const T = { admins: [], admin_sessions: [], companies: [], sites: [], manager_si
 const dbLog = [];            // every database call the functions made: "METHOD table?query"
 let dbDown = false;          // simulate the database not answering
 let planDown = false;        // simulate only the plan lookup not answering
+const MFA_RAW = {};          // admin id -> an answer returned exactly as given (any JSON), to try shapes nobody expects
+const MFA = {};              // admin id -> what _admin_mfa_state answers: 'enrolled' | 'must_enroll' | 'none' (missing = 'none')
+let mfaDown = false;         // simulate only the second-step lookup not answering
 const logLines = [];         // everything the functions wrote to their log
 const secrets = new Set();   // every raw code and token handed out during the run (to prove none is stored or logged)
 
@@ -153,6 +156,12 @@ async function fakeFetch(u, init = {}) {
     if (a.role === 'super_admin') return jr(4);
     const plan = (a.parent_admin_id ? T.admins.find((x) => x.id === a.parent_admin_id)?.plan : a.plan) || 'free';
     return jr({ unlimited: 4, business: 3, growth: 2, starter: 1 }[plan] ?? 0);
+  }
+  if (table === 'rpc/_admin_mfa_state') {
+    if (mfaDown) return jr({ message: 'second-step lookup unavailable' }, 500);
+    const who = JSON.parse(init.body).p_admin;
+    if (Object.prototype.hasOwnProperty.call(MFA_RAW, who)) return jr(MFA_RAW[who]);
+    return jr(MFA[who] ?? 'none');
   }
   if (table.startsWith('rpc/')) return jr({ ok: true });
   const rows = T[table];
@@ -703,6 +712,79 @@ out('\nCalling the server');
   await flip('temporary access ran out -> refused', () => { admin(MGR).expires_at = PAST; }, () => { admin(MGR).expires_at = null; });
   await flip('the owner\'s temporary access ran out -> refused', () => { admin(OWNER).expires_at = PAST; }, () => { admin(OWNER).expires_at = null; });
   check('back to normal -> works again', await pingStatus(mgr.tok.access_token) === 200);
+
+  // Two-step sign-in (admin-auth). A connection checks role, sites and plan on every call, and now also this: an admin
+  // whose account REQUIRES a second step but who has none yet gets nothing. Read live on every call, so it also covers a
+  // required account that removed its method, and it never trusts what was true when the connection was made.
+  await flip('an admin who must still set up the required second step -> next call refused', () => { MFA[MGR] = 'must_enroll'; }, () => { delete MFA[MGR]; });
+  check('...an owner who must (their own state is what counts) -> refused', await (async () => { MFA[OWNER] = 'must_enroll'; const s = await pingStatus(owner.tok.access_token); delete MFA[OWNER]; return s === 401; })());
+  check('...another admin of the same account who has their own second step is not affected', await (async () => { MFA[OWNER] = 'must_enroll'; MFA[MGR] = 'enrolled'; const s = await pingStatus(mgr.tok.access_token); delete MFA[OWNER]; delete MFA[MGR]; return s === 200; })());
+  for (const state of ['enrolled', 'none']) {
+    MFA[MGR] = state;
+    check(`second step "${state}" -> calls work as before`, await pingStatus(mgr.tok.access_token) === 200);
+    delete MFA[MGR];
+  }
+  for (const odd of ['', 'maybe', 'ENROLLED', 'must_enroll ']) {
+    MFA[MGR] = odd;
+    const s = await pingStatus(mgr.tok.access_token);
+    delete MFA[MGR];
+    check(`a second-step answer nobody expects (${JSON.stringify(odd)}) is not "fine": unavailable (503)`, s === 503, s);
+  }
+  for (const odd of [[], {}, null, 5, true, ['must_enroll'], { state: 'enrolled' }]) {
+    MFA_RAW[MGR] = odd;
+    const s = await pingStatus(mgr.tok.access_token);
+    delete MFA_RAW[MGR];
+    check(`a second-step answer of another shape (${JSON.stringify(odd)}) is not "fine": 503`, s === 503, s);
+  }
+  mfaDown = true;
+  check('second-step lookup not answering -> 503 (fails closed, and not "your token is dead")', await pingStatus(mgr.tok.access_token) === 503);
+  mfaDown = false;
+  check('afterwards the same token works and the connection is intact', await pingStatus(mgr.tok.access_token) === 200 && !grantRow(grantOf(mgr.tok.access_token)).revoked_at);
+  {
+    // at sign-in: the one-time code is not traded for tokens, and nothing is created
+    const grantsBefore = T.mcp_grants.length;
+    MFA[MGR] = 'must_enroll';
+    const blocked = await connect('claude', 'tokMgr');
+    delete MFA[MGR];
+    check('a code for an admin who must still set up a second step is not traded for tokens, and no connection is made',
+      blocked.status === 400 && blocked.tok?.error === 'invalid_grant' && !blocked.tok?.access_token && T.mcp_grants.length === grantsBefore, `${blocked.status} ${JSON.stringify(blocked.tok).slice(0, 80)}`);
+    await new Promise((res) => setTimeout(res, 10));
+    check('...and the refusal is logged with its reason', T.audit_log.some((a) => a.event === 'mcp_connect_refused' && a.admin_id === MGR && /second_step_needed/.test(a.filter || '')));
+    // at refresh: the connection is cancelled for good ("owner"), like the owner's own cut
+    const live = await connect('claude', 'tokMgr');
+    const g = grantOf(live.tok.access_token);
+    MFA[MGR] = 'must_enroll';
+    const rr = await refreshWith('claude', live.tok.refresh_token);
+    delete MFA[MGR];
+    check('a refresh by an admin who must set up a second step is refused, and the connection is cancelled ("owner") with its tokens',
+      rr.status === 400 && rr.body?.error === 'invalid_grant' && grantRow(g).revoked_reason === 'owner' && !!grantRow(g).revoked_at && !T.mcp_tokens.some((t) => t.grant_id === g));
+    check('...it does not come back when the second step is set up', await pingStatus(live.tok.access_token) === 401);
+    await new Promise((res) => setTimeout(res, 10));
+    check('...and the log names the cause, not just "owner"', T.audit_log.some((a) => a.event === 'mcp_grant_revoked' && a.admin_id === MGR && /:second_step_needed$/.test(a.filter || '')));
+    // an outage at refresh is not an accusation
+    const live2 = await connect('claude', 'tokMgr');
+    const g2 = grantOf(live2.tok.access_token);
+    mfaDown = true;
+    const rr2 = await refreshWith('claude', live2.tok.refresh_token);
+    mfaDown = false;
+    check('second-step lookup down at refresh -> 503, the connection is not cancelled', rr2.status === 503 && !grantRow(g2).revoked_at);
+    // the app retries a little later with the same refresh token: that is NOT theft
+    T.mcp_tokens.filter((t) => t.grant_id === g2 && t.kind === 'refresh').forEach((t) => { t.used_at && (t.used_at = new Date(Date.now() - 60_000).toISOString()); });
+    const rr3 = await refreshWith('claude', live2.tok.refresh_token);
+    check('...and the app\'s retry with the same refresh token (a minute later) is served, not taken for theft', rr3.status === 200 && !grantRow(g2).revoked_at, `${rr3.status} ${grantRow(g2).revoked_reason}`);
+    // a refresh token that was ALREADY used is not given back by an outage: after the grace it still counts as theft
+    const live4 = await connect('claude', 'tokMgr');
+    const g4 = grantOf(live4.tok.access_token);
+    const ok4 = await refreshWith('claude', live4.tok.refresh_token);        // rotates it: the old one is used now
+    mfaDown = true;
+    const again = await refreshWith('claude', live4.tok.refresh_token);      // within the grace, lookup down
+    mfaDown = false;
+    T.mcp_tokens.filter((t) => t.token_hash === sha256hex(live4.tok.refresh_token)).forEach((t) => { if (t.used_at) t.used_at = new Date(Date.now() - 60_000).toISOString(); });
+    const later = await refreshWith('claude', live4.tok.refresh_token);
+    check('a refresh token that was already used is not given back by an outage: a minute later it still cancels the connection (theft)',
+      ok4.status === 200 && again.status === 503 && later.status === 400 && grantRow(g4).revoked_reason === 'token_reuse', `${ok4.status} ${again.status} ${later.status} ${grantRow(g4).revoked_reason}`);
+    T.mcp_tokens = T.mcp_tokens.filter((t) => t.grant_id !== g2 && t.grant_id !== g && t.grant_id !== g4); T.mcp_grants = T.mcp_grants.filter((x) => x.id !== g2 && x.id !== g && x.id !== g4);
+  }
   const big = await mcpCall('', jsonPost({ jsonrpc: '2.0', id: 1, method: 'ping', pad: 'x'.repeat(70000) }, { Authorization: 'Bearer ' + mgr.tok.access_token }));
   check('a connected app sending an oversized request -> 413', big.status === 413, big.status);
 

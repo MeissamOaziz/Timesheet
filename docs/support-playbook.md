@@ -227,6 +227,11 @@ the previous 48 hours.
   the switch on signs out every co-admin and manager who has no second step and disconnects their AI apps (Claude,
   ChatGPT); they set it up at their next sign-in (a password sign-in first asks for a code mailed to the account
   address). Co-admins and managers cannot change this.
+- A person's FIRST second step (authenticator or passkey, in My Profile or at a required set-up) ends their other signed-in
+  devices and also disconnects their OWN AI apps (Claude, ChatGPT), because a connection made on a stolen password would
+  otherwise outlive the new protection. Only that person's connections; the recovery-codes screen and the "set up" email
+  both say so. If someone says "my Claude/ChatGPT stopped working" after turning two-step on, this is why: they connect
+  again from AI apps in the menu. Adding a second method later (or replacing one) cuts nothing.
 - Lost phone: sign in with a recovery code, then set up a new authenticator. No recovery codes left: the owner uses
   "Reset" on the Admins page (the person is signed out everywhere and emailed). **An owner who lost both the phone
   and every recovery code has no way back by themselves**: do not reset on an email request alone; send it to

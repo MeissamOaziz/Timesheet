@@ -51,6 +51,7 @@ const secrets = new Set();    // raw tickets, sessions, codes, authenticator sec
 const unexpected = [];        // any outbound call to an address the function has no business calling
 let dbDown = false, jwksDown = false, mailDown = false, sessionsIssued = 0;
 let tableDown = null;         // one table that does not answer (a partial outage)
+let onWrite = null;           // called with (table, method) just before a write is applied: lets a test act between two steps of the function
 let barrier = null;           // { match, need, waiting }: holds matching reads until `need` of them have arrived, so two requests race for real
 const jwksFetches = { google: 0, apple: 0 };
 const pwFails = new Map();
@@ -387,6 +388,7 @@ async function fakeFetch(u, init = {}) {
   }
   dbLog.push(`${method} ${table}${url.search}`);
   if (tableDown === table) return jr({ message: 'upstream unavailable' }, 503);
+  if (onWrite && method !== 'GET') onWrite(table, method);
   if (barrier && method === 'GET' && barrier.match.test(table + url.search)) {
     await new Promise((res) => {
       barrier.waiting.push(res);
@@ -473,6 +475,14 @@ A('totpb', 'Tina Totp', 'tina@example.test', { plan: 'starter' });
 A('pk', 'Paula Passkey', 'paula@example.test', { plan: 'starter' });
 A('stepper', 'Stan Stepup', 'stan@example.test', { plan: 'starter' });
 A('legacy', "Lee O'Legacy", "lee.o'legacy@example.test", { status: null });   // an old row: no status, an apostrophe in the address
+A('m1a', 'Max Authenticator', 'max@example.test', { plan: 'starter' });
+A('m1b', 'Pia Passkey', 'pia@example.test', { plan: 'starter' });
+A('m1c', 'Nan NoApps', 'nan@example.test', { plan: 'starter' });
+A('m1d', 'Dan Substaff', 'dan@example.test', { parent_admin_id: ids.other });
+A('m1e', 'Eli Race', 'eli@example.test', { parent_admin_id: ids.other });
+A('m1f', 'Fay Racepasskey', 'fay@example.test', { parent_admin_id: ids.other });
+A('m1g', 'Gus Halfcut', 'gus@example.test', { parent_admin_id: ids.other });
+A('m1h', 'Hal Lateoutage', 'hal@example.test', { parent_admin_id: ids.other });
 const mkSession = (key, o = {}) => { const token = randomBytes(32).toString('hex'); secrets.add(token); T.admin_sessions.push({ token: sha(token), admin_id: ids[key] ?? key, expires_at: iso(Date.now() + (o.ms ?? 30 * 86400e3)) }); return token; };
 const passwordDoor = (key) => firstFactorPassed(ids[key] ?? key, 'password');   // what mint_admin_session answers after a right password
 
@@ -1220,15 +1230,30 @@ let olivia;
   const coSecret = r.body?.secret;
   if (coSecret) secrets.add(coSecret);
   check('set-up starts', r.body?.ok === true && /^[A-Z2-7]{32}$/.test(coSecret || ''));
+  const gCoLate = aiGrant('co');   // a connection that exists when the first second step is set up
   tick(31);
   r = await call('second_step', { ticket: d2.ticket, method: 'totp', code: String((Number(totp(coSecret)) + 3) % 1000000).padStart(6, '0') });
   check('a wrong first code does not finish it', refused(r, [401]) && mfaState(ids.co) === 'must_enroll');
+  check('...and disconnects nothing', live(gCoLate));
+  tableDown = 'mcp_grants';
+  r = await call('second_step', { ticket: d2.ticket, method: 'totp', code: totp(coSecret) });
+  tableDown = null;
+  check('if the AI connections cannot be cut, set-up at sign-in does not finish (503): still unprotected, no session, connection still there', refused(r, [503]) && mfaState(ids.co) === 'must_enroll' && sessionsOf('co') === S0 && live(gCoLate));
+  let raceCo = null;   // a session and a connection that appear WHILE the authenticator is being switched on
+  onWrite = (table) => { if (table === 'admin_totp' && !raceCo) raceCo = { s: mkSession('co'), g: aiGrant('co') }; };
   mails.length = 0;
   r = await call('second_step', { ticket: d2.ticket, method: 'totp', code: totp(coSecret) });
   check('the right code finishes set-up and signs in, with recovery codes', r.body?.ok === true && r.body.admin_id === ids.co && r.body.recovery_codes?.length === 10 && mfaState(ids.co) === 'enrolled' && sessionsOf('co') === S0 + 1, JSON.stringify(r.body).slice(0, 160));
   keep(r.body?.recovery_codes); if (r.body?.session_token) secrets.add(r.body.session_token);
   carl = { secret: coSecret };
+  onWrite = null;
   check('the admin and the owner are told by mail', mails.some((m) => m.to === 'carl@example.test') && mails.some((m) => m.to === 'olivia@example.test'));
+  check('...and what appeared while it was being switched on is cut too: that session is gone, that connection is cut', !!raceCo && !T.admin_sessions.some((s) => s.token === sha(raceCo.s)) && !live(raceCo.g));
+  check('set-up at sign-in disconnects that admin\'s own AI apps, logs it, says so in the answer and in the mail',
+    r.body.ai_disconnected === 2 && !live(gCoLate) && T.mcp_grants.find((g) => g.id === gCoLate.id).revoked_reason === 'owner' && !T.mcp_tokens.some((t) => t.grant_id === gCoLate.id)
+    && live(gOwner)
+    && T.audit_log.some((l) => l.admin_id === ids.co && l.event === 'ai_apps_revoked' && l.detail?.count === 1 && l.detail?.why === 'first_second_step')
+    && mails.some((m) => m.to === 'carl@example.test' && /AI apps/.test(m.html)));
 
   // ── an old set-up ticket must never replace a second step that now exists ──
   const before = T.admin_totp.find((t) => t.admin_id === ids.sub2);
@@ -1265,9 +1290,19 @@ let olivia;
   check('no mailbox code is drawn for a Google-first ticket', refused(r, [401]));
   r = await call('passkey_options', { ticket: gTicket });
   check('it may set up a passkey straight away', r.body?.ok === true && r.body.kind === 'create' && r.body.publicKey?.rp?.id === 'punchclock.ca' && r.body.publicKey.authenticatorSelection?.userVerification === 'required');
+  const gTess = aiGrant('sub3');
+  r = await call('second_step', { ticket: gTicket, method: 'passkey', credential: new Device().create(r.body.publicKey, { challenge: b64u(randomBytes(32)) }) });
+  check('a refused passkey at set-up disconnects nothing', refused(r, [401]) && live(gTess) && !T.admin_passkeys.some((k) => k.admin_id === ids.sub3));
+  r = await call('passkey_options', { ticket: gTicket });
+  tableDown = 'mcp_grants';
+  r = await call('second_step', { ticket: gTicket, method: 'passkey', credential: new Device().create(r.body.publicKey) });
+  tableDown = null;
+  check('if the AI connections cannot be cut, the passkey is not saved at sign-in either (503): still unprotected, no session', refused(r, [503]) && !T.admin_passkeys.some((k) => k.admin_id === ids.sub3) && sessionsOf('sub3') === 0 && live(gTess));
+  r = await call('passkey_options', { ticket: gTicket });
   const tessDev = new Device();
   r = await call('second_step', { ticket: gTicket, method: 'passkey', credential: tessDev.create(r.body.publicKey) });
   check('the new passkey finishes set-up and signs in', r.body?.ok === true && r.body.admin_id === ids.sub3 && r.body.recovery_codes?.length === 10 && sessionsOf('sub3') === 1, JSON.stringify(r.body).slice(0, 160));
+  check('...and it disconnects that admin\'s own AI apps, not the owner\'s', r.body?.ai_disconnected >= 1 && !live(gTess) && T.mcp_grants.find((g) => g.id === gTess.id).revoked_reason === 'owner' && live(gOwner));
   keep(r.body?.recovery_codes); if (r.body?.session_token) secrets.add(r.body.session_token);
   r = await call('enroll_email_send', { ticket: passwordDoor('totpa').ticket });
   check('no mailbox code for an ordinary second-step ticket', refused(r, [401]));
@@ -1426,6 +1461,166 @@ freshHour();
   check('the admin is told by mail', mails.some((m) => m.to === 'carl@example.test'));
   check('the reset is logged', T.audit_log.some((l) => l.event === 'second_step_reset'));
   check('after the reset the admin must prove the mailbox again', passwordDoor('co').enroll === true);
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════
+out('\nA first second step disconnects that admin\'s own AI apps (Claude, ChatGPT)');
+freshDay();
+{
+  // The AI connector checks role, sites and plan on every call, not the second step: a connection made on a phished
+  // password would outlive the protection that is added afterwards. So the FIRST second step cuts the person's own
+  // connections (and nobody else's), before it is switched on, and says so.
+  const plant = (key, o = {}) => {
+    const g = withDefaults('mcp_grants', { admin_id: ids[key], ...o });
+    T.mcp_grants.push(g); T.mcp_tokens.push({ grant_id: g.id, token_hash: sha('m1t' + g.id), kind: 'access' }); T.mcp_auth_codes.push({ admin_id: ids[key], code_hash: sha('m1c' + g.id) });
+    return g;
+  };
+  const row = (g) => T.mcp_grants.find((x) => x.id === g.id);
+  const live = (g) => row(g).revoked_at == null && T.mcp_tokens.some((t) => t.grant_id === g.id);
+  const cut = (g) => row(g).revoked_at != null && row(g).revoked_reason === 'owner' && !T.mcp_tokens.some((t) => t.grant_id === g.id);
+  const mailTo = (to) => mails.filter((m) => m.to === to);
+  const logged = (key, n) => T.audit_log.some((l) => l.admin_id === ids[key] && l.event === 'ai_apps_revoked' && l.detail?.count === n && l.detail?.why === 'first_second_step');
+
+  // ── authenticator app, set up in My Profile ──
+  const sess = mkSession('m1a'); const su = await stepupPassword(sess, 'm1a');
+  const gClaude = plant('m1a'), gGpt = plant('m1a', { client: 'chatgpt' });
+  const gOld = plant('m1a', { revoked_at: iso(Date.now() - 86400e3), revoked_reason: 'user' });
+  const gMate = plant('sub2'), gOwnerAi = plant('owner'), gOtherCo = plant('othersub');
+  const begin = await call('totp_setup_begin', { session_token: sess, stepup: su });
+  const secret = begin.body?.secret; if (secret) secrets.add(secret);
+  tick(31);
+  let r = await call('totp_setup_confirm', { session_token: sess, stepup: su, code: String((Number(totp(secret)) + 1) % 1000000).padStart(6, '0') });
+  check('a wrong confirmation code disconnects nothing', refused(r, [401]) && live(gClaude) && live(gGpt) && mfaState(ids.m1a) === 'none');
+  tableDown = 'mcp_grants';
+  r = await call('totp_setup_confirm', { session_token: sess, stepup: su, code: totp(secret) });
+  tableDown = null;
+  check('if the AI connections cannot be cut, the authenticator is NOT switched on (503): nothing half done',
+    refused(r, [503]) && mfaState(ids.m1a) === 'none' && live(gClaude) && live(gGpt) && !T.admin_recovery_codes.some((c) => c.admin_id === ids.m1a)
+    && !mails.some((m) => m.to === 'max@example.test' && /set up/i.test(m.subject)));
+  mails.length = 0;
+  r = await call('totp_setup_confirm', { session_token: sess, stepup: su, code: totp(secret) });
+  keep(r.body?.recovery_codes);
+  check('the first authenticator is switched on', r.body?.ok === true && mfaState(ids.m1a) === 'enrolled', JSON.stringify(r.body).slice(0, 120));
+  check('...and the answer says how many AI connections were disconnected', r.body?.ai_disconnected === 2, JSON.stringify(r.body).slice(0, 160));
+  check('both of that admin\'s AI connections are cut (reason "owner", tokens and waiting codes gone)', cut(gClaude) && cut(gGpt) && !T.mcp_auth_codes.some((c) => c.admin_id === ids.m1a));
+  check('a connection revoked earlier keeps its own reason', row(gOld).revoked_reason === 'user');
+  check('nobody else\'s connection is touched: a colleague, the owner, another company', live(gMate) && live(gOwnerAi) && live(gOtherCo));
+  check('it is logged', logged('m1a', 2));
+  check('the person is told by mail, in both languages', mailTo('max@example.test').some((m) => /AI apps/.test(m.html) && /applications IA/.test(m.html)), JSON.stringify(mails.map((m) => m.subject)));
+  // a connection made afterwards, under the protection, is left alone when another method is added
+  const gLater = plant('m1a');
+  const opt = await call('passkey_register_options', { session_token: sess, stepup: r.body?.stepup });
+  const reg = await call('passkey_register', { session_token: sess, stepup: r.body?.stepup, ticket: opt.body?.ticket, credential: new Device().create(opt.body.publicKey) });
+  keep(reg.body?.recovery_codes);
+  check('adding a second method later disconnects nothing: the account is already protected', reg.body?.ok === true && reg.body.ai_disconnected === 0 && live(gLater));
+  check('and it is not logged again', !T.audit_log.some((l) => l.admin_id === ids.m1a && l.event === 'ai_apps_revoked' && l.detail?.count !== 2));
+
+  // ── passkey, set up in My Profile ──
+  const sessB = mkSession('m1b'); const suB = await stepupPassword(sessB, 'm1b');
+  const gB = plant('m1b');
+  let o = await call('passkey_register_options', { session_token: sessB, stepup: suB });
+  r = await call('passkey_register', { session_token: sessB, stepup: suB, ticket: o.body?.ticket, credential: new Device().create(o.body.publicKey, { challenge: b64u(randomBytes(32)) }) });
+  check('a passkey that is refused disconnects nothing', refused(r, [400, 401]) && live(gB) && !T.admin_passkeys.some((k) => k.admin_id === ids.m1b));
+  o = await call('passkey_register_options', { session_token: sessB, stepup: suB });
+  tableDown = 'mcp_grants';
+  r = await call('passkey_register', { session_token: sessB, stepup: suB, ticket: o.body?.ticket, credential: new Device().create(o.body.publicKey) });
+  tableDown = null;
+  check('if the AI connections cannot be cut, no passkey is saved (503) and the connection is still there', refused(r, [503]) && !T.admin_passkeys.some((k) => k.admin_id === ids.m1b) && live(gB));
+  o = await call('passkey_register_options', { session_token: sessB, stepup: suB });
+  mails.length = 0;
+  r = await call('passkey_register', { session_token: sessB, stepup: suB, ticket: o.body?.ticket, credential: new Device().create(o.body.publicKey) });
+  keep(r.body?.recovery_codes);
+  check('the first passkey is saved and the admin\'s AI connection is cut', r.body?.ok === true && r.body.ai_disconnected === 1 && cut(gB) && logged('m1b', 1), JSON.stringify(r.body).slice(0, 160));
+  check('the person is told by mail', mailTo('pia@example.test').some((m) => /AI apps/.test(m.html)));
+
+  // ── nothing connected: nothing to say ──
+  mails.length = 0;
+  const none = await enrolTotp('m1c');
+  check('with no AI connection nothing is disconnected, logged or mentioned', none.confirm.body?.ok === true && none.confirm.body.ai_disconnected === 0
+    && !T.audit_log.some((l) => l.admin_id === ids.m1c && l.event === 'ai_apps_revoked') && mailTo('nan@example.test').length === 1 && !/AI apps|applications IA/.test(mailTo('nan@example.test')[0].html));
+
+  // ── replacing the authenticator of an already protected admin cuts nothing (a connection made since stays) ──
+  {
+    const stepupNow = reg.body?.stepup;
+    const b2 = await call('totp_setup_begin', { session_token: sess, stepup: stepupNow });
+    const secret2 = b2.body?.secret; if (secret2) secrets.add(secret2);
+    tick(31);
+    const rep = await call('totp_setup_confirm', { session_token: sess, stepup: stepupNow, code: totp(secret2) });
+    keep(rep.body?.recovery_codes);
+    check('replacing the authenticator of a protected admin disconnects nothing', rep.body?.ok === true && rep.body.ai_disconnected === 0 && live(gLater));
+  }
+
+  // ── a sub-admin: only THEIR connections go, never the owner's ──
+  const gRita = plant('other');
+  const gDan = plant('m1d');
+  const dan = await enrolTotp('m1d');
+  keep(dan.confirm.body?.recovery_codes);
+  check('a sub-admin\'s first authenticator cuts that sub-admin\'s connection and not the owner\'s', dan.confirm.body?.ok === true && dan.confirm.body.ai_disconnected === 1 && cut(gDan) && live(gRita));
+
+  // ── something appears WHILE the second step is being switched on: a session and a connection made on the old password ──
+  {
+    const sessE = mkSession('m1e'); const suE = await stepupPassword(sessE, 'm1e');
+    const beginE = await call('totp_setup_begin', { session_token: sessE, stepup: suE });
+    const secE = beginE.body?.secret; if (secE) secrets.add(secE);
+    tick(31);
+    let raced = null;
+    onWrite = (table) => { if (table === 'admin_totp' && !raced) raced = { s: mkSession('m1e'), g: plant('m1e') }; };
+    const x = await call('totp_setup_confirm', { session_token: sessE, stepup: suE, code: totp(secE) });
+    onWrite = null;
+    keep(x.body?.recovery_codes);
+    check('a session and a connection that appear while the authenticator is being switched on are cut as well (the set-up session stays)',
+      x.body?.ok === true && !!raced && x.body.ai_disconnected === 1 && cut(raced.g) && !T.admin_sessions.some((s) => s.token === sha(raced.s))
+      && (await call('security_status', { session_token: sessE })).status === 200 && live(gRita));
+    const sessF = mkSession('m1f'); const suF = await stepupPassword(sessF, 'm1f');
+    const optF = await call('passkey_register_options', { session_token: sessF, stepup: suF });
+    let racedF = null;
+    onWrite = (table) => { if (table === 'admin_passkeys' && !racedF) racedF = { s: mkSession('m1f'), g: plant('m1f') }; };
+    const y = await call('passkey_register', { session_token: sessF, stepup: suF, ticket: optF.body?.ticket, credential: new Device().create(optF.body.publicKey) });
+    onWrite = null;
+    keep(y.body?.recovery_codes);
+    check('the same while the first passkey is being saved, and the owner\'s connection is still untouched',
+      y.body?.ok === true && !!racedF && y.body.ai_disconnected === 1 && cut(racedF.g) && !T.admin_sessions.some((s) => s.token === sha(racedF.s))
+      && (await call('security_status', { session_token: sessF })).status === 200 && live(gRita));
+  }
+
+  // ── the REPEAT cut fails after the second step is already on: the set-up still finishes, and the gap is on record ──
+  {
+    const sessH = mkSession('m1h'); const suH = await stepupPassword(sessH, 'm1h');
+    const gH = plant('m1h');
+    const beginH = await call('totp_setup_begin', { session_token: sessH, stepup: suH });
+    const secH = beginH.body?.secret; if (secH) secrets.add(secH);
+    tick(31);
+    mails.length = 0;
+    onWrite = (table) => { if (table === 'admin_totp') tableDown = 'mcp_grants'; };   // from the moment it is switched on, the AI tables stop answering
+    const w = await call('totp_setup_confirm', { session_token: sessH, stepup: suH, code: totp(secH) });
+    onWrite = null; tableDown = null;
+    keep(w.body?.recovery_codes);
+    check('if the REPEAT cut fails once the second step is on, the set-up still finishes: ten recovery codes, the mail, the set-up session kept, the first cut already done, the gap on record',
+      w.body?.ok === true && w.body.recovery_codes?.length === 10 && mfaState(ids.m1h) === 'enrolled' && cut(gH) && mailTo('hal@example.test').length >= 1
+      && (await call('security_status', { session_token: sessH })).status === 200 && T.audit_log.some((l) => l.admin_id === ids.m1h && l.event === 'first_step_cut_incomplete'), JSON.stringify(w.body).slice(0, 120));
+  }
+  // ── the clean-up fails at different places: never "done", never half done ──
+  {
+    const sessG = mkSession('m1g'); const suG = await stepupPassword(sessG, 'm1g');
+    const gG = plant('m1g'); const otherSess = mkSession('m1g');
+    const beginG = await call('totp_setup_begin', { session_token: sessG, stepup: suG });
+    const secG = beginG.body?.secret; if (secG) secrets.add(secG);
+    tick(31);
+    const confirmG = () => call('totp_setup_confirm', { session_token: sessG, stepup: suG, code: totp(secG) });
+    tableDown = 'admin_sessions';
+    let z = await confirmG();
+    tableDown = null;
+    check('other sessions that cannot be ended: 503, nothing switched on, the connection untouched', refused(z, [503]) && mfaState(ids.m1g) === 'none' && live(gG));
+    tableDown = 'mcp_tokens';
+    z = await confirmG();
+    tableDown = null;
+    check('a cut that fails halfway: 503, nothing switched on, the waiting sign-in codes already gone, and it is on record',
+      refused(z, [503]) && mfaState(ids.m1g) === 'none' && row(gG).revoked_at != null && !T.mcp_auth_codes.some((c) => c.admin_id === ids.m1g) && logged('m1g', 1));
+    z = await confirmG();
+    keep(z.body?.recovery_codes);
+    check('the retry finishes the set-up; nothing live is left, the other session is gone, the set-up session stays',
+      z.body?.ok === true && mfaState(ids.m1g) === 'enrolled' && !live(gG) && !T.admin_sessions.some((s) => s.token === sha(otherSess)) && (await call('security_status', { session_token: sessG })).status === 200);
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════

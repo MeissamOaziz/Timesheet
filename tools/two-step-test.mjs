@@ -401,6 +401,21 @@ for (const lang of ['en', 'fr']) {
     await t.close();
   }
   {
+    // a FIRST second step cuts that person's own AI apps (server side); the window says so, and only when it happened
+    const t = await open(lang);
+    const note = await t.page.evaluate(() => t('ss.r.ai'));
+    ok('the AI-apps note exists in this language and names Claude and ChatGPT', note.includes('Claude') && note.includes('ChatGPT') && note !== 'ss.r.ai', note);
+    await t.page.evaluate(() => { ssAcctAnswer(ssNew('acct', { stage: 'totp-setup' }), { data: { ok: true, recovery_codes: ['ABCD-EFGH-JKLM-NPQR'], ai_disconnected: 2 } }, 'ss.done.totp'); ssOpen(); });
+    ok('after a first authenticator in My Profile the codes window says the AI apps were disconnected', (await text(t.page, 'ssBody')).includes(note));
+    await t.page.evaluate(() => { ssSigninAnswer(ssNew('signin', { stage: 'totp-setup', kind: 'signin' }), { data: { ok: true, session_token: 'a'.repeat(64), admin_id: '11111111-1111-4111-8111-111111111111', recovery_codes: ['ABCD-EFGH-JKLM-NPQR'], ai_disconnected: 1 } }); ssOpen(); });
+    ok('the same after a set-up at sign-in', (await text(t.page, 'ssBody')).includes(note));
+    await t.page.evaluate(() => { ssAcctAnswer(ssNew('acct', { stage: 'totp-setup' }), { data: { ok: true, recovery_codes: ['ABCD-EFGH-JKLM-NPQR'], ai_disconnected: 0 } }, 'ss.done.totp'); ssOpen(); });
+    ok('with nothing disconnected the window says nothing about AI apps', !(await text(t.page, 'ssBody')).includes(note));
+    await t.page.evaluate(() => { ssAcctAnswer(ssNew('acct', { stage: 'totp-setup' }), { data: { ok: true, recovery_codes: ['ABCD-EFGH-JKLM-NPQR'], ai_disconnected: '<b>x</b>' } }, 'ss.done.totp'); ssOpen(); });
+    ok('a junk count from the server is ignored, never shown', !(await text(t.page, 'ssBody')).includes(note) && !(await t.page.evaluate(() => document.getElementById('ssBody').innerHTML.includes('<b>x</b>'))));
+    await t.close();
+  }
+  {
     // sign-out forgets the two-step state; the print tab closes itself; the card is blank while it loads
     const st = { ...baseStatus0(), is_owner: true, state: 'enrolled', totp: true, team: [{ id: '44444444-4444-4444-8444-444444444444', name: 'Mia Manager', email: 'mia@example.test', role: 'manager', status: 'active', two_step: true }] };
     const t = await open(lang, { before: sessionJs('sessTok_' + 'W'.repeat(32)) });

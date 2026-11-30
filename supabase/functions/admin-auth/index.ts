@@ -306,9 +306,14 @@ const NOTICES: Record<NoticeKind, { subject: string; en: [string, string]; fr: [
     fr: ['Un code de r&eacute;cup&eacute;ration a &eacute;t&eacute; utilis&eacute;', 'Un code de r&eacute;cup&eacute;ration a servi &agrave; ouvrir le compte PunchClock Crew de {who}. Codes restants&nbsp;: {what}.'],
   },
 };
+// Added to the "enrolled" notice when the first second step cut that admin's AI connections.
+const AI_NOTE = {
+  en: 'The AI apps (Claude, ChatGPT) connected by {who} were disconnected for safety: a connection made before this protection existed could otherwise outlive it. They can connect them again from AI apps in the menu.',
+  fr: 'Les applications IA (Claude, ChatGPT) connect&eacute;es par {who} ont &eacute;t&eacute; d&eacute;connect&eacute;es par s&eacute;curit&eacute;&nbsp;: une connexion faite avant cette protection pourrait lui survivre. Les connexions peuvent &ecirc;tre refaites depuis Applications IA dans le menu.',
+};
 const WHAT: Record<string, [string, string]> = { totp: ['authenticator app', 'application d\'authentification'], passkey: ['passkey', 'cl&eacute; d\'acc&egrave;s'] };
 // Tell the admin (and, for some events, the account owner). Never blocks or fails the action it follows.
-async function notify(adminId: string, kind: NoticeKind, what = '', alsoOwner = false): Promise<void> {
+async function notify(adminId: string, kind: NoticeKind, what = '', alsoOwner = false, aiDropped = 0): Promise<void> {
   try {
     const a = (await db('GET', `admins?id=eq.${q(adminId)}&select=id,name,email,parent_admin_id&limit=1`)).data?.[0];
     if (!a) return;
@@ -316,9 +321,10 @@ async function notify(adminId: string, kind: NoticeKind, what = '', alsoOwner = 
     const whatEn = WHAT[what] ? WHAT[what][0] : esc(what), whatFr = WHAT[what] ? WHAT[what][1] : esc(what);
     const who = `<strong>${esc(a.name || a.email)}</strong>`;
     const fill = (t: string, w: string) => t.replace(/\{who\}/g, () => who).replace(/\{what\}/g, () => w);
-    const html = mailWrap(`<h1 style="${H1}">${fill(n.en[0], whatEn)}</h1><p style="${P}">${fill(n.en[1], whatEn)}</p>
+    const aiEn = aiDropped > 0 ? `<p style="${P}">${fill(AI_NOTE.en, '')}</p>` : '', aiFr = aiDropped > 0 ? `<p style="${P}">${fill(AI_NOTE.fr, '')}</p>` : '';
+    const html = mailWrap(`<h1 style="${H1}">${fill(n.en[0], whatEn)}</h1><p style="${P}">${fill(n.en[1], whatEn)}</p>${aiEn}
 <p style="${SMALL}">If this was not expected, sign in at www.punchclock.ca, change the password and check Settings, Security.</p>
-${HR}<h1 style="${H1}">${fill(n.fr[0], whatFr)}</h1><p style="${P}">${fill(n.fr[1], whatFr)}</p>
+${HR}<h1 style="${H1}">${fill(n.fr[0], whatFr)}</h1><p style="${P}">${fill(n.fr[1], whatFr)}</p>${aiFr}
 <p style="${SMALL}">Si ce n'&eacute;tait pas pr&eacute;vu, connectez-vous sur www.punchclock.ca, changez le mot de passe et v&eacute;rifiez R&eacute;glages, S&eacute;curit&eacute;.</p>`);
     await sendMail(a.email, n.subject, html);
     if (alsoOwner && a.parent_admin_id) {
@@ -936,6 +942,7 @@ async function aSecondStep(b: J): Promise<J> {
   if (enrol && att.may_enroll !== true) return refuse();
   const wrong = async (): Promise<never> => { await audit(adminId, 'login_failed', { kind: 'second_step_wrong', method }); return refuse(); };
   let proof = '';
+  let ai = 0;                                 // AI connections cut by a first second step
   if (method === 'recovery') {
     if (enrol) return refuse();
     proof = await sha256hex(code);
@@ -951,6 +958,7 @@ async function aSecondStep(b: J): Promise<J> {
       if (!totpReady()) fail(503, 'not_configured');
       const step = await matchTotp(await openSecret(adminId, row.pending_secret_enc), code);
       if (step === null) return await wrong();
+      ai = await cutForFirstStep(adminId, null);      // before the switch-on: if this fails (503) nothing is half done
       // Switch on exactly the secret that was just checked, and only while nothing is confirmed.
       const on = await write('PATCH', `admin_totp?admin_id=eq.${q(adminId)}&confirmed_at=is.null&pending_secret_enc=eq.${q(row.pending_secret_enc)}`,
         { secret_enc: row.pending_secret_enc, pending_secret_enc: null, confirmed_at: isoAt(now()), last_step: null, key_version: TOTP_CURRENT });
@@ -972,6 +980,7 @@ async function aSecondStep(b: J): Promise<J> {
       if ((await mfaState(adminId)) === 'enrolled') return refuse();
       const made = await verifyRegistration(cred as Credential, challenge);
       if (!made) return await wrong();
+      ai = await cutForFirstStep(adminId, null);      // before the passkey is saved, as above
       const saved = await write('POST', 'admin_passkeys', { admin_id: adminId, ...made, label: null });
       if (!saved || saved.length !== 1) return refuse();
       proof = made.credential_id;
@@ -982,15 +991,17 @@ async function aSecondStep(b: J): Promise<J> {
       proof = String(row.credential_id);
     }
   }
-  // Set-up at sign-in: every session opened before this first second step ends before the database issues the new one.
-  if (enrol) await endOtherSessions(adminId, null);
+  // Set-up at sign-in: every session opened before this first second step ends before the database issues the new one,
+  // and whatever appeared while it was being switched on is cut once more.
+  if (enrol) ai += await repeatCut(adminId, null);
   const fin = await rpc('_login_ticket_finish', { p_token: ticket, p_method: method, p_proof: proof });
   if (!fin || fin.ok !== true || typeof fin.session_token !== 'string') return await wrong();
   const out: J = { ok: true, session_token: fin.session_token, admin_id: fin.admin_id };
   if (enrol) {
     out.recovery_codes = await firstRecoveryCodes(adminId);
+    out.ai_disconnected = ai;
     await audit(adminId, 'second_step_added', { method, by: 'sign_in' });
-    await notify(adminId, 'enrolled', method, true);
+    await notify(adminId, 'enrolled', method, true, ai);
   } else if (method === 'recovery') {
     await notify(adminId, 'recovery_used', String(await recoveryLeft(adminId)));
   }
@@ -1149,7 +1160,8 @@ async function needFreshToAdd(c: Caller, b: J): Promise<string> {
 // live on for a month beside the new protection. The session that did the set-up stays.
 async function endOtherSessions(adminId: string, keepToken: string | null): Promise<void> {
   const keep = keepToken ? `&token=neq.${await sha256hex(keepToken)}` : '';
-  await db('DELETE', `admin_sessions?admin_id=eq.${q(adminId)}${keep}`, undefined, 'return=minimal');
+  const gone = await db('DELETE', `admin_sessions?admin_id=eq.${q(adminId)}${keep}`, undefined, 'return=minimal');
+  if (!gone.ok) down();                       // a session that could not be ended must never be reported as ended
 }
 async function aTotpSetupBegin(b: J): Promise<J> {
   const c = await callerOf(b);
@@ -1165,14 +1177,17 @@ async function aTotpSetupConfirm(b: J): Promise<J> {
   if (!row || !row.pending_secret_enc) return refuse();
   const step = await matchTotp(await openSecret(c.id, row.pending_secret_enc), code);
   if (step === null) fail(401, 'wrong_code');
+  // A FIRST second step also cuts this admin's other sessions and own AI connections, BEFORE it is switched on (if that
+  // fails, 503, nothing is half done and the same code can be sent again) and once more after.
+  let aiDropped = before !== 'enrolled' ? await cutForFirstStep(c.id, c.token) : 0;
   const on = await write('PATCH', `admin_totp?admin_id=eq.${q(c.id)}&pending_secret_enc=eq.${q(row.pending_secret_enc)}`,
     { secret_enc: row.pending_secret_enc, pending_secret_enc: null, confirmed_at: isoAt(now()), last_step: step, key_version: TOTP_CURRENT });
   if (!on || on.length !== 1) return refuse();
-  if (before !== 'enrolled') await endOtherSessions(c.id, c.token);
+  if (before !== 'enrolled') aiDropped += await repeatCut(c.id, c.token);
   await audit(c.id, 'second_step_added', { method: 'totp', by: 'settings' });
-  await notify(c.id, 'enrolled', 'totp', true);
+  await notify(c.id, 'enrolled', 'totp', true, aiDropped);
   // They have just shown the new authenticator: that is a fresh proof for what follows (a passkey, new codes).
-  return { ok: true, recovery_codes: await firstRecoveryCodes(c.id), stepup: await freshProof(c, 'totp') };
+  return { ok: true, recovery_codes: await firstRecoveryCodes(c.id), stepup: await freshProof(c, 'totp'), ai_disconnected: aiDropped };
 }
 async function aPasskeyRegisterOptions(b: J): Promise<J> {
   const c = await callerOf(b);
@@ -1192,12 +1207,13 @@ async function aPasskeyRegister(b: J): Promise<J> {
   const made = await verifyRegistration(cred, challenge);
   if (!made) return refuse();
   if ((await passkeysOf(c.id)).length >= MAX_PASSKEYS) fail(409, 'too_many_passkeys');
+  let aiDropped = before !== 'enrolled' ? await cutForFirstStep(c.id, c.token) : 0;     // first second step: see aTotpSetupConfirm
   const saved = await write('POST', 'admin_passkeys', { admin_id: c.id, ...made, label });
   if (!saved || saved.length !== 1) return refuse();
-  if (before !== 'enrolled') await endOtherSessions(c.id, c.token);
+  if (before !== 'enrolled') aiDropped += await repeatCut(c.id, c.token);
   await audit(c.id, 'second_step_added', { method: 'passkey', by: 'settings' });
-  await notify(c.id, 'enrolled', 'passkey', true);
-  return { ok: true, passkey_id: saved[0].id, recovery_codes: await firstRecoveryCodes(c.id), stepup: await freshProof(c, 'passkey') };
+  await notify(c.id, 'enrolled', 'passkey', true, aiDropped);
+  return { ok: true, passkey_id: saved[0].id, recovery_codes: await firstRecoveryCodes(c.id), stepup: await freshProof(c, 'passkey'), ai_disconnected: aiDropped };
 }
 const requiredFor = async (c: Caller): Promise<boolean> =>
   (await rows(`admin_security_settings?owner_id=eq.${q(c.ownerId)}&select=require_2fa&limit=1`))[0]?.require_2fa === true;
@@ -1207,9 +1223,9 @@ const requiredFor = async (c: Caller): Promise<boolean> =>
 async function afterRemoval(c: Caller, what: string): Promise<void> {
   const state = await mfaState(c.id);
   if (state !== 'enrolled') await db('DELETE', `admin_recovery_codes?admin_id=eq.${q(c.id)}`, undefined, 'return=minimal');
-  if (state === 'must_enroll') await endOtherSessions(c.id, null);
   await audit(c.id, 'second_step_removed', { method: what });
   await notify(c.id, 'removed', what, true);
+  if (state === 'must_enroll') await endOtherSessions(c.id, null);       // after the record: a failure here must not hide the removal
 }
 async function aTotpRemove(b: J): Promise<J> {
   const c = await callerOf(b);
@@ -1248,15 +1264,42 @@ async function aRecoveryRegenerate(b: J): Promise<J> {
 // connector checks role, sites and plan on every call but not the second step, so a connection made before the
 // protection existed would otherwise outlive it. Any failure is 503, before the caller is told anything went well.
 // Returns how many connections were switched off.
-async function revokeAiGrants(adminIds: string[]): Promise<number> {
+async function revokeAiGrants(adminIds: string[], onCut?: (n: number) => Promise<void>): Promise<number> {
   const list = adminIds.filter((x) => UUID_RE.test(String(x))).slice(0, 200);
   if (list.length === 0) return 0;
   const done = await write('PATCH', `mcp_grants?admin_id=in.(${list.join(',')})&revoked_at=is.null`, { revoked_at: isoAt(now()), revoked_reason: 'owner' });
   if (!done) down();
   const grantIds = done!.map((g) => g.id).filter((x) => UUID_RE.test(String(x)));
-  if (grantIds.length > 0 && !(await db('DELETE', `mcp_tokens?grant_id=in.(${grantIds.join(',')})`, undefined, 'return=minimal')).ok) down();
+  if (grantIds.length > 0 && onCut) await onCut(grantIds.length);      // on record before the deletes, so a half-failed cut is not lost
+  // Waiting sign-in codes first: a code left behind could still be traded for a new connection; a token of a revoked
+  // connection is only a leftover row.
   if (!(await db('DELETE', `mcp_auth_codes?admin_id=in.(${list.join(',')})`, undefined, 'return=minimal')).ok) down();
+  if (grantIds.length > 0 && !(await db('DELETE', `mcp_tokens?grant_id=in.(${grantIds.join(',')})`, undefined, 'return=minimal')).ok) down();
   return grantIds.length;
+}
+// A FIRST second step cuts the person's OWN AI connections. The connector checks role, sites and plan on every call but
+// not the second step, so a connection made on a phished password must not outlive the protection added afterwards.
+// Only this admin's connections; any failure is 503 (the caller has not been told anything went well). Returns how many.
+async function dropOwnAiApps(adminId: string): Promise<number> {
+  return await revokeAiGrants([adminId], (n) => audit(adminId, 'ai_apps_revoked', { count: n, why: 'first_second_step' }));
+}
+// Everything a FIRST second step cuts: the admin's other sessions first (so nobody can use a live session to make a new
+// connection while this runs), then their own AI connections. Any failure is 503. It runs twice, before and after the
+// second step is switched on: whatever appeared while it was being switched on goes too. Returns the connections cut.
+async function cutForFirstStep(adminId: string, keepToken: string | null): Promise<number> {
+  await endOtherSessions(adminId, keepToken);
+  return await dropOwnAiApps(adminId);
+}
+// The repeat, once the second step is ON. It must not block the set-up: if it failed with 503 the person would hold a
+// second step they were told did not work, with no recovery codes and no way to finish. So it is tried twice, and if it
+// still fails the set-up goes on and the gap is written to the log (the first cut already ran, so what is left is a
+// narrow race).
+async function repeatCut(adminId: string, keepToken: string | null): Promise<number> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { return await cutForFirstStep(adminId, keepToken); } catch { /* once more */ }
+  }
+  await audit(adminId, 'first_step_cut_incomplete', { why: 'first_second_step' });
+  return 0;
 }
 // The owner's switch. The owner is the caller; the database checks it again (owner, plan, own second step).
 async function aSetRequire(b: J): Promise<J> {

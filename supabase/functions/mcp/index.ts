@@ -204,8 +204,23 @@ function audit(adminId: string | null, event: string, detail: string): void {
   background(db('POST', 'audit_log', { admin_id: adminId, event, table_name: 'mcp_grants', method: null, filter: detail }));
 }
 
+// Two-step sign-in (the admin-auth function): is a second step required of this admin who has none yet? Read through the
+// database's own rule (_admin_mfa_state, closed to everyone but this service key), on every call, so it also covers a
+// required account that later removed its method. Anything but one of the three known answers is "cannot tell" (null).
+async function mfaState(adminId: string): Promise<'enrolled' | 'must_enroll' | 'none' | null> {
+  try {
+    const r = await fetch(`${BASE}/rest/v1/rpc/_admin_mfa_state`, {
+      method: 'POST',
+      headers: { 'apikey': SERVICE_KEY, 'Authorization': `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_admin: adminId }),
+    });
+    const s = r.ok ? await r.json().catch(() => null) : null;
+    return s === 'enrolled' || s === 'must_enroll' || s === 'none' ? s : null;
+  } catch { return null; }
+}
+
 // Is this person still allowed to use a connection, right now?
-type Refusal = 'gone' | 'deactivated' | 'super_admin' | 'ai_apps_off' | 'error';
+type Refusal = 'gone' | 'deactivated' | 'super_admin' | 'ai_apps_off' | 'second_step_needed' | 'error';
 async function personState(adminId: string): Promise<{ ok: true; ownerId: string } | { ok: false; why: Refusal }> {
   if (!UUID_RE.test(adminId)) return { ok: false, why: 'gone' };
   // Temporary accounts carry an end date (expires_at). The website only checks it when signing in; here it counts on every call.
@@ -224,10 +239,15 @@ async function personState(adminId: string): Promise<{ ok: true; ownerId: string
   if (!o || o.status !== 'active' || lapsed(o)) return { ok: false, why: 'deactivated' };
   if (o.role === 'super_admin') return { ok: false, why: 'super_admin' };
   if (o.ai_apps_enabled !== true) return { ok: false, why: 'ai_apps_off' };
+  // The account requires a second step of this admin and they have none yet: nothing is answered. If the database cannot
+  // say, the answer is "unavailable", never "fine".
+  const mfa = await mfaState(adminId);
+  if (mfa === null) return { ok: false, why: 'error' };
+  if (mfa === 'must_enroll') return { ok: false, why: 'second_step_needed' };
   return { ok: true, ownerId };
 }
 const REVOKE_REASON: Record<Refusal, string | null> = {
-  gone: null, error: null, deactivated: 'deactivated', super_admin: 'support', ai_apps_off: 'ai_apps_off',
+  gone: null, error: null, deactivated: 'deactivated', super_admin: 'support', ai_apps_off: 'ai_apps_off', second_step_needed: 'owner',
 };
 
 async function revokeGrant(grantId: string, reason: string): Promise<void> {
@@ -367,6 +387,7 @@ async function token(req: Request): Promise<Response> {
       { used_at: nowIso() }, true);
     if (!first.ok) return oauthErr('server_error', 'Please try again', 503);
     let grantId: string | null = first.rows[0]?.grant_id ?? null;
+    const marked = !!first.rows[0];             // this very call used the token up
     if (!grantId) {
       const seen = await db('GET', `mcp_tokens?token_hash=eq.${hash}&kind=eq.refresh&select=grant_id,used_at,expires_at&limit=1`);
       const t = seen.rows[0];
@@ -391,9 +412,14 @@ async function token(req: Request): Promise<Response> {
     if (!gr.ok || !grantRow || grantRow.client !== app) return bad();
     const who = await personState(String(grantRow.admin_id || ''));
     if (!who.ok) {
-      if (who.why === 'error') return oauthErr('server_error', 'Please try again', 503);
+      if (who.why === 'error') {
+        // Not an accusation: give the token back, or the app's retry would look like a stolen one and cancel the connection.
+        if (marked) await db('PATCH', `mcp_tokens?token_hash=eq.${hash}&kind=eq.refresh`, { used_at: null });
+        return oauthErr('server_error', 'Please try again', 503);
+      }
       const reason = REVOKE_REASON[who.why];
-      if (reason) { await revokeGrant(grantId, reason); audit(grantRow.admin_id ?? null, 'mcp_grant_revoked', `${app}:${reason}`); }
+      // The log says WHY, so a connection cut for a missing second step is not mistaken for the owner's own cut.
+      if (reason) { await revokeGrant(grantId, reason); audit(grantRow.admin_id ?? null, 'mcp_grant_revoked', `${app}:${who.why === 'second_step_needed' ? who.why : reason}`); }
       return bad();
     }
     return await issueTokens(grantId);
