@@ -70,5 +70,20 @@ nothing is deployed without both of these.
    - `tools/calendar-card-test.mjs`: the portal card, network stubbed.
    - `calendar_feeds` is deliberately NOT in `APP_TABLES`. The three `portal_calendar_feed_*` functions are in
      `anon-function-allowlist.txt` (the portal calls them); `calendar_feed_read` is service-only.
+9. **Admin sign-in door** (Google and Apple sign-in, authenticator codes, passkeys, recovery codes, "require two-step
+   sign-in"): the `admin-auth` function.
+   - `tools/admin-auth-test.mjs` (before deploying the function): loads the function against an in-memory database
+     that replays the SQL functions of `supabase/migrations/20261129_admin_identities_two_step.sql` and enforces the
+     table rules. Google and Apple are played by two throw-away signing keys, the authenticator app and the passkey
+     device by Node's own crypto. It plays the attacks: forged, unsigned, expired, replayed and wrong-audience proofs;
+     linking by an address the provider does not vouch for; a password-only set-up ticket trying to add a second step
+     without the mailbox code; wrong codes past the limits; a passkey answer for another site, challenge or account;
+     one account acting on another; a stolen session without a fresh proof; missing, NULL and junk fields on every
+     action; the database, the key service or the mail provider not answering. It also proves that the function never
+     issues a session itself and that no ticket, code, secret or proof is stored, logged or put in a database address.
+   - `tools/admin-auth-mutation-check.mjs` breaks each rule in a copy and expects the suite to notice.
+   - The database side (ticket limits, single use, the mailbox gate, who is an owner) was proven by a rolled-back run
+     on the database, described in the header of that migration. The eight tables are deliberately NOT in
+     `APP_TABLES` and none of the eight functions is callable by anon, so the allowlist stays as it is.
 
 Needs Node 22 or newer (runs the TypeScript directly).
