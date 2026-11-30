@@ -188,6 +188,30 @@ the previous 48 hours.
   code". If none exists there, no code was generated for that address.
 - Admin workaround when someone is locked out: Admin, Employees, resend the portal invitation.
 
+## Google and Apple sign-in for admins (since 2026-11-29)
+
+- Who: owners, co-admins and managers, on the website's sign-in and sign-up pages ("Continue with Google",
+  "Continue with Apple"). Employees are not concerned: the portal keeps email and password, the tablet keeps the PIN.
+- New account: Google or Apple confirms the address, the form then asks only for the name and the company name.
+  No password is chosen and no verification code is mailed. To get a password later: "Forgot password".
+- Existing account, same address: Google (Gmail or a Google Workspace address) or Apple (the real address, not
+  "Hide My Email") opens that same account and the password keeps working. The account holder gets an email saying
+  that Google or Apple was connected.
+- "An account already uses this email address": the provider does not vouch for that address (a non-Google mailbox
+  signed up at Google, Apple's hidden address), or the person is an invited co-admin or manager who has not accepted
+  the invitation yet. Answer: sign in with the password once (or accept the invitation first), then
+  My Profile, Connected accounts, Connect.
+- Connecting or disconnecting (My Profile, Connected accounts) first asks for the password, or for an account that
+  is already connected. That is on purpose: a session alone must not be able to change how the account is opened.
+- The buttons do not appear on a device set up as a clock-in tablet (a Google or Apple session left open on a shared
+  tablet would let the next person in), in the demo, or in the phone apps yet (planned).
+- "The Google window does not open" or "the button is missing": a pop-up or tracker blocker. Allow pop-ups for
+  punchclock.ca, or use email and password; nothing is lost.
+- We receive only the name, the address and an account identifier. Never the Google or Apple password, never
+  contacts, mail or files. It is written in the privacy policy (sections 1, 6 and 9).
+- Two-step sign-in (authenticator app or passkey) is not on the website yet. If a customer asks: "it is coming",
+  nothing more about when.
+
 ## Phone clock-in: the quick way (since 2026-11-17)
 
 - **It stays out of sight until it is in use (2026-11-17, owner's request).** The Team menu entry (and the phone menu entry),

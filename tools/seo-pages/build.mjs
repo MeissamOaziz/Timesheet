@@ -922,6 +922,7 @@ Key facts:
 - Scheduling: included in Growth and Business; on Starter a $14.95/month add-on with a 14-day free trial; includes Québec statutory holidays in one click, work labels, and calendar sync: each employee can add their own shifts to Google Calendar, Apple Calendar or Outlook with a private link.
 - Every new account previews the paid features free for 14 days. No credit card for the Free plan.
 - Works in a web browser; no app install needed for the clock-in page.
+- Sign-in: owners, co-admins and managers sign in (or create their account) with Google, Apple, or an email and password. Employees use an email and password in their portal and a PIN on the clock-in tablet.
 - Software only: PunchClock Crew does not sell, lend or supply tablets or any hardware. Customers use a tablet, computer or phone they already have.
 - Operated by 9317-3516 Québec Inc. Support: support@punchclock.ca
 

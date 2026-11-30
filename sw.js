@@ -2,7 +2,7 @@
 // Enables PWA installation (desktop/home screen shortcut).
 // Keeps a minimal cache so the app shell loads instantly even on slow connections.
 
-const CACHE_NAME = 'punchclock-v123';
+const CACHE_NAME = 'punchclock-v124';
 
 // Only cache the app shell — never cache API/database calls
 const PRECACHE = [
@@ -40,6 +40,9 @@ self.addEventListener('fetch', event => {
     req.url.includes('fonts.googleapis.com') ||
     req.url.includes('cdnjs.cloudflare.com') ||
     req.url.includes('qrserver.com') ||
+    req.url.includes('accounts.google.com') ||      // Google sign-in button: always fresh, never from our cache
+    req.url.includes('appleid.cdn-apple.com') ||    // Apple sign-in script: same
+    req.url.includes('appleid.apple.com') ||
     req.method !== 'GET'
   ) {
     return; // let the browser handle it normally

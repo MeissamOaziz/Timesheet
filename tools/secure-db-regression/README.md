@@ -82,6 +82,12 @@ nothing is deployed without both of these.
      action; the database, the key service or the mail provider not answering. It also proves that the function never
      issues a session itself and that no ticket, code, secret or proof is stored, logged or put in a database address.
    - `tools/admin-auth-mutation-check.mjs` breaks each rule in a copy and expects the suite to notice.
+   - `tools/provider-signin-test.mjs` (part of `node check.mjs`): the website's side. The page is served from disk at
+     the site's own address and Google, Apple, the function and secure-db are played by the test. It checks what the
+     page sends (the proof, the raw random value whose SHA-256 the provider signed, never an account id), that no
+     answer but a session from the server signs anyone in, that the session goes nowhere but our own server, that
+     server text is never shown as markup, and that the buttons do not exist on a clock-in tablet, in the demo or at
+     another address.
    - The database side (ticket limits, single use, the mailbox gate, who is an owner) was proven by a rolled-back run
      on the database, described in the header of that migration. The eight tables are deliberately NOT in
      `APP_TABLES` and none of the eight functions is callable by anon, so the allowlist stays as it is.
