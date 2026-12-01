@@ -143,8 +143,10 @@ const siteCompanyOf = { s1: 'c1', s2: 'c1', s9: 'c9', sF1: 'cF', sF2: 'cF' };
 sessions.tokMgrNoSites = 'a4'; // a4 is a manager under a1 with no assigned site
 // ---- plan limits (added 2026-11-05) ----
 // l1: Free, at its 10 employees and 1 site. l2: Starter with 2 extra seats (27 employees), 26 active, at its 2 sites.
-// l3: a comped account on the 'unlimited' plan (30 employees). l4: Growth at its 6 sites, 1 of 3 companies.
+// l3: a comped account on the 'unlimited' plan (30 employees). l4: Growth at its 6 sites, its 1 company (one company per account on every paid plan since 2026-12-01).
 for (const [id, tok] of [['l1', 'tokL1'], ['l2', 'tokL2'], ['l3', 'tokL3'], ['l4', 'tokL4']]) { admins[id] = { id, parent_admin_id: null, role: 'admin', status: 'active' }; sessions[tok] = id; }
+// l5: a co-admin of the comped account l3 (the only kind of account that may still have several companies)
+admins.l5 = { id: 'l5', parent_admin_id: 'l3', role: 'admin', status: 'active' }; sessions.tokL5 = 'l5';
 companiesOf.l1 = ['cL1']; companiesOf.l2 = ['cL2']; companiesOf.l3 = ['cG']; companiesOf.l4 = ['cL4'];
 sitesOf.cL1 = ['sL1']; sitesOf.cL2 = ['sL2a', 'sL2b']; sitesOf.cG = ['sG']; sitesOf.cL4 = ['sa', 'sb', 'sc', 'sd', 'se', 'sf'];
 employeesOf.cL1 = ['eL1']; employeesOf.cL2 = ['eL2']; employeesOf.cG = ['eG']; employeesOf.cL4 = ['eL4'];
@@ -761,7 +763,9 @@ const cases = [
   R('roles', 'manager cannot edit company settings', { table: 'companies', method: 'PATCH', filter: 'id=eq.c1', body: { name: 'Mine now' }, ...mgr }, r => r.status === 403),
   R('roles', 'manager cannot delete a company', { table: 'companies', method: 'DELETE', filter: 'id=eq.c1', ...mgr }, r => r.status === 403),
   R('roles', 'owner edits company settings', { table: 'companies', method: 'PATCH', filter: 'id=eq.c1', body: { name: 'Co', address: 'x' }, ...own }, r => r.status === 200),
-  R('roles', 'co-admin creates a company: it belongs to the account owner', { table: 'companies', method: 'POST', body: { name: 'New Co', admin_id: 'a5' }, sessionToken: 'tokCoAdmin' }, r => r.status === 201 && r.calls.some(c => /^POST .*"admin_id":"a1"/.test(c))),
+  // one company per account on every plan (2026-12-01): a business account that already has its company refuses a second one, from its co-admin too
+  R('roles', 'co-admin cannot create a second company on a business account', { table: 'companies', method: 'POST', body: { name: 'New Co', admin_id: 'a5' }, sessionToken: 'tokCoAdmin' }, r => r.status === 403 && r.body.includes('allows 1 company') && !r.calls.some(c => /^POST \/rest\/v1\/companies/.test(c))),
+  R('roles', 'co-admin of a comped account creates a company: it belongs to the account owner', { table: 'companies', method: 'POST', body: { name: 'New Co', admin_id: 'l5' }, sessionToken: 'tokL5' }, r => r.status === 201 && r.calls.some(c => /^POST .*"admin_id":"l3"/.test(c))),
   // ---- manager write scope (added 2026-11-05): a manager's writes must land on rows at their own sites ----
   ...(() => {
     const fm = { sessionToken: 'tokFlagMgr' };
@@ -838,7 +842,12 @@ const cases = [
       R(G, 'a comped (unlimited) account can add sites', { table: 'sites', method: 'POST', body: { company_id: 'cG', name: 'More' }, ...L3 }, ok),
       R(G, 'editing a site at the limit still works', { table: 'sites', method: 'PATCH', filter: 'id=eq.sL1', body: { name: 'Renamed' }, ...L1 }, ok),
       R(G, 'free account with its 1 company cannot add another', { table: 'companies', method: 'POST', body: { name: 'Second Co' }, ...L1 }, no('POST', 'allows 1 company')),
-      R(G, 'growth with 1 of 3 companies can add one', { table: 'companies', method: 'POST', body: { name: 'Second Co' }, ...L4 }, ok),
+      // one company per account on every plan (owner decision 2026-12-01); only the comped 'unlimited' accounts are not capped
+      R(G, 'growth with its 1 company cannot add another', { table: 'companies', method: 'POST', body: { name: 'Second Co' }, ...L4 }, no('POST', 'allows 1 company')),
+      R(G, 'starter with its 1 company cannot add another', { table: 'companies', method: 'POST', body: { name: 'Second Co' }, ...L2 }, no('POST', 'allows 1 company')),
+      R(G, 'business with its 1 company cannot add another', { table: 'companies', method: 'POST', body: { name: 'Second Co' }, ...own }, no('POST', 'allows 1 company')),
+      R(G, 'a growth account cannot add two companies at once', { table: 'companies', method: 'POST', body: [{ name: 'A' }, { name: 'B' }], ...L4 }, no('POST', 'allows 1 company')),
+      R(G, 'a comped (unlimited) account is not capped', { table: 'companies', method: 'POST', body: { name: 'Second Co' }, ...L3 }, ok),
       R(G, 'editing a company at the limit still works', { table: 'companies', method: 'PATCH', filter: 'id=eq.cL1', body: { name: 'Renamed' }, ...L1 }, ok),
       // the Scheduling add-on: paid (a1), in its free trial (t1), trial over (x1), never started (d1)
       R(G, 'shift: no add-on and trial over is refused', { table: 'shifts', method: 'POST', body: { company_id: 'c6', site_id: 's6', shift_date: '2026-11-10' }, sessionToken: 'tokTrialOver' }, no('POST', 'Scheduling add-on')),

@@ -71,7 +71,7 @@ Same rule as the section below: a ticket that matches one of these is probably a
 Also on 2026-11-28: a message-centre post (the bell) tells every admin that **Scheduling is now included in Growth and
 Business**; Starter keeps the $14.95 add-on and its 14-day trial. A Starter customer with the add-on who asks "should I
 move to Growth?": Growth is $39.49 against $34.44 for Starter plus the add-on, and adds lunch breaks, visitor check-in and
-room for 3 companies, 6 sites and 60 employees; the add-on then ends by itself at the end of the month already paid.
+room for 6 sites and 60 employees; the add-on then ends by itself at the end of the month already paid.
 
 Later on 2026-11-28 (manager accounts):
 
@@ -386,7 +386,7 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
 
 | | Free | Starter $19.49 | Growth $39.49 | Business $79.49 |
 |---|---|---|---|---|
-| Company / sites / employees / admins | 1 / 1 / 10 / 1 | 1 / 2 / 25 / 2 | 3 / 6 / 60 / 4 | unlimited / unlimited / unlimited / 6 |
+| Company / sites / employees / admins | 1 / 1 / 10 / 1 | 1 / 2 / 25 / 2 | 1 / 6 / 60 / 4 | 1 / unlimited / unlimited / 6 |
 | PIN clock-in on the customer's own tablet or computer (we supply no device), dashboard and activity log, PDF reports, missed clock-out alerts | yes | yes | yes | yes |
 | Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary), two-step sign-in for admins (authenticator app or passkey; locked on Free, no preview; an account that already has it keeps it after a downgrade) | no | yes | yes | yes |
 | Lunch breaks, visitor check-in | no | no | yes | yes |
@@ -417,7 +417,13 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
   preview period to try it, and upgrading brings everything back as it was (recipients, geofences, the remote switch
   and time-off entries are still saved; overtime and evening hours need to be switched on again).
 - A small number of grandfathered accounts have unlimited limits (the owner's own company and one partner account). Never grant or promise this to a customer.
-- Counts (employees, sites, companies, admins) are enforced in the app; extra seats are $4.90 each.
+- **One company per account, on every plan** (owner decision 2026-12-01; only the comped `unlimited` accounts are not capped). Sites are counted
+  inside that company (2 Starter, 6 Growth, unlimited Business). ALL active employees of the account count together toward the plan's
+  limit (Free 10, Starter 25, Growth 60, Business unlimited): past it, extra seats are $4.90 each per month (Starter and Growth) or the
+  customer moves to Business. A customer who runs a second business opens a separate account with another email address (accounts
+  cannot be merged). Counts are enforced in the app and in secure-db ("your plan allows 1 company"); the pricing page, FAQ "Can I have
+  multiple companies under one account?" and this table say the same. Before 2026-12-01 Growth advertised 3 companies and Business unlimited;
+  no account ever used more than one.
 - **Refunds: none (owner decision, 2026-11-12; Terms of Service section 4).** Every payment is final, including the
   first one and a plan cancelled an hour after paying: customers had the free 14-day preview to evaluate. Answer a
   refund request politely: no refund, as stated in the Terms; cancelling stops any further charge; they keep the paid

@@ -114,7 +114,7 @@ if (window.top !== window.self) {
   "featureList": [
     "Pointage par NIP sur tablette / PIN clock in on tablet",
     "Portail employé libre-service / Employee self-service portal",
-    "Gestion multi-sites et multi-compagnies / Multi-site and multi-company management",
+    "Gestion multi-sites / Multi-site management",
     "Rapports de paie PDF (Excel et CSV : plan Débutant et plus) / Payroll reports in PDF (Excel and CSV: Starter plan and above)",
     "Rapports par courriel automatisés, y compris un sommaire de paie pour le comptable / Automated email reports, including a payroll summary for your accountant (plan Débutant et plus / Starter plan and above)",
     "Suivi des heures supplémentaires / Overtime tracking (plan Débutant et plus / Starter plan and above)",
@@ -1853,9 +1853,9 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div class="price-card">
         <div class="price-name" data-i18n="plan.growth">Growth</div>
         <div class="price-amount">$39.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n-html="land.growthSub">3 companies · 6 sites · 60 employees · 4 admins<br>+$4.90/mo per extra employee or admin</div>
+        <div class="price-sub" data-i18n-html="land.growthSub">1 company · 6 sites · 60 employees · 4 admins<br>+$4.90/mo per extra employee or admin</div>
         <ul class="price-features">
-          <li data-i18n="land.f.grow1">Up to 3 companies</li>
+          <li data-i18n="land.f.grow1">1 company</li>
           <li data-i18n="land.f.grow2">Up to 6 sites</li>
           <li data-i18n="land.f.grow3">Up to 60 employees</li>
           <li data-i18n="land.f.grow4">All Starter features</li>
@@ -1872,9 +1872,9 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div class="price-card">
         <div class="price-name" data-i18n="plan.business">Business</div>
         <div class="price-amount">$79.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n-html="land.businessSub">Unlimited companies, sites &amp; employees · 6 admins<br>+$4.90/mo per extra admin</div>
+        <div class="price-sub" data-i18n-html="land.businessSub">1 company · unlimited sites &amp; employees · 6 admins<br>+$4.90/mo per extra admin</div>
         <ul class="price-features">
-          <li data-i18n="land.f.biz1">Unlimited companies</li>
+          <li data-i18n="land.f.biz1">1 company</li>
           <li data-i18n="land.f.biz2">Unlimited sites</li>
           <li data-i18n="land.f.biz3">Unlimited employees</li>
           <li data-i18n="land.f.biz4">All Growth features</li>
@@ -5594,8 +5594,8 @@ const PLANS = {
   // maxCoAdmins INCLUDES the primary admin — so free (1) means owner only, no co-admins.
   free:     { name:'Free',     maxCompanies:1, maxSites:1,  maxEmployees:10, maxCoAdmins:1, price:0     },
   starter:  { name:'Starter',  maxCompanies:1, maxSites:2,  maxEmployees:25, maxCoAdmins:2, price:19.49 },
-  growth:   { name:'Growth',   maxCompanies:3, maxSites:6,  maxEmployees:60, maxCoAdmins:4, price:39.49 },
-  business: { name:'Business', maxCompanies:Infinity, maxSites:Infinity, maxEmployees:Infinity, maxCoAdmins:6, price:79.49 },
+  growth:   { name:'Growth',   maxCompanies:1, maxSites:6,  maxEmployees:60, maxCoAdmins:4, price:39.49 },
+  business: { name:'Business', maxCompanies:1, maxSites:Infinity, maxEmployees:Infinity, maxCoAdmins:6, price:79.49 },
   unlimited:{ name:'Unlimited',maxCompanies:Infinity, maxSites:Infinity, maxEmployees:Infinity, maxCoAdmins:Infinity, price:0  },
 };
 
@@ -5697,8 +5697,8 @@ function showLimitGate(containerId, type, current, max, plan) {
   const nextPlanPrices = {starter:'$19.49/mo', growth:'$39.49/mo', business:'$79.49/mo'};
   const nextPlanLimits = {
     starter: {employees:25, sites:2,  companies:1},
-    growth:  {employees:60, sites:6,  companies:3},
-    business:{employees:'∞',sites:'∞',companies:'∞'},
+    growth:  {employees:60, sites:6,  companies:1},
+    business:{employees:'∞',sites:'∞',companies:1},
   };
 
   let html = `<div style="padding:4px 0">
@@ -5720,9 +5720,9 @@ function showLimitGate(containerId, type, current, max, plan) {
       ${t('msg.siteLimitDesc')||'Your'} <strong>${planDisplayName}</strong> ${t('msg.siteLimitDesc2')||'plan allows up to'} <strong>${max}</strong> ${t('msg.siteLimitDesc3')||'site(s)'}. ${t('msg.siteLimitDesc4')||'You have'} ${current}.
     </p>`;
   } else if(type==='company') {
-    html += `<p style="font-size:13px;color:var(--text2);margin-bottom:16px">
-      ${t('msg.coLimitDesc')||'Your'} <strong>${planDisplayName}</strong> ${t('msg.coLimitDesc2')||'plan allows up to'} <strong>${max}</strong> ${t('msg.coLimitDesc3')||'company(ies)'}. ${t('msg.coLimitDesc4')||'You have'} ${current}.
-    </p>`;
+    // One company per account on every plan: there is no plan to upgrade to, so only the explanation is shown.
+    el.innerHTML = `<div style="padding:4px 0"><h3 style="margin-bottom:6px">${t('modal.planLimit')||'Plan Limit Reached'}</h3><p style="font-size:13px;color:var(--text2);margin-bottom:6px">${t('limit.companies')}</p></div>`;
+    return;
   }
 
   // Upgrade plan option — show next plan specifically
@@ -9826,8 +9826,8 @@ async function handleStripeReturn(){
   const planNames={starter:t('plan.starter')||'Starter',growth:t('plan.growth')||'Growth',business:t('plan.business')||'Business',extra_seat:'Extra Seat',scheduling_addon:t('addon.scheduling')||'Scheduling Add-On'};
   const planIncludes={
     starter:'1 company · 2 sites · up to 25 employees',
-    growth: '3 companies · 6 sites · up to 60 employees',
-    business:'Unlimited companies, sites & employees',
+    growth: '1 company · 6 sites · up to 60 employees',
+    business:'1 company · unlimited sites & employees',
   };
 
   // Small delay to let admin page render before showing overlay
@@ -20080,7 +20080,7 @@ en:{
 'emp.noPinSet':'No PIN set — employee can\'t clock in/out until one is assigned.',
 'portal.statusError':'Error loading status',
 'limit.employees':'Your <strong>{plan}</strong> plan allows up to <strong>{max} active employees</strong>. You have {current}. Upgrade to add more.',
-'limit.companies':'Your <strong>{plan}</strong> plan allows up to <strong>{max} {unit}</strong>. You have {current}. Upgrade to add more.',
+'limit.companies':'Each account has one company, on every plan. To manage a second business, create a separate account with a different email address.',
 'unit.company':'company',
 'unit.companies':'companies',
 'msg.nameRequired':'Name is required.',
@@ -20703,8 +20703,8 @@ en:{
 'profile.pwTooShort':'Password must be at least 8 characters.','profile.wrongCurPw':'Current password is incorrect.',
 'profile.saved':'✓ Profile updated successfully.',
 'land.starterSub':'1 company · 2 sites · 25 employees · 2 admins<br>+$4.90/mo per extra employee or admin',
-'land.growthSub':'3 companies · 6 sites · 60 employees · 4 admins<br>+$4.90/mo per extra employee or admin',
-'land.businessSub':'Unlimited companies, sites &amp; employees · 6 admins<br>+$4.90/mo per extra admin',
+'land.growthSub':'1 company · 6 sites · 60 employees · 4 admins<br>+$4.90/mo per extra employee or admin',
+'land.businessSub':'1 company · unlimited sites &amp; employees · 6 admins<br>+$4.90/mo per extra admin',
 'land.f.free1':'1 company','land.f.free2':'1 site · PIN clock-in on your own tablet','land.f.free3':'Up to 10 employees',
 'land.f.free4':'Basic reports (PDF only)','land.f.free5':'Dashboard & activity log','land.f.free14':'Geofencing','land.f.free15':'Employee portal & remote clock-in','land.f.free16':'Time-off requests','land.f.start13':'Geofencing','land.f.start14':'Employee portal & remote clock-in','land.f.start15':'Time-off tracking & requests','land.f.free12':'Add, edit & delete punches','land.f.free13':'Evening hours report','land.f.start11':'Add, edit & delete punches','land.f.start12':'Evening hours report',
 'land.f.free6':'Automated email reports','land.f.free7':'Overtime tracking','land.f.free9':'Excel & CSV export',
@@ -20714,9 +20714,9 @@ en:{
 'land.f.start1':'1 company, 2 sites, 2 admins','land.f.start2':'Up to 25 employees','land.f.start3':'All Free features',
 'land.f.start4':'Automated email reports (employees + payroll summary)','land.f.start5':'Overtime tracking',
 'land.f.start6':'Excel, CSV & PDF export',
-'land.f.grow1':'Up to 3 companies','land.f.grow2':'Up to 6 sites','land.f.grow3':'Up to 60 employees',
+'land.f.grow1':'1 company','land.f.grow2':'Up to 6 sites','land.f.grow3':'Up to 60 employees',
 'land.f.grow4':'All Starter features','land.f.grow5':'Priority support',
-'land.f.biz1':'Unlimited companies','land.f.biz2':'Unlimited sites','land.f.biz3':'Unlimited employees',
+'land.f.biz1':'1 company','land.f.biz2':'Unlimited sites','land.f.biz3':'Unlimited employees',
 'land.f.biz4':'All Growth features','land.f.biz5':'Up to 6 admins per account','land.f.biz6':'Dedicated support','land.f.biz7':'Early access to new features','land.f.start8':'1 co-admin included','land.f.grow6':'Up to 4 admins per account',
 'legal.back':'← Back',
 'tos.title':'Terms of Service','tos.updated':'Last updated: November 20, 2026',
@@ -20936,7 +20936,7 @@ en:{
 'faq.q18':'What is the Kiosk Shortcut and how do I set it up so employees can always find the punch page?',
 'faq.a18':'The Kiosk Shortcut solves a common problem: the punch page disappears when the browser is closed or the tab is lost. Here\'s how it works: (1) Log in as admin and go to <strong>Admin → Sites</strong>. (2) Click the <strong>Kiosk Shortcut</strong> button on the site card. (3) Choose your method: click <strong>"Install PunchClock App"</strong> to install a real desktop/home screen app icon (Chrome/Edge on desktop; Safari on iPhone; Chrome on Android), or copy the kiosk URL to create a browser bookmark or desktop shortcut manually, or use the QR code to set up a tablet. (4) Once set up, employees tap that icon and land directly on the correct punch page — no login, no navigation needed. The shortcut works even if the browser is closed or the device restarts. Step-by-step instructions for Chrome, Edge, Safari, iPhone, and Android are shown in the Kiosk Shortcut panel.',
 'faq.q19':'Can I have multiple companies under one account?',
-'faq.a19':'Yes, on the right plan. Free, Starter and Business are single-company accounts; Growth supports up to 3 companies under one login and one bill. If you are on a single-company plan and manage a second business, either upgrade to Growth or register a separate account with a different email address.',
+'faq.a19':'No. Each account has one company, on every plan. If you manage a second business, register a separate account for it with a different email address. Within your company you can have several sites (2 on Starter, 6 on Growth, unlimited on Business), and the employees of all those sites count together toward the employee limit of your plan.',
 'faq.q20':'How do I invite team members?',
 'faq.a20':'From the Admin panel, go to the Admins tab and click <strong>\'Invite Team Member\'</strong>. Choose Co-Admin for full access (except billing) or Manager for site-specific access. The person receives an email with a secure link to create their account — no join requests needed.',
 'faq.q21':'A device keeps opening the clock-in page instead of the website. How do I reset it?',
@@ -20958,8 +20958,8 @@ en:{
 'faq.q27':'We have remote or field staff — can they clock in from their phone, with GPS showing where?',
 'faq.a27':'Yes, on <strong>every paid plan</strong> (Starter and above; free accounts have it during their 14-day preview). Turn on <strong>Allow Remote Clock-In</strong> in Settings → Clocking, then grant it to specific employees (or a whole site\'s roster at once) from the Employees page — nobody gets it automatically just from having portal access. Once granted, that employee logs into their own Employee Portal and clocks in/out from their own phone or computer, no shared kiosk required. Every phone punch records the GPS location (and the distance from the employee\'s site, if it has a location), shown as a map pin in Activity, so you can see where they clocked in and out. Remote punches count against the employee\'s assigned site; they are only blocked outside the boundary when that site is set to Strict mode, while Lenient mode just records the distance. For crews that move between job sites, open the site, choose <strong>Strict</strong> and leave the address empty: location is then required on every phone punch, from anywhere. A punch with location refused or switched off is blocked, and every punch shows where it was made. Employees need to allow location access on their phone. The quickest way to set it up: open Settings, go to the Clocking tab, then Remote Access, and press <strong>Set up phone clock-in</strong>, then tick the people, choose where they can clock in, and send their links.',
 'upgrade.desc.starter':'1 company · 2 sites · 25 employees · 2 admins',
-'upgrade.desc.growth':'3 companies · 6 sites · 60 employees · 4 admins',
-'upgrade.desc.business':'Unlimited companies, sites & employees · 6 admins',
+'upgrade.desc.growth':'1 company · 6 sites · 60 employees · 4 admins',
+'upgrade.desc.business':'1 company · unlimited sites & employees · 6 admins',
 'msg.noSiteTitle':'Create a Site First',
 'msg.noSiteFirst':'You need to create at least one site before adding employees.',
 'msg.goToSites':'→ Go to Sites tab',
@@ -21249,7 +21249,7 @@ fr:{
 'emp.noPinSet':'Aucun NIP — l\'employé ne peut pas pointer tant qu\'un NIP n\'est pas assigné.',
 'portal.statusError':'Erreur de chargement du statut',
 'limit.employees':'Votre forfait <strong>{plan}</strong> permet jusqu\'à <strong>{max} employés actifs</strong>. Vous en avez {current}. Passez à un forfait supérieur pour en ajouter.',
-'limit.companies':'Votre forfait <strong>{plan}</strong> permet jusqu\'à <strong>{max} {unit}</strong>. Vous en avez {current}. Passez à un forfait supérieur pour en ajouter.',
+'limit.companies':'Chaque compte a une seule compagnie, peu importe le forfait. Pour gérer une deuxième entreprise, créez un compte distinct avec une autre adresse courriel.',
 'unit.company':'entreprise',
 'unit.companies':'entreprises',
 'msg.nameRequired':'Le nom est requis.',
@@ -21871,7 +21871,7 @@ fr:{
 'profile.curPwRequired':'Veuillez entrer votre mot de passe actuel.','profile.newPwRequired':'Veuillez entrer un nouveau mot de passe.',
 'profile.pwTooShort':'Le mot de passe doit comporter au moins 8 caractères.','profile.wrongCurPw':'Le mot de passe actuel est incorrect.',
 'profile.saved':'✓ Profil mis à jour avec succès.',
-'land.businessSub':'Compagnies, sites et employés illimités · 6 admins<br>+4,90$/mois par admin supplémentaire',
+'land.businessSub':'1 compagnie · sites et employés illimités · 6 admins<br>+4,90$/mois par admin supplémentaire',
 'land.f.free1':'1 compagnie','land.f.free2':'1 site · pointage par NIP sur votre tablette','land.f.free3':'Jusqu\'à 10 employés',
 'land.f.free4':'Rapports de base (PDF seulement)','land.f.free5':'Tableau de bord et journal d\'activité','land.f.free14':'Géorepérage','land.f.free15':'Portail employé et pointage à distance','land.f.free16':'Demandes de congé','land.f.start13':'Géorepérage','land.f.start14':'Portail employé et pointage à distance','land.f.start15':'Congés : suivi et demandes','land.f.free12':'Ajouter, modifier et supprimer des pointages','land.f.free13':'Rapport des heures de soir','land.f.start11':'Ajouter, modifier et supprimer des pointages','land.f.start12':'Rapport des heures de soir',
 'land.f.free6':'Rapports courriel automatisés','land.f.free7':'Suivi des heures supp.','land.f.free9':'Export Excel et CSV',
@@ -21881,9 +21881,9 @@ fr:{
 'land.f.start1':'1 compagnie, 2 sites, 2 admins','land.f.start2':'Jusqu\'à 25 employés','land.f.start3':'Toutes les fonctions Gratuit',
 'land.f.start4':'Rapports courriel automatisés (employés + sommaire de paie)','land.f.start5':'Suivi des heures supp.',
 'land.f.start6':'Export Excel, CSV et PDF',
-'land.f.grow1':'Jusqu\'à 3 compagnies','land.f.grow2':'Jusqu\'à 6 sites','land.f.grow3':'Jusqu\'à 60 employés',
+'land.f.grow1':'1 compagnie','land.f.grow2':'Jusqu\'à 6 sites','land.f.grow3':'Jusqu\'à 60 employés',
 'land.f.grow4':'Toutes les fonctions Débutant','land.f.grow5':'Support prioritaire',
-'land.f.biz1':'Compagnies illimitées','land.f.biz2':'Sites illimités','land.f.biz3':'Employés illimités',
+'land.f.biz1':'1 compagnie','land.f.biz2':'Sites illimités','land.f.biz3':'Employés illimités',
 'land.f.biz4':'Toutes les fonctions Croissance','land.f.biz5':'Jusqu\'à 6 admins par compte','land.f.biz6':'Assistance dédiée','land.f.biz7':'Accès anticipé aux nouvelles fonctionnalités',
 'legal.back':'← Retour',
 'tos.title':'Conditions d\'utilisation','tos.updated':'Dernière mise à jour : 20 novembre 2026',
@@ -22103,7 +22103,7 @@ fr:{
 'faq.q18':'Qu\'est-ce que le raccourci kiosque et comment le configurer pour que les employés trouvent toujours la page de pointage?',
 'faq.a18':'Le raccourci kiosque résout un problème courant : la page de pointage disparaît quand le navigateur est fermé ou l\'onglet perdu. Voici comment ça fonctionne : (1) Connectez-vous en admin et allez dans <strong>Admin → Sites</strong>. (2) Cliquez sur <strong>Raccourci kiosque</strong> sur la fiche du site. (3) Choisissez votre méthode : cliquez <strong>«Installer l\'app PunchClock»</strong> pour installer une vraie icône d\'app sur le bureau/écran d\'accueil, ou copiez l\'URL kiosque pour créer un favori ou raccourci bureau, ou utilisez le code QR pour configurer une tablette. (4) Une fois configuré, les employés appuient sur cette icône et arrivent directement sur la bonne page de pointage — sans connexion ni navigation. Le raccourci fonctionne même si le navigateur est fermé ou l\'appareil redémarre.',
 'faq.q19':'Puis-je avoir plusieurs entreprises sous un même compte?',
-'faq.a19':'Oui, avec le bon forfait. Gratuit, Débutant et Entreprise sont des comptes à une seule compagnie; Croissance permet jusqu\'à 3 compagnies sous un même compte et une seule facture. Si vous êtes sur un forfait à compagnie unique et gérez une deuxième entreprise, passez à Croissance ou créez un compte distinct avec une autre adresse courriel.',
+'faq.a19':'Non. Chaque compte a une seule compagnie, peu importe le forfait. Si vous gérez une deuxième entreprise, créez-lui un compte distinct avec une autre adresse courriel. Dans votre compagnie, vous pouvez avoir plusieurs sites (2 avec Débutant, 6 avec Croissance, illimités avec Entreprise); tous les employés de ces sites comptent ensemble dans la limite du forfait.',
 'faq.q20':'Comment inviter des membres de l\'équipe?',
 'faq.a20':'Depuis le panneau Admin, allez dans l\'onglet Admins et cliquez sur <strong>\'Inviter un membre\'</strong>. Choisissez Co-Admin pour un accès complet (sauf facturation) ou Gestionnaire pour un accès limité à des sites spécifiques. La personne reçoit un courriel avec un lien sécurisé pour créer son compte.',
 'faq.q21':'Un appareil ouvre toujours la page de pointage au lieu du site. Comment le réinitialiser?',
@@ -22127,10 +22127,10 @@ fr:{
 'upgrade.desc.starter':'1 compagnie · 2 sites · 25 employés · 2 admins',
 'land.starterSub':'1 compagnie · 2 sites · 25 employés · 2 admins<br>+4,90$/mois par employé ou admin supplémentaire',
 'land.f.start8':'1 co-admin inclus',
-'upgrade.desc.growth':'3 compagnies · 6 sites · 60 employés · 4 admins',
-'land.growthSub':'3 compagnies · 6 sites · 60 employés · 4 admins<br>+4,90$/mois par employé ou admin supplémentaire',
+'upgrade.desc.growth':'1 compagnie · 6 sites · 60 employés · 4 admins',
+'land.growthSub':'1 compagnie · 6 sites · 60 employés · 4 admins<br>+4,90$/mois par employé ou admin supplémentaire',
 'land.f.grow6':'Jusqu\'à 4 admins par compte',
-'upgrade.desc.business':'Compagnies, sites et employés illimités · 6 admins',
+'upgrade.desc.business':'1 compagnie · sites et employés illimités · 6 admins',
 'msg.noSiteTitle':'Créez d\'abord un site',
 'msg.noSiteFirst':'Vous devez créer au moins un site avant d\'ajouter des employés.',
 'msg.goToSites':'→ Aller à l\'onglet Sites',

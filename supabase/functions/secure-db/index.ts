@@ -1506,8 +1506,8 @@ async function managerReadScope(table: string, caller: Caller): Promise<string> 
 const PLAN_CAPS: Record<string, { employees: number; sites: number; companies: number }> = {
   free:      { employees: 10, sites: 1, companies: 1 },
   starter:   { employees: 25, sites: 2, companies: 1 },
-  growth:    { employees: 60, sites: 6, companies: 3 },
-  business:  { employees: Infinity, sites: Infinity, companies: Infinity },
+  growth:    { employees: 60, sites: 6, companies: 1 },
+  business:  { employees: Infinity, sites: Infinity, companies: 1 },
   unlimited: { employees: Infinity, sites: Infinity, companies: Infinity },
 };
 
