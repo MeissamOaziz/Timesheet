@@ -18665,8 +18665,10 @@ function schedGetWeekStart(offset = 0) {
   return monday;
 }
 
+// The device's own calendar date. toISOString() is UTC: in the evening in the Americas it is
+// already tomorrow there, and east of Greenwich local midnight is still yesterday.
 function schedDateStr(d) {
-  return d.toISOString().slice(0,10);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
 
 function schedWeekOffset(delta) {
@@ -19304,7 +19306,8 @@ async function copyLastWeekForEmployee(empId) {
   const prevWeekStart = new Date(weekStart);
   prevWeekStart.setDate(prevWeekStart.getDate() - 7);
   const prevStartStr = schedDateStr(prevWeekStart);
-  const prevEndStr = schedDateStr(new Date(prevWeekStart.getTime() + 6*86400000));
+  const prevWeekEnd = new Date(prevWeekStart); prevWeekEnd.setDate(prevWeekEnd.getDate() + 6);  // by calendar day: a week with a clock change is not 7 x 24 h
+  const prevEndStr = schedDateStr(prevWeekEnd);
 
   let prevShifts = [];
   try {
@@ -19363,7 +19366,8 @@ async function copyLastWeekAll() {
   const prevWeekStart = new Date(weekStart);
   prevWeekStart.setDate(prevWeekStart.getDate() - 7);
   const prevStartStr = schedDateStr(prevWeekStart);
-  const prevEndStr = schedDateStr(new Date(prevWeekStart.getTime() + 6*86400000));
+  const prevWeekEnd = new Date(prevWeekStart); prevWeekEnd.setDate(prevWeekEnd.getDate() + 6);  // by calendar day: a week with a clock change is not 7 x 24 h
+  const prevEndStr = schedDateStr(prevWeekEnd);
 
   let filter = `admin_id=eq.${adminId}&shift_date=gte.${prevStartStr}&shift_date=lte.${prevEndStr}`;
   if(siteId && siteId !== 'all') filter += `&site_id=eq.${siteId}`; else filter += `&company_id=eq.${coId}`;

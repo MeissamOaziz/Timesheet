@@ -1065,7 +1065,8 @@ function showTab(name) {
   else if (name === 'availability') renderAvailability();
   else if (name === 'timeoff') renderTimeOff();
 }
-function dateStr(d) { return d.toISOString().slice(0,10); }
+// The device's own calendar date; toISOString() is UTC and reads tomorrow in the evening in the Americas.
+function dateStr(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 // Hours shown to the employee: a decimal comma in French (9,5), a point in English (9.5).
 function fmtNum(x, digits) {
   return Number(x).toLocaleString(_empLang === 'fr' ? 'fr-CA' : 'en-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits });
