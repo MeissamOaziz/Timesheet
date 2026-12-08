@@ -393,6 +393,16 @@ function sanitizeSelect(filter: string): string {
   }).join('&');
 }
 
+// Whether a (sanitised) filter carries the caller's own column list. When it does, that list is the
+// only projection sent upstream and `select=*` is NOT added: with both present PostgREST honours
+// whichever comes first, so a caller that asked for fewer columns (the admin app asks for visitors
+// without phone and email) must never depend on parameter order or on that undocumented habit.
+// The parameter name is decoded as PostgREST decodes it (%73elect is "select").
+function hasClientSelect(filter: string): boolean {
+  if (!filter) return false;
+  return filter.split('&').some(p => safeDecode(p.split('=')[0]) === 'select');
+}
+
 // Pre-auth: single equality lookup with no compound conditions.
 // Covers login (email=eq.), invite acceptance (token=eq.), and
 // specific-id lookups (id=eq.) needed before a session exists.
@@ -596,8 +606,9 @@ async function getAllRows(table: string, filter: string, hdrs: Record<string, st
     else if (p.startsWith('offset=')) { const n = parseInt(p.slice(7), 10);  if (n > 0) base = n; }
     else rest.push(p);
   }
+  const projection = hasClientSelect(filter) ? [] : ['select=*'];
   const build = (extra: string[]) =>
-    `${SUPABASE_URL}/rest/v1/${table}?${[...rest, ...extra, 'select=*'].join('&')}`;
+    `${SUPABASE_URL}/rest/v1/${table}?${[...rest, ...extra, ...projection].join('&')}`;
   const offsetQ = (o: number) => (o > 0 ? [`offset=${o}`] : []);
 
   // Small, bounded reads (single-row lookups, kiosk windows) need no paging and no count.
@@ -3130,7 +3141,7 @@ Deno.serve(async (req: Request) => {
   // ── Build and forward upstream request ───────────────────────────────────
   const qp: string[] = [];
   if (filter) qp.push(filter);
-  if (method === 'GET') qp.push('select=*');
+  if (method === 'GET' && !hasClientSelect(filter)) qp.push('select=*');
   const url = `${SUPABASE_URL}/rest/v1/${table}${qp.length ? '?' + qp.join('&') : ''}`;
 
   const upstreamHeaders: Record<string, string> = {
