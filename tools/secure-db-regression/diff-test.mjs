@@ -272,11 +272,11 @@ function makeFetch() {
       return j(lim ? rows.slice(0, lim) : rows);
     }
     if (t === 'employees' && method === 'GET' && p.q.get('select') === 'id,site_id,company_id' && p.q.has('id')) {
-      const ids = (p.q.get('id') || '').replace(/^in\.\(|\)$/g, '').split(',');
+      const ids = (p.q.get('id') || '').replace(/^eq\./, '').replace(/^in\.\(|\)$/g, '').split(','); // id=eq.x (one row) or id=in.(x,y)
       return j(ids.map(id => empRows[id]).filter(Boolean).map(r => ({ id: r.id, site_id: r.site_id, company_id: r.company_id })));
     }
     if (t === 'sites' && method === 'GET' && p.q.get('select') === 'id,company_id' && p.q.has('id')) {
-      const ids = (p.q.get('id') || '').replace(/^in\.\(|\)$/g, '').split(',');
+      const ids = (p.q.get('id') || '').replace(/^eq\./, '').replace(/^in\.\(|\)$/g, '').split(','); // id=eq.x (one row) or id=in.(x,y)
       return j(ids.filter(id => siteCompanyOf[id]).map(id => ({ id, company_id: siteCompanyOf[id] })));
     }
     if (t === 'companies' && method === 'GET' && p.q.has('managers_see_all_sites')) return j(eq('admin_id') === 'f1' ? [{ id: 'cF' }] : []);
@@ -655,7 +655,7 @@ const cases = [
   R('hardening', 'kiosk punch for an employee of another company', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e9', emp_name: 'Other', company_id: 'c9', type: 'IN', site_id: S1 } }, r => r.status === 403 && !r.calls.some(c => /^POST .*punches/.test(c))),
   R('hardening', 'kiosk punch with another company id for a real employee', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', company_id: 'c9', type: 'IN', site_id: S1 } }, r => r.status === 403 && !r.calls.some(c => /^POST .*punches/.test(c))),
   R('hardening', 'kiosk punch with no employee at all', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { type: 'IN', site_id: S1 } }, r => r.status === 403 && !r.calls.some(c => /^POST .*punches/.test(c))),
-  R('hardening', 'kiosk punch: company is filled in from the employee', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => (r.status === 201 || r.status === 200) && r.calls.some(c => /^POST .*punches.*"company_id":"c1"/.test(c))),
+  R('hardening', 'kiosk punch: company is filled in from the employee', { table: 'punches', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => (r.status === 201 || r.status === 200) && r.calls.some(c => /^POST .*punches.*"company_id":"c1"/.test(c))),
   R('hardening', 'kiosk missed punch for another company employee', { table: 'missed_punch_requests', method: 'POST', kioskSiteId: S1, body: { site_id: S1, emp_id: 'e9' } }, r => r.status === 403),
   // ---- kiosk PIN proof (2026-11-01) ----
   R('kiosk-pin', 'verify: right PIN returns a proof', { action: 'kiosk_verify_pin', kioskSiteId: S1, body: { employee_id: E_OWN, pin: '1234' } }, r => r.status === 200 && r.obj.ok === true && typeof r.obj.proof === 'string' && !JSON.stringify(r.obj).includes('1234')),
@@ -679,7 +679,8 @@ const cases = [
   R('kiosk-pin', 'strict: missed-punch request with a proof', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { site_id: S1, emp_id: 'e1' } }, r => r.status === 201 || r.status === 200),
   R('kiosk-pin', 'strict: visitor check-in needs no PIN', { table: 'visitors', method: 'POST', kioskV: 2, kioskSiteId: S1, body: { site_id: S1, name: 'V' } }, r => r.status === 201 || r.status === 200),
   R('kiosk-pin', 'strict: terminal employee list has no PIN and no email', { table: 'employees', method: 'GET', filter: '', kioskV: 2, kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('pin' in e) && !('email' in e) && e.has_pin === true)),
-  R('kiosk-pin', 'transition: a client that has not announced v2 still gets the old data', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && r.obj.some(e => 'pin' in e)),
+  R('kiosk-pin', 'after the changeover (2026-11-01) a terminal that never announced v2 gets no PIN and no email either', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('pin' in e) && !('email' in e) && 'has_pin' in e)),
+  R('kiosk-pin', 'after the changeover a punch from a terminal that never announced v2 still needs the PIN proof', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => r.status === 401 && !r.calls.some(c => /^POST .*punches/.test(c))),
   R('kiosk-pin', 'an admin still sees the PINs of their own employees', { table: 'employees', method: 'GET', filter: 'active=eq.true', ...own }, r => r.status === 200 && r.obj.some(e => 'pin' in e)),
   // ---- notify / period summary / survey (2026-11-01): the browsers no longer call the mail functions; they ask here ----
   // missed-punch report just filed at a terminal
@@ -1260,7 +1261,7 @@ if (expectPass + expectFail) console.log(`expectations: ${expectPass} passed, ${
 // A trailing select=* after a caller's own select is ignored by PostgREST (the first select wins), so the old code's
 // redundant one is not a behaviour difference; the 'projection' expectations prove the new shape on its own.
 const dropRedundantStar = (x) => String(x).replace(/([?&](?:select|%73elect)=(?!\*)[^&\s"]+[^\s"]*?)&select=\*(?=[\s"]|$)/g, '$1');
-const norm = (x) => dropRedundantStar(x).replace(/\d{13}\.[\w-]{20,}/g, 'PROOF').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'ISO');
+const norm = (x) => dropRedundantStar(x).replace(/\d{13}\.[\w-]{20,}/g, 'PROOF').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'ISO').replace(/(\\?"timestamp\\?":\\?")[^"\\]*/g, '$1LOCAL-TIME');
 let same = 0, diff = 0, unexpected = 0;
 for (let i = 0; i < cases.length; i++) {
   const o = oldRes[i], n = newRes[i];
