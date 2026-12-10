@@ -32,8 +32,10 @@ const json = (route, data, status = 200) => route.fulfill({ status, contentType:
 const browser = await chromium.launch();
 
 // One page with every server call stubbed. `st.reply(action, body)` decides what secure-db answers.
-async function open(query = '', { viewport = { width: 1280, height: 900 } } = {}) {
+// `now` pins the page's clock (ISO string) so the date-bound checks do not depend on the day the suite runs.
+async function open(query = '', { viewport = { width: 1280, height: 900 }, now = null } = {}) {
   const ctx = await browser.newContext({ viewport });
+  if (now) await ctx.clock.setFixedTime(new Date(now));
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => { });
   const page = await ctx.newPage();
   const st = { calls: [], errs: [], reply: () => null };
@@ -89,7 +91,7 @@ const panelText = (page) => page.evaluate(() => document.getElementById('referBo
 // ═════════════════════════════════════════════════════════════════════════════════════════════════
 console.log('── as shipped (switch on, before 1 December 2026): nothing of the program shows ──');
 {
-  const { page, st, ctx } = await open();
+  const { page, st, ctx } = await open('', { now: '2026-11-20T12:00:00-05:00' });
   ok('the page ships switched on, and it is still before 1 December', await page.evaluate(() => REFERRAL_PROMO.on === true && Date.now() < REFERRAL_PROMO.start));
   ok('no banner on the home page', !(await visible(page, 'referralLandBanner')));
   await page.evaluate(() => navigate('register'));
@@ -106,7 +108,7 @@ console.log('── as shipped (switch on, before 1 December 2026): nothing of t
 
 console.log('\n── the dates (with the page switch on) ──');
 {
-  const { page, ctx } = await open();
+  const { page, ctx } = await open('', { now: '2026-11-20T12:00:00-05:00' });
   const at = (iso, fn) => page.evaluate(([iso, fn]) => { REFERRAL_PROMO.on = true; return window[fn](Date.parse(iso)); }, [iso, fn]);
   ok('30 Nov 2026 23:59 Toronto: closed', (await at('2026-11-30T23:59:59-05:00', 'referralOpen')) === false);
   ok('1 Dec 2026 00:00 Toronto: open', (await at('2026-12-01T00:00:00-05:00', 'referralOpen')) === true);
@@ -114,7 +116,17 @@ console.log('\n── the dates (with the page switch on) ──');
   ok('1 Jan 2027 00:00 Toronto: closed', (await at('2027-01-01T00:00:00-05:00', 'referralOpen')) === false);
   ok('the panel stays in the menu in February 2027', (await at('2027-02-15T12:00:00-05:00', 'referralPanelOn')) === true);
   ok('and leaves it on 1 May 2027', (await at('2027-05-01T00:00:00-04:00', 'referralPanelOn')) === false);
-  ok('today (before 1 December) the switch alone shows nothing', Date.now() >= Date.parse('2026-12-01T05:00:00Z') || (await page.evaluate(() => { REFERRAL_PROMO.on = true; return referralOpen() === false && referralPanelOn() === false; })));
+  ok('before 1 December the switch alone shows nothing', (await page.evaluate(() => { REFERRAL_PROMO.on = true; return referralOpen() === false && referralPanelOn() === false; })));
+  await ctx.close();
+}
+
+console.log('\n── as shipped, on 1 December 2026 (clock pinned): the sign-up field is there and works ──');
+{
+  const { page, st, ctx } = await open('', { now: '2026-12-01T00:30:00-05:00' });
+  ok('the offer is open', await page.evaluate(() => referralOpen() === true));
+  await page.evaluate(() => navigate('register'));
+  ok('the referral field shows on the sign-up form', await visible(page, 'regReferralGroup'));
+  ok('no page errors', st.errs.length === 0, st.errs.join(' / '));
   await ctx.close();
 }
 
@@ -283,7 +295,7 @@ for (const lang of ['en', 'fr']) {
 
 console.log('\n── Terms 4.1 and the FAQ entry (owner-approved wording, 2026-11-20) ──');
 {
-  const { page, ctx } = await open();
+  const { page, ctx } = await open('', { now: '2026-11-20T12:00:00-05:00' });
   const faqHas30 = () => page.evaluate(() => { showLanding(); renderFAQ(); return !!document.getElementById('faqItem30'); });
   ok('the FAQ question is not shown while the offer is closed', !(await faqHas30()));
   const tos = await page.evaluate(() => { setLang('en'); return document.querySelector('[data-i18n="tos.hRef"]').textContent + ' | ' + [...document.querySelectorAll('[data-i18n^="tos.pRef"]')].map((e) => e.textContent).join(' '); });
@@ -303,13 +315,13 @@ console.log('\n── Terms 4.1 and the FAQ entry (owner-approved wording, 2026-
 
 console.log('\n── holiday greeting banner (owner-approved 2026-11-22) ──');
 {
-  const { page, st, ctx } = await open();
+  const { page, st, ctx } = await open('', { now: '2026-12-10T12:00:00-05:00' });
   const at = (iso) => page.evaluate((iso) => holidayOpen(Date.parse(iso)), iso);
   ok('13 Dec 2026 23:59 Toronto: hidden', (await at('2026-12-13T23:59:59-05:00')) === false);
   ok('14 Dec 2026 00:00 Toronto: shown', (await at('2026-12-14T00:00:00-05:00')) === true);
   ok('3 Jan 2027 23:59 Toronto: shown', (await at('2027-01-03T23:59:59-05:00')) === true);
   ok('4 Jan 2027 00:00 Toronto: hidden', (await at('2027-01-04T00:00:00-05:00')) === false);
-  ok('today (before 14 December) nothing shows', Date.now() >= Date.parse('2026-12-14T05:00:00Z') || !(await visible(page, 'holidayLandBanner')));
+  ok('on 10 December (before the 14th) nothing shows', !(await visible(page, 'holidayLandBanner')));
   ok('no page errors', st.errs.length === 0, st.errs.join(' / '));
   await ctx.close();
 }

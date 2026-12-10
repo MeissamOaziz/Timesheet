@@ -23,7 +23,11 @@ const ok=(n,c,x='')=>{c?pass++:fail++;console.log(`  ${c?'PASS':'FAIL'}  ${n}${x
 const browser=await chromium.launch();
 for(const lang of ['en','fr']){
   console.log(`\n── ${lang.toUpperCase()} ──────────────────────────────`);
-  const page=await browser.newPage({viewport:{width:1100,height:900}});
+  // Pinned before the referral offer opens (1 Dec 2026) so the field list does not depend on today's date;
+  // the referral field itself is covered, with the clock after 1 Dec, by tools/referral-ui-test.mjs.
+  const ctx=await browser.newContext({viewport:{width:1100,height:900}});
+  await ctx.clock.setFixedTime(new Date('2026-11-20T12:00:00-05:00'));
+  const page=await ctx.newPage();
   const errs=[]; page.on('pageerror',e=>errs.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`,{waitUntil:'networkidle'});
   await page.evaluate(l=>setLang(l),lang);
