@@ -129,11 +129,11 @@ async function runAlerts(src, tag) {
     const page = (all) => { const q = new URL(url).searchParams; const off = +(q.get('offset') || 0), lim = Math.min(+(q.get('limit') || 1000), 1000); return all.slice(off, off + lim); };
     if (/api\.resend\.com/.test(url)) return j({ id: 'm' });
     if (/internal_secrets/.test(url)) return j([{ value: 'c'.repeat(64) }]);
-    if (/\/rest\/v1\/companies/.test(url)) return j(page([{ id: 'co1', name: 'Test Co', admin_id: 'a1', track_overtime: false, punch_rounding: 0, alerts_enabled: true,
+    if (/\/rest\/v1\/companies/.test(url)) return j(page([{ id: 'co1', name: 'Test Co', admin_id: '00000000-0000-4000-8000-0000000000a1', track_overtime: false, punch_rounding: 0, alerts_enabled: true,
       alert_forgot_out: true, alert_overtime: false, forgot_out_hours: 14, ot_daily_hours: 8, digest_timezone: 'America/Toronto' }]));
     if (/\/rest\/v1\/employees/.test(url)) return j(page([{ id: 'e0', name: 'Filler', company_id: 'co1', site_id: 's1' }, { id: 'e1', name: 'Late Driver', company_id: 'co1', site_id: 's1' }]));
     if (/\/rest\/v1\/punches/.test(url)) { punchCalls.push(new URL(url).searchParams.get('offset')); return j(page(rows)); }
-    if (/\/rest\/v1\/admins\?id=in/.test(url)) return j([{ id: 'a1', email: 'owner@example.test', name: 'Owner', role: 'admin', status: 'active', expires_at: null, parent_admin_id: null }]);
+    if (/\/rest\/v1\/admins\?id=in/.test(url)) return j([{ id: '00000000-0000-4000-8000-0000000000a1', email: 'owner@example.test', name: 'Owner', role: 'admin', status: 'active', expires_at: null, parent_admin_id: null }]);
     if (/\/rest\/v1\/sent_alerts/.test(url)) { inserted.push(body); return j([body]); }
     return j([]);
   };

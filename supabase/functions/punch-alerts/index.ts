@@ -50,6 +50,10 @@ async function isAuthorised(req: Request): Promise<boolean> {
   const cs = await loadCronSecret();
   return cs !== '' && safeEq(tok, cs);
 }
+function readFailed(table: string): Response {
+  console.error('punch-alerts: recipient read failed, nothing marked as sent', table);
+  return new Response(JSON.stringify({ ok: false, error: 'Read failed' }), { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
 function unauthorizedResponse(cors: Record<string, string>): Response {
   return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
@@ -68,17 +72,36 @@ function rest(path: string, init?: RequestInit) {
 // list read here is ordered and paged. A failed page gives an empty list, as a failed read always did:
 // alerts worked out from half the punches would report clock-outs that are really there as forgotten.
 async function restAll(path: string): Promise<unknown[]> {
+  return (await restPaged(path)) ?? [];
+}
+// null when a page failed or the cap was reached; never a list that was cut short.
+async function restPaged(path: string): Promise<unknown[] | null> {
   const PAGE = 1000, out: unknown[] = [];
   for (let offset = 0; offset < 200000; offset += PAGE) {
     const r = await rest(`${path}&limit=${PAGE}&offset=${offset}`);
-    if (!r.ok) { console.error('punch-alerts: read failed', r.status, path.split('?')[0]); return []; }
+    if (!r.ok) { console.error('punch-alerts: read failed', r.status, path.split('?')[0]); return null; }
     const rows = await r.json();
-    if (!Array.isArray(rows)) return [];
+    if (!Array.isArray(rows)) return null;
     out.push(...rows);
     if (rows.length < PAGE) return out;
   }
   console.error('punch-alerts: read stopped at the page cap', path.split('?')[0]);
-  return [];   // never alerts from a list that was cut short
+  return null;
+}
+// The same paged read for a list of ids: the ids go out 100 at a time so the address stays short, and each
+// group is ordered by id and paged like restAll. One failed group fails the whole list (null), so the caller can
+// stop instead of alerting half a team. table, col and query are literals at every call site.
+async function restIn(table: string, col: string, ids: string[], query: string): Promise<unknown[] | null> {
+  // ids come from rows this function just read, never from the request; a malformed one is dropped alone.
+  const clean = [...new Set(ids)].filter((x) => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x));
+  const out: unknown[] = [];
+  for (let i = 0; i < clean.length; i += 100) {
+    const path = `${table}?${col}=in.(${clean.slice(i, i + 100).join(',')})${query ? '&' + query : ''}&order=id.asc`;
+    const r = await restPaged(path);
+    if (r === null) return null;
+    out.push(...r);
+  }
+  return out;
 }
 async function sendEmail(to: string, subject: string, html: string) {
   const res = await fetch('https://api.resend.com/emails', {
@@ -236,15 +259,15 @@ Deno.serve(async (req) => {
     const adminIds = [...new Set((companies as Array<{ admin_id: string }>).map((c) => c.admin_id).filter(Boolean))];
     // Owners plus everyone they delegated to. Alerts used to go to the account owner only, so
     // co-admins and managers never learned about a missed punch on a site they run.
-    const teamRes = adminIds.length
-      ? await Promise.all([
-        rest(`admins?id=in.(${adminIds.join(',')})&select=id,email,name,role,status,expires_at,parent_admin_id,mute_manager_alerts`),
-        rest(`admins?parent_admin_id=in.(${adminIds.join(',')})&status=eq.active&select=id,email,name,role,status,expires_at,parent_admin_id,mute_manager_alerts`),
-      ])
-      : [];
+    const adminCols = 'select=id,email,name,role,status,expires_at,parent_admin_id,mute_manager_alerts';
     type AdminRow = { id: string; email: string; name: string; role: string; status: string; expires_at: string | null; parent_admin_id: string | null; mute_manager_alerts?: boolean };
-    const owners: AdminRow[] = teamRes.length && teamRes[0].ok ? await teamRes[0].json() : [];
-    const delegates: AdminRow[] = teamRes.length && teamRes[1].ok ? await teamRes[1].json() : [];
+    const [ownersRead, delegatesRead] = await Promise.all([
+      restIn('admins', 'id', adminIds, adminCols),
+      restIn('admins', 'parent_admin_id', adminIds, `status=eq.active&${adminCols}`),
+    ]);
+    // A failed recipient read stops the run BEFORE anything is marked as sent, so the next run retries.
+    if (ownersRead === null || delegatesRead === null) return readFailed('admins');
+    const owners = ownersRead as AdminRow[], delegates = delegatesRead as AdminRow[];
     const adminById: Record<string, { email: string; name: string }> = {};
     for (const a of owners) adminById[a.id] = a;
 
@@ -252,11 +275,10 @@ Deno.serve(async (req) => {
     const managerIds = delegates.filter((a) => a.role === 'manager').map((a) => a.id);
     const mgrSiteIds: Record<string, Set<string>> = {};
     if (managerIds.length) {
-      const msRes = await rest(`manager_sites?manager_id=in.(${managerIds.join(',')})&select=manager_id,site_id`);
-      if (msRes.ok) {
-        for (const r of (await msRes.json()) as Array<{ manager_id: string; site_id: string }>) {
-          (mgrSiteIds[r.manager_id] || (mgrSiteIds[r.manager_id] = new Set())).add(r.site_id);
-        }
+      const msRead = await restIn('manager_sites', 'manager_id', managerIds, 'select=manager_id,site_id');
+      if (msRead === null) return readFailed('manager_sites');
+      for (const r of msRead as Array<{ manager_id: string; site_id: string }>) {
+        (mgrSiteIds[r.manager_id] || (mgrSiteIds[r.manager_id] = new Set())).add(r.site_id);
       }
     }
 
@@ -353,10 +375,8 @@ Deno.serve(async (req) => {
     const forgotFresh = fresh.filter((c) => c.alert_type === 'forgot_out');
     if (forgotFresh.length) {
       const ids = [...new Set(forgotFresh.map((c) => c.emp_id))].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200);
-      const portalRes = ids.length
-        ? await rest(`employee_portal?employee_id=in.(${ids.join(',')})&status=eq.active&select=employee_id,email`)
-        : null;
-      const portal: Array<{ employee_id: string; email: string | null }> = portalRes && portalRes.ok ? await portalRes.json() : [];
+      // A failed read here skips the employees' own reminder mails this run (the owner alerts are already out).
+      const portal = ((await restIn('employee_portal', 'employee_id', ids, 'status=eq.active&select=employee_id,email')) ?? []) as Array<{ employee_id: string; email: string | null }>;
       const mailOf: Record<string, string> = {};
       for (const p of portal) if (p.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(p.email)) mailOf[p.employee_id] = p.email;
       for (const c of forgotFresh) {

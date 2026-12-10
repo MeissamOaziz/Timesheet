@@ -66,7 +66,7 @@ function scenario(base) {
     P('18', 'IN', d(2), '12:00:00'), P('19', 'OUT', d(2), '12:05:00'),                     // next run is intact
   ];
 }
-const CO = { id: 'co1', name: 'Test Co', admin_id: 'a1', punch_rounding: 15, track_overtime: true, ot_daily_hours: 7, ot_weekly_hours: 35,
+const CO = { id: 'co1', name: 'Test Co', admin_id: '00000000-0000-4000-8000-0000000000a1', punch_rounding: 15, track_overtime: true, ot_daily_hours: 7, ot_weekly_hours: 35,
   week_start: 'monday', track_lunch_breaks: true, lunch_break_paid_minutes: 30, forgot_out_hours: 14, payroll_frequency: 'weekly' };
 const BASE_DAY = '2026-12-07';   // a Monday
 // Before the rule (Fri): 08:07 -> 08:00, 16:08 -> 16:15 = 8.25 h, 1.25 over the 7 h day.
@@ -159,7 +159,7 @@ async function runAlerts(src, punches, rule, tag) {
     if (/\/rest\/v1\/companies/.test(url)) return j([{ ...CO, alerts_enabled: true, alert_forgot_out: false, alert_overtime: true, ot_daily_hours: 0.01, digest_timezone: 'America/Toronto' }]);
     if (/\/rest\/v1\/employees/.test(url)) return j([{ id: 'e1', name: 'Driver One', company_id: 'co1', site_id: 's1', ...(rule ? { fixed_paid_minutes: rule, fixed_paid_from: BASE_DAY } : {}) }]);
     if (/\/rest\/v1\/punches/.test(url)) return j(punches);
-    if (/\/rest\/v1\/admins\?id=in/.test(url)) return j([{ id: 'a1', email: 'owner@example.test', name: 'Owner', role: 'admin', status: 'active', expires_at: null, parent_admin_id: null }]);
+    if (/\/rest\/v1\/admins\?id=in/.test(url)) return j([{ id: '00000000-0000-4000-8000-0000000000a1', email: 'owner@example.test', name: 'Owner', role: 'admin', status: 'active', expires_at: null, parent_admin_id: null }]);
     if (/\/rest\/v1\/sent_alerts/.test(url)) { alerts.push(body); return j([body]); }
     return j([]);
   };

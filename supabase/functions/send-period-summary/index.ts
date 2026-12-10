@@ -214,6 +214,11 @@ function suspectPair(inP, outP, forgotOutHours) {
   return !!outP && outP.punch_date !== inP.punch_date &&
     new Date(outP.punched_at).getTime() - new Date(inP.punched_at).getTime() > (forgotOutHours || 14) * 3600000;
 }
+// Paid break minutes count only while the company tracks lunch breaks, as in the admin report and the portal
+// (a downgrade switches tracking off but leaves the stored minutes).
+function paidBreakMinutes(co) {
+  return co && co.track_lunch_breaks ? (co.lunch_break_paid_minutes || 0) : 0;
+}
 // The day after a YYYY-MM-DD date. Punches are read one day past the period so a shift that starts on its last
 // evening still finds its clock-out; only shifts that STARTED inside the period are counted.
 function dayAfter(dateStr) {
@@ -662,7 +667,7 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
       dailyCap: company.ot_daily_hours || 8,
       weeklyCap: company.ot_weekly_hours || 40,
       weekStartsSunday: company.week_start === 'sunday',
-      breakCapMinutes: company.lunch_break_paid_minutes || 0,
+      breakCapMinutes: paidBreakMinutes(company),
       fixedRule: fixedRuleOf(e),
       forgotOutHours: company.forgot_out_hours || 14,
       periodEnd: endStr,
@@ -701,7 +706,7 @@ async function sendPayrollSummaries(company, startStr, endStr, result) {
       companyName: company.name, scopeLabel, periodStart: startStr, periodEnd: endStr,
       freqLabel, rows, trackOvertime: company.track_overtime !== false, roundMin: company.punch_rounding || 0,
       dailyCap: company.ot_daily_hours || 8, weeklyCap: company.ot_weekly_hours || 40,
-      breakCapMinutes: company.lunch_break_paid_minutes || 0
+      breakCapMinutes: paidBreakMinutes(company)
     });
     const csv = buildPayrollCsv(rows, startStr, endStr);
     const attachments = [{
@@ -811,7 +816,7 @@ Deno.serve(async (req)=>{
         if (!emp.email) throw new Error('Employee has no email address');
         if (!(await reportsEntitled(emp.company_id))) throw new Error('Automated email reports are part of the paid plans');
         const { data: co } = await supabase.from('companies').select('*').eq('id', emp.company_id).single();
-        await sendToEmployee(emp, body.start_date, body.end_date, co?.payroll_frequency || 'biweekly', co?.name || 'Your Company', co?.punch_rounding || 0, co?.lunch_break_paid_minutes, co?.forgot_out_hours);
+        await sendToEmployee(emp, body.start_date, body.end_date, co?.payroll_frequency || 'biweekly', co?.name || 'Your Company', co?.punch_rounding || 0, paidBreakMinutes(co), co?.forgot_out_hours);
         return new Response(JSON.stringify({
           success: true,
           manual_sent: true,
@@ -885,7 +890,7 @@ Deno.serve(async (req)=>{
           continue;
         }
         try {
-          await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, company.lunch_break_paid_minutes, company.forgot_out_hours);
+          await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, paidBreakMinutes(company), company.forgot_out_hours);
           companyResult.sent++;
         } catch (e) {
           companyResult.errors.push(`employee ${emp.id}: send failed`);
