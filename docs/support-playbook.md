@@ -389,7 +389,7 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
 | Company / sites / employees / admins | 1 / 1 / 10 / 1 | 1 / 2 / 25 / 2 | 1 / 6 / 60 / 4 | 1 / unlimited / unlimited / 6 |
 | PIN clock-in on the customer's own tablet or computer (we supply no device), dashboard and activity log, PDF reports, missed clock-out alerts | yes | yes | yes | yes |
 | Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary), two-step sign-in for admins (authenticator app or passkey; locked on Free, no preview; an account that already has it keeps it after a downgrade) | no | yes | yes | yes |
-| Lunch breaks, visitor check-in | no | no | yes | yes |
+| Lunch breaks, visitor check-in, fixed paid time per shift | no | no | yes | yes |
 | Scheduling (shifts, holidays and the Québec holiday button, work labels, calendar sync for employees) | 14-day trial only | $14.95 add-on, 14-day trial | included | included |
 
 - **Growth and Business include Scheduling (from 2026-11-26).** Starter buys it as the $14.95 add-on and can try it
@@ -478,6 +478,26 @@ Cause: the plan was right on the server. The browser kept the plan it saved on t
   menu until the end of April 2027.
 
 ## Features and how to explain them
+
+Fixed paid time per shift (Growth and up, since 2026-12; asked for by a delivery customer). Each completed shift of
+one employee counts a set time, for example 1:00 per delivery run, whatever its real length.
+- Setup: Admin, Employees, edit the employee, "Fixed paid time per shift": paid minutes (5 to 720) and a start date.
+  Owner and co-admins only; managers see it read-only and the server refuses their change ("managers cannot
+  change pay rules"). Starter and Free see it locked; an account that drops below Growth keeps the stored rule,
+  can switch it off, but cannot set or change it.
+- What counts: a shift is clock-in to clock-out (a break or a label switch inside it does not split it). A
+  completed shift starting on or after the start date counts exactly the fixed time: no rounding, no paid break,
+  and a break during the run is ignored. A shift still open counts 0 until its clock-out is recorded or added as
+  a missed punch ("On a run" in Activity and Reports).
+- Where it shows: Activity shows "Fixed · real h:mm"; Reports show a FIXED badge with the real time, Excel and CSV
+  add a Real Hrs column, PDF adds "[Fixed, real h:mm]"; the employee portal and the end-of-period emails use the
+  paid time. Overtime (daily and weekly) counts the PAID time. Evening hours: the evening part of the real run,
+  capped at the paid time.
+- Changing or switching it off recalculates every shift of that employee since the start date (a warning shows
+  before saving). Nothing in the punches is changed.
+- Québec: the labour standards count overtime and minimum wage on time actually worked. Paying a fixed time is
+  the employer's decision; the real times are kept so they can check. Do not give legal advice beyond that.
+- Not in v1: a different time per work label, or per site. Log any such request.
 
 Work labels (part of Scheduling: included in Growth and Business, the $14.95/month add-on on Starter). Customers define their own labels (a task,
 a job, a project, a client) with a colour.

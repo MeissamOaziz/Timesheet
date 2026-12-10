@@ -23,13 +23,13 @@ const PLANS = {
   en: [
     { name: 'Free', price: '$0', limits: '1 company, 1 site, up to 10 active employees', note: 'PIN clock-in on your own tablet or computer, dashboard, activity log, PDF reports. No credit card.' },
     { name: 'Starter', price: '$19.49/month', limits: '1 company, 2 sites, up to 25 employees', note: 'Adds geofencing, remote clock-in, the employee portal, time off, Excel and CSV export, punch corrections, overtime, evening hours, automatic email reports and two-step sign-in for admins.' },
-    { name: 'Growth', price: '$39.49/month', limits: '1 company, 6 sites, up to 60 employees', note: 'Everything in Starter, plus employee scheduling, lunch-break tracking and visitor check-in. The iPhone and Android apps, coming soon, will be included.' },
+    { name: 'Growth', price: '$39.49/month', limits: '1 company, 6 sites, up to 60 employees', note: 'Everything in Starter, plus employee scheduling, lunch-break tracking, visitor check-in and fixed paid time per shift (for example 1 hour per delivery run). The iPhone and Android apps, coming soon, will be included.' },
     { name: 'Business', price: '$79.49/month', limits: '1 company, unlimited sites and employees', note: 'Everything in Growth, including employee scheduling. The iPhone and Android apps, coming soon, will be included.' },
   ],
   fr: [
     { name: 'Gratuit', price: '0 $', limits: '1 compagnie, 1 site, jusqu’à 10 employés actifs', note: 'Pointage par NIP sur votre propre tablette ou ordinateur, tableau de bord, journal d’activité, rapports PDF. Aucune carte de crédit.' },
     { name: 'Débutant', price: '19,49 $/mois', limits: '1 compagnie, 2 sites, jusqu’à 25 employés', note: 'Ajoute le géorepérage, le pointage à distance, le portail employé, les congés, l’export Excel et CSV, la correction des pointages, les heures supplémentaires, les heures de soir, les rapports automatiques par courriel et la connexion en deux étapes pour les administrateurs.' },
-    { name: 'Croissance', price: '39,49 $/mois', limits: '1 compagnie, 6 sites, jusqu’à 60 employés', note: 'Tout le plan Débutant, plus la planification des horaires, le suivi des pauses repas et le pointage visiteur. Les applications iPhone et Android, à venir, seront incluses.' },
+    { name: 'Croissance', price: '39,49 $/mois', limits: '1 compagnie, 6 sites, jusqu’à 60 employés', note: 'Tout le plan Débutant, plus la planification des horaires, le suivi des pauses repas, le pointage visiteur et le temps payé fixe par quart (par exemple 1 heure par tournée de livraison). Les applications iPhone et Android, à venir, seront incluses.' },
     { name: 'Entreprise', price: '79,49 $/mois', limits: '1 compagnie, sites et employés illimités', note: 'Tout le plan Croissance, y compris la planification des horaires. Les applications iPhone et Android, à venir, seront incluses.' },
   ],
 };
@@ -270,6 +270,7 @@ const PAGES = [
         ['What comes with it', [
           'Time-off requests and an employee portal where each person sees their hours and schedule (paid plans).',
           'Lunch-break tracking and visitor check-in (Growth plan and up).',
+          'Fixed paid time per shift, for example 1 hour per delivery run whatever its real length; the real clock-in and clock-out times stay in reports (Growth plan and up).',
           'Several sites from the Starter plan, all under your one company.',
           'Shift schedules with Scheduling (Growth and up, or the Starter add-on), including Québec statutory holidays in one click.',
           'English and French throughout: the app, the reports and the automatic emails.',
@@ -304,6 +305,7 @@ const PAGES = [
         ['Ce qui s’ajoute au pointage', [
           'Demandes de congé et portail employé, où chacun voit ses heures et son horaire (plans payants).',
           'Suivi des pauses repas et pointage des visiteurs (plan Croissance et plus).',
+          'Temps payé fixe par quart, par exemple 1 heure par tournée de livraison quelle que soit sa durée réelle; les heures réelles d’entrée et de sortie restent dans les rapports (plan Croissance et plus).',
           'Plusieurs sites dès le plan Débutant, tous sous votre compagnie unique.',
           'Horaires de travail avec la planification (plan Croissance et plus, ou module sur Débutant), y compris les jours fériés du Québec en un clic.',
           'Tout en français ou en anglais : l’application, les rapports et les courriels automatiques.',
@@ -916,7 +918,7 @@ function llmsTxt() {
 > Time-and-attendance software made in Québec, Canada: employees clock in and out with a PIN on a shared tablet or computer (or from their phone with remote clock-in), and owners get hours, overtime, time off, schedules and payroll reports. Fully bilingual (French and English). Prices in Canadian dollars. Website: ${SITE}
 
 Key facts:
-- Plans (CAD per month): Free $0 (1 company, 1 site, up to 10 active employees); Starter $19.49 (2 sites, 25 employees); Growth $39.49 (6 sites, 60 employees, adds employee scheduling, lunch breaks and visitor check-in); Business $79.49 (unlimited sites and employees). One company per account on every plan.
+- Plans (CAD per month): Free $0 (1 company, 1 site, up to 10 active employees); Starter $19.49 (2 sites, 25 employees); Growth $39.49 (6 sites, 60 employees, adds employee scheduling, lunch breaks, visitor check-in and fixed paid time per shift); Business $79.49 (unlimited sites and employees). One company per account on every plan.
 - Phone apps: iPhone and Android apps (one for employees, one for owners and managers) are coming soon and will be included with Growth and Business. Nothing is in the App Store or Google Play yet; today everything runs in the browser, and employees can clock in from their own phone through the employee portal (Starter and up).
 - Starter and up add geofencing, remote clock-in with GPS (location can be required on every phone punch, from anywhere, for crews on the road), the employee self-service portal (schedule, hours, time off, and reporting a forgotten clock-in or clock-out for the manager to approve), time-off requests, Excel and CSV export, punch corrections, overtime and evening-hours tracking, and automatic email reports including a payroll summary for the accountant.
 - Scheduling: included in Growth and Business; on Starter a $14.95/month add-on with a 14-day free trial; includes Québec statutory holidays in one click, work labels, and calendar sync: each employee can add their own shifts to Google Calendar, Apple Calendar or Outlook with a private link.

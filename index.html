@@ -130,7 +130,8 @@ if (window.top !== window.self) {
     "Raccourci kiosque PWA / PWA kiosk shortcut",
     "Jeton d'appareil / Device token security",
     "Suivi des pauses repas / Lunch break tracking (plan Croissance et plus / Growth plan and above)",
-    "Pointage visiteur / Visitor check-in (plan Croissance et plus / Growth plan and above)"
+    "Pointage visiteur / Visitor check-in (plan Croissance et plus / Growth plan and above)",
+    "Temps payé fixe par quart (p. ex. tournées de livraison) / Fixed paid time per shift, e.g. delivery runs (plan Croissance et plus / Growth plan and above)"
   ]
 }
 </script>
@@ -1820,6 +1821,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li class="dim" data-i18n="land.f.free16">Time-off requests</li>
           <li class="dim" data-i18n="land.f.free10">Lunch break tracking (Growth+)</li>
           <li class="dim" data-i18n="land.f.free11">Visitor check-in (Growth+)</li>
+          <li class="dim" data-i18n="land.f.free18">Fixed paid time per shift (Growth+)</li>
         </ul>
         <button class="price-cta ghost" onclick="hideLanding();navigate('register')" data-i18n="land.getStartedFree">Get started free</button>
       </div>
@@ -1846,6 +1848,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.start8">1 co-admin included</li>
           <li class="dim" data-i18n="land.f.start9">Lunch break tracking (Growth+)</li>
           <li class="dim" data-i18n="land.f.start10">Visitor check-in (Growth+)</li>
+          <li class="dim" data-i18n="land.f.start17">Fixed paid time per shift (Growth+)</li>
         </ul>
         <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
       </div>
@@ -1865,6 +1868,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.grow6">Up to 4 admins per account</li>
           <li data-i18n="land.f.grow7">Lunch break tracking</li>
           <li data-i18n="land.f.grow8">Visitor check-in</li>
+          <li data-i18n="land.f.grow9">Fixed paid time per shift (e.g. 1:00 per delivery run)</li>
         </ul>
         <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
       </div>
@@ -4520,7 +4524,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
     <p id="growthAddonLockNote" style="display:none;font-size:11px;color:var(--accent);margin:8px 2px 0;line-height:1.5">
       <svg class="ic" style="width:12px;height:12px;vertical-align:-1.5px;margin-right:3px"><use href="#i-lock"/></svg>
-      <span data-i18n="modal.growthAddonLock">Lunch break tracking, visitor check-in and arrival reminders are included on the Growth plan and above.</span>
+      <span data-i18n="modal.growthAddonLock">Lunch break tracking, visitor check-in, arrival reminders and fixed paid time per shift are included on the Growth plan and above.</span>
       <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addCompanyModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a>
     </p>
     </div>
@@ -5858,7 +5862,7 @@ function hideLegal(type) {
   document.getElementById(type==='tos'?'tosPage':'privacyPage').classList.remove('show');
 }
 
-const FAQ_SALES=[1,32,2,6,7,8,24,31,11,12,13,15,16,19,25,26,27,28,29,33,34];
+const FAQ_SALES=[1,32,2,6,7,8,24,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
 
 function renderFAQ(){
   const acc=document.getElementById('faqAccordion');
@@ -7567,6 +7571,9 @@ const HELP_ARTICLES=[
   {id:'twostep', tk:'faq.q34', dk:'faq.a34', cat:'security', icon:'i-key', pages:[],
    kw:{en:'two step 2fa mfa authenticator app passkey recovery codes second step security verification code lost phone windows hello face id touch id',
        fr:'deux etapes 2fa mfa application authentification cle d acces codes de recuperation deuxieme etape securite verification telephone perdu windows hello face id touch id'}},
+  {id:'fixedpay', tk:'faq.q35', dk:'faq.a35', cat:'payroll', icon:'i-clock', pages:['admin','reports','activity'],
+   kw:{en:'fixed paid time per shift flat rate run delivery driver one hour per trip pay per run piece fixed hours courier route',
+       fr:'temps paye fixe par quart forfait tournee livraison chauffeur une heure par voyage paye par tournee heures fixes messager route'}},
 ];
 const HELP_CATS=[['fix','help.catFix'],['setup','help.catSetup'],['daily','help.catDaily'],['payroll','help.catPayroll'],
                  ['security','help.catSecurity'],['team','help.catTeam']];
@@ -20428,6 +20435,7 @@ en:{
 'common.days.day':'Day of week',
 'common.cancel':'Cancel',
 'land.f.start16':'Two-step sign-in (authenticator app or passkey)','land.f.free17':'Two-step sign-in',
+'faq.q35':'Can I pay a fixed time per shift, like 1 hour per delivery run?','faq.a35':'Yes, on the Growth plan and above. Open the employee in <strong>Admin → Employees</strong>, turn on <strong>Fixed paid time per shift</strong>, enter the paid minutes (for example 60) and the date it starts. From then on, each completed shift of that employee (clock-in when the run starts, clock-out when it ends) counts as exactly that time, whether it took 10 minutes or 2 hours. Punch rounding and paid breaks do not apply to those shifts, and a break taken during a run is ignored. The real clock-in and clock-out times are always kept: Activity shows them with the real length, Reports mark the row <em>FIXED</em>, and Excel and CSV exports add a <em>Real Hrs</em> column. The paid time goes into totals, payroll emails and overtime. A shift that is still open counts once its clock-out is recorded or added as a missed punch. Changing the setting recalculates that employee\'s shifts since its start date. Only the account owner or an admin can set it. Note: Québec labour standards count overtime and the minimum wage on the time actually worked; paying a fixed time is your decision as the employer, and the real times are there so you can check.',
 'faq.q34':'What is two-step sign-in?','faq.a34':"An extra check after your password (or Google or Apple): a 6-digit code from an authenticator app on your phone, or a passkey (Windows Hello, Touch ID, Face ID or a fingerprint). If someone learns your password, they still cannot get in. Set it up under <strong>My Profile → Two-step sign-in</strong>; you also get ten recovery codes in case you lose your phone. The first time you set one up, your other signed-in devices and any AI apps (Claude, ChatGPT) you connected are disconnected, so connect those again afterwards. The account owner can require it for every admin and manager, see who has it, and reset it for someone who lost their phone. It is included from the Starter plan. Employees and the clock-in tablet are not affected.",
 'ss.title':'Two-step sign-in','ss.hint':'After your password, Google or Apple, ask for a second step: a code from an authenticator app, or a passkey (Windows Hello, Touch ID, Face ID, fingerprint). Recovery codes get you back in if you lose your phone. The first time you set one up, your other signed-in devices and any AI apps (Claude, ChatGPT) you connected are disconnected, so connect those again afterwards.',
 'ss.plan':'Two-step sign-in is included from the Starter plan.','ss.seePlans':'See plans','ss.on':'On','ss.off':'Off',
@@ -20897,7 +20905,7 @@ en:{
 'land.f.free6':'Automated email reports','land.f.free7':'Overtime tracking','land.f.free9':'Excel & CSV export',
 'land.f.free10':'Lunch break tracking (Growth+)','land.f.free11':'Visitor check-in (Growth+)',
 'land.f.start9':'Lunch break tracking (Growth+)','land.f.start10':'Visitor check-in (Growth+)',
-'land.f.grow7':'Lunch break tracking','land.f.grow8':'Visitor check-in',
+'land.f.grow7':'Lunch break tracking','land.f.grow8':'Visitor check-in','land.f.grow9':'Fixed paid time per shift (e.g. 1:00 per delivery run)','land.f.start17':'Fixed paid time per shift (Growth+)','land.f.free18':'Fixed paid time per shift (Growth+)',
 'land.f.start1':'1 company, 2 sites, 2 admins','land.f.start2':'Up to 25 employees','land.f.start3':'All Free features',
 'land.f.start4':'Automated email reports (employees + payroll summary)','land.f.start5':'Overtime tracking',
 'land.f.start6':'Excel, CSV & PDF export',
@@ -21599,6 +21607,7 @@ fr:{
 'common.days.day':'Jour de la semaine',
 'common.cancel':'Annuler',
 'land.f.start16':'Connexion en deux étapes (application d’authentification ou clé d’accès)','land.f.free17':'Connexion en deux étapes',
+'faq.q35':'Puis-je payer un temps fixe par quart, comme 1 heure par tournée de livraison?','faq.a35':'Oui, avec le forfait Croissance et plus. Ouvrez l\'employé dans <strong>Admin → Employés</strong>, activez <strong>Temps payé fixe par quart</strong>, inscrivez les minutes payées (par exemple 60) et la date de début. À partir de là, chaque quart terminé de cet employé (entrée au départ de la tournée, sortie au retour) compte pour exactement ce temps, qu\'il ait duré 10 minutes ou 2 heures. L\'arrondi des pointages et les pauses payées ne s\'appliquent pas à ces quarts, et une pause prise pendant une tournée est ignorée. Les heures réelles d\'entrée et de sortie sont toujours conservées : l\'Activité les affiche avec la durée réelle, les Rapports marquent la ligne <em>FIXE</em> et les exportations Excel et CSV ajoutent une colonne <em>Real Hrs</em> (heures réelles). Le temps payé compte dans les totaux, les courriels de paie et les heures supplémentaires. Un quart encore ouvert compte dès que sa sortie est enregistrée ou ajoutée comme pointage oublié. Modifier le réglage recalcule les quarts de cet employé depuis la date de début. Seul le propriétaire du compte ou un administrateur peut le régler. À noter : les normes du travail du Québec calculent les heures supplémentaires et le salaire minimum sur le temps réellement travaillé; payer un temps fixe est votre décision d\'employeur, et les heures réelles sont là pour vous permettre de vérifier.',
 'faq.q34':'Qu’est-ce que la connexion en deux étapes?','faq.a34':"Une vérification supplémentaire après votre mot de passe (ou Google ou Apple) : un code à 6 chiffres d’une application d’authentification sur votre téléphone, ou une clé d’accès (Windows Hello, Touch ID, Face ID ou empreinte). Si quelqu’un découvre votre mot de passe, il ne peut quand même pas entrer. Configurez-la sous <strong>Mon profil → Connexion en deux étapes</strong>; vous recevez aussi dix codes de récupération au cas où vous perdriez votre téléphone. La première fois, vos autres appareils connectés et vos applications IA (Claude, ChatGPT) sont déconnectés; reconnectez-les ensuite. Le propriétaire du compte peut l’exiger de tous les administrateurs et gestionnaires, voir qui l’a activée et la réinitialiser pour quelqu’un qui a perdu son téléphone. Elle est incluse à partir du forfait Débutant. Les employés et la tablette de pointage ne sont pas touchés.",
 'ss.title':'Connexion en deux étapes','ss.hint':'Après votre mot de passe, Google ou Apple, demandez une deuxième étape : un code d’une application d’authentification, ou une clé d’accès (Windows Hello, Touch ID, Face ID, empreinte). Les codes de récupération vous redonnent l’accès si vous perdez votre téléphone. La première fois que vous en configurez une, vos autres appareils connectés et vos applications IA (Claude, ChatGPT) sont déconnectés; reconnectez ensuite les applications IA.',
 'ss.plan':'La connexion en deux étapes est incluse à partir du forfait Débutant.','ss.seePlans':'Voir les forfaits','ss.on':'Activée','ss.off':'Désactivée',
@@ -22066,7 +22075,7 @@ fr:{
 'land.f.free6':'Rapports courriel automatisés','land.f.free7':'Suivi des heures supp.','land.f.free9':'Export Excel et CSV',
 'land.f.free10':'Suivi des pauses repas (Croissance+)','land.f.free11':'Pointage visiteur (Croissance+)',
 'land.f.start9':'Suivi des pauses repas (Croissance+)','land.f.start10':'Pointage visiteur (Croissance+)',
-'land.f.grow7':'Suivi des pauses repas','land.f.grow8':'Pointage visiteur',
+'land.f.grow7':'Suivi des pauses repas','land.f.grow8':'Pointage visiteur','land.f.grow9':'Temps payé fixe par quart (p. ex. 1 h par tournée de livraison)','land.f.start17':'Temps payé fixe par quart (Croissance+)','land.f.free18':'Temps payé fixe par quart (Croissance+)',
 'land.f.start1':'1 compagnie, 2 sites, 2 admins','land.f.start2':'Jusqu\'à 25 employés','land.f.start3':'Toutes les fonctions Gratuit',
 'land.f.start4':'Rapports courriel automatisés (employés + sommaire de paie)','land.f.start5':'Suivi des heures supp.',
 'land.f.start6':'Export Excel, CSV et PDF',
