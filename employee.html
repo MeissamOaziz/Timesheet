@@ -1884,7 +1884,10 @@ async function loadPeriodData(period) {
   bodyEl.innerHTML = '';
 
   try {
-    const punchesRaw = asRows(await rpc('portal_get_punches', { p_session: _session.token, p_from: period.start, p_to: period.end }));
+    // Read one day past the period so a shift that starts on its last evening finds its clock-out; only shifts
+    // that STARTED inside the period are shown and counted (filtered below), like the admin report.
+    const endNext = new Date(period.end + 'T12:00:00'); endNext.setDate(endNext.getDate() + 1);
+    const punchesRaw = asRows(await rpc('portal_get_punches', { p_session: _session.token, p_from: period.start, p_to: endNext.toLocaleDateString('en-CA') }));
     const co = window._empCoPayroll;
     // Same rounding the admin report and the payroll email apply -- shown here unrounded before,
     // so an employee's own "hours worked" could disagree with what they're actually paid.
@@ -1909,7 +1912,11 @@ async function loadPeriodData(period) {
     while (i < punches.length) {
       const p = punches[i];
       if (p.type === 'IN') {
-        const out = punches[i+1]?.type === 'OUT' ? punches[i+1] : null;
+        // A clock-out on a later day, more than the company's forgot-clock-out limit after the clock-in, is a
+        // forgotten clock-out closed later, not a night shift: not paired, shown open until the employer corrects
+        // it. Same rule as the admin report and the payroll emails.
+        const cand = punches[i+1]?.type === 'OUT' ? punches[i+1] : null;
+        const out = cand && !(cand.punch_date !== p.punch_date && (new Date(cand.punched_at) - new Date(p.punched_at)) > (co?.forgot_out_hours || 14) * 3600000) ? cand : null;
         const hrs = out ? (rMs(out.punched_at) - rMs(p.punched_at)) / 3600000 : null;
         pairs.push({ date: p.punch_date, in: p.punch_time, out: out?.punch_time || '—', hours: hrs, _ts: p.punched_at, label: p.label_name || '', labelColor: p.label_color || '' });
         if (hrs) { totalHours += hrs; pairCount++; }
@@ -1939,6 +1946,11 @@ async function loadPeriodData(period) {
       pairs.sort((p1, p2) => new Date(p1._ts) - new Date(p2._ts));
     }
 
+    // Only what started inside the period (punches were read one day past its end).
+    for (let k = pairs.length - 1; k >= 0; k--) if (pairs[k].date > period.end) pairs.splice(k, 1);
+    totalHours = 0; pairCount = 0;
+    for (const p of pairs) if (p.hours) { totalHours += p.hours; pairCount++; }
+
     // Overtime has to match what payroll will actually pay, because this is the screen an
     // employee checks to see whether they were paid correctly. Thresholds come from the
     // company's own settings (companies.ot_daily_hours/ot_weekly_hours) -- hardcoding 8/40 here
@@ -1948,11 +1960,15 @@ async function loadPeriodData(period) {
     const dailyCap = co?.ot_daily_hours || 8, weeklyCap = co?.ot_weekly_hours || 40;
     const dailyMap = {};
     pairs.forEach(p => { if (p.hours) dailyMap[p.date] = (dailyMap[p.date] || 0) + p.hours; });
+    // The weekly overtime cap resets on the company's own week start (Sunday or Monday), like the admin
+    // report and the payroll email. This used to assume Monday, so a Sunday-start company saw a different
+    // overtime figure here than on the pay stub.
+    const weekStartsSunday = co?.week_start === 'sunday';
     const weekKey = dateStr => {
       const d = new Date(dateStr + 'T00:00:00');
       if (isNaN(d)) return dateStr;
       const dow = d.getDay();                       // 0 = Sunday
-      d.setDate(d.getDate() - ((dow + 6) % 7));     // weeks start Monday
+      d.setDate(d.getDate() - (weekStartsSunday ? dow : (dow + 6) % 7));
       return d.toLocaleDateString('en-CA');
     };
     let otHours = 0, weeklyReg = 0, curWeek = null;

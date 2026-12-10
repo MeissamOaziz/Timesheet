@@ -15218,7 +15218,10 @@ async function generateReport(){
       let pf='order=punched_at.asc';
       if(coId&&coId!=='all')pf+=`&company_id=eq.${coId}`;
       else if(!_rptAll&&_rptCoIds.length)pf+=`&company_id=in.(${_rptCoIds.join(',')})`;
-      punches=await fetchPunchRange(pf,start,end,true);
+      // One day past the end: a shift that starts on the last evening still finds its clock-out. Only shifts that
+      // STARTED inside the range are counted (rows dated after it are dropped below).
+      const _endNext=new Date(end+'T12:00:00');_endNext.setDate(_endNext.getDate()+1);
+      punches=await fetchPunchRange(pf,start,_endNext.toLocaleDateString('en-CA'),true);
       // Client-side guard in case DB returns unexpected rows
       if(!_rptAll)punches=(punches||[]).filter(p=>_rptCoIds.includes(p.company_id));
     }
@@ -15321,7 +15324,11 @@ async function generateReport(){
       while(i<epsAll.length){
         const p=epsAll[i];
         if(p.type==='IN'){
-          const out=epsAll[i+1]?.type==='OUT'?epsAll[i+1]:null;
+          // A clock-out on a later day, more than the company's forgot-clock-out limit after the clock-in, is a
+          // forgotten clock-out closed days later, not a night shift: not paired, the row stays open until someone
+          // corrects it (owner decision 2026-12-10). Same rule in the portal and the payroll emails.
+          const cand=epsAll[i+1]?.type==='OUT'?epsAll[i+1]:null;
+          const out=cand&&!(cand.punch_date!==p.punch_date&&(new Date(cand.punched_at)-new Date(p.punched_at))>(co?.forgot_out_hours||14)*3600000)?cand:null;
           const hrs=out?(_roundPunchMs(out.punched_at,co?.punch_rounding||0)-_roundPunchMs(p.punched_at,co?.punch_rounding||0))/3600000:null;
           if(out)i+=2;else i++;
           rawRows.push({empName:emp.name,empCode:emp.emp_code||'',company:co?.name||'—',siteName:site?.name||'—',dept:emp.dept||'—',date:p.punch_date,punchIn:p.punch_time,punchOut:out?.punch_time||'—',hours:hrs,evOn:!!co?.evening_start,evHours:(out&&hrs!=null)?Math.min(hrs,_eveningHours(p,out,co)):0,isManual:p.is_manual||false,isSubtotal:false,isSiteHeader:false,trackOT,labelId:p.label_id||null,_ts:p.punched_at});
@@ -15361,6 +15368,8 @@ async function generateReport(){
         rawRows.push({empName:emp.name,empCode:emp.emp_code||'',company:co?.name||'—',siteName:site?.name||'—',dept:emp.dept||'—',date:run.date,punchIn:run.inP.punch_time,punchOut:run.outP?.punch_time||'—',hours:run.open?null:run.paidHours,realHours:run.realHours,isFixed:true,fixedMin:fxRule.minutes,evOn:!!co?.evening_start,evHours:ev,isManual:run.punches.some(q=>q.is_manual),isSubtotal:false,isSiteHeader:false,trackOT,labelId:run.inP.label_id||null,_ts:run.inP.punched_at});
       }
       rawRows.sort((r1,r2)=>new Date(r1._ts)-new Date(r2._ts));
+      // Punches were read one day past the end (see above): keep only what started inside the range.
+      for(let ri=rawRows.length-1;ri>=0;ri--) if(rawRows[ri].date>end) rawRows.splice(ri,1);
       if(rawRows.length){
         // Calculate OT per session
         const otResults=calcOT(rawRows.map(r=>({date:r.date,hours:r.hours})),trackOT,co?.week_start==='sunday',co?.ot_daily_hours,co?.ot_weekly_hours);

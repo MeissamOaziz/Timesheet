@@ -85,7 +85,7 @@ function extractFn(src, name) {
 }
 async function loadSummary(src, tag) {
   if (!src) return null;
-  const parts = [block(src) || '', ...['esc', 'oneLine', 'formatTime', 'formatHours', 'totalsForPunches', 'buildEmailHtml'].map((n) => extractFn(src, n) || '')];
+  const parts = [block(src) || '', ...['esc', 'oneLine', 'formatTime', 'formatHours', 'suspectPair', 'dayAfter', 'totalsForPunches', 'buildEmailHtml'].map((n) => extractFn(src, n) || '')];
   const core = block(src) ? 'fixedPaidRuns, fixedRuleOf, ' : '';
   const f = join(scratch, `sps-${tag}.ts`);
   writeFileSync(f, parts.join('\n') + `\nexport { ${core}totalsForPunches, buildEmailHtml };\n`);
@@ -112,15 +112,28 @@ for (const c of CASES) {
 {
   // the rule's start date: nothing before it changes
   const t = spsNew.totalsForPunches(scenario(BASE_DAY), { ...totOpts(60), fixedRule: { minutes: 60, from: addDays(BASE_DAY, 2) } });
-  const tNone = spsNew.totalsForPunches(scenario(BASE_DAY).filter((p) => p.punch_date < addDays(BASE_DAY, 2)), totOpts(0));
+  // (the shift from 22:30 that ends at 00:45 the next day started before the start date: it stays in)
+  const tNone = spsNew.totalsForPunches(scenario(BASE_DAY).filter((p) => p.punch_date < addDays(BASE_DAY, 2) || p.id === '16'), totOpts(0));
   ok('summary: shifts before the start date keep the normal rules', near(t.total, tNone.total + 1), `${t.total} vs ${tNone.total}+1`);
 }
 if (spsOld) {
+  // Without the rule nothing changes, except one fix made on purpose (2026-12-10): a shift that runs past
+  // midnight is paired in time order and counted on the day it started, like the admin report. The old
+  // code paired day by day and dropped it. So: identical without that shift, and exactly its hours more with it.
+  const noMidnight = (sc) => sc.filter((p) => p.id !== '15' && p.id !== '16');
   for (const sc of [scenario(BASE_DAY), scenario('2026-11-30').map((p) => ({ ...p, is_switch: undefined }))]) {
-    const a = spsOld.totalsForPunches(sc, totOpts(0)), b = spsNew.totalsForPunches(sc, totOpts(0));
-    ok('summary without the rule = origin/main', JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
-    const ha = spsOld.buildEmailHtml(emailParams(sc, 0)), hb = spsNew.buildEmailHtml(emailParams(sc, 0));
-    ok('employee email without the rule = origin/main (same HTML)', ha === hb);
+    const a = spsOld.totalsForPunches(noMidnight(sc), totOpts(0)), b = spsNew.totalsForPunches(noMidnight(sc), totOpts(0));
+    // Same hours. The open-punch warning now also counts a clock-in followed by another clock-in on the same
+    // day (08:00 forgotten, 12:00-12:05 next): the old code overwrote it and reported 0; the admin report shows it.
+    const hrs = (x) => JSON.stringify({ regular: x.regular, overtime: x.overtime, total: x.total, days: x.days });
+    ok('summary without the rule = origin/main hours (no shift past midnight)', hrs(a) === hrs(b), `${hrs(a)} vs ${hrs(b)}`);
+    ok('summary: the forgotten 08:00 clock-in is reported as open (was missed)', a.openPunches === 0 && b.openPunches === 1, `${a.openPunches} -> ${b.openPunches}`);
+    const ha = spsOld.buildEmailHtml(emailParams(noMidnight(sc), 0)), hb = spsNew.buildEmailHtml(emailParams(noMidnight(sc), 0));
+    ok('employee email without the rule = origin/main (same HTML, no shift past midnight)', ha === hb);
+    const a2 = spsOld.totalsForPunches(sc, totOpts(0)), b2 = spsNew.totalsForPunches(sc, totOpts(0));
+    ok('summary: the 22:30-00:45 shift now counts its 2.25 h (rounded 15)', near(b2.total, a2.total + 2.25) && b2.openPunches === a2.openPunches, `${a2.total} -> ${b2.total}, open ${a2.openPunches} -> ${b2.openPunches}`);
+    const ea = emailTotal(spsOld.buildEmailHtml(emailParams(sc, 0))), eb = emailTotal(spsNew.buildEmailHtml(emailParams(sc, 0)));
+    ok('employee email: the 22:30-00:45 shift now counts its 2.25 h', near(eb, ea + 2.25, 0.02) && near(eb, b2.total, 0.02), `${ea} -> ${eb}`);
   }
 }
 
@@ -273,6 +286,36 @@ if (HAVE_BASE) {
   // paid break rows show in both the new page and the old page fed the same rows).
   const a = await portalOf('__old/', scenario(BASE_DAY), 0), b = await portalOf('', scenario(BASE_DAY), 0);
   ok('portal without the rule = origin/main', JSON.stringify(a.vals) === JSON.stringify(b.vals) && near(a.rowSum, b.rowSum), `${a.vals}/${a.rowSum} vs ${b.vals}/${b.rowSum}`);
+}
+
+// ── forgotten clock-out closed days later, and a night shift across the end of the period (2026-12-10) ──
+// Owner decision: a clock-out on a later day, more than the company's forgot-clock-out limit (14 h here) after
+// the clock-in, is not paired: the clock-in stays open and nothing is paid until it is corrected. A real night
+// shift is paid. Every place reads one day past the period and counts only shifts that STARTED inside it.
+console.log('\n── forgotten clock-out and period end: same answer everywhere');
+{
+  const EDGE = [
+    P('a1', 'IN', '2026-12-04', '08:00:00'), P('a2', 'OUT', '2026-12-07', '08:00:00'),   // Fri -> Mon: 72 h, flagged
+    P('b1', 'IN', '2026-12-08', '22:00:00'), P('b2', 'OUT', '2026-12-09', '02:00:00'),   // night shift: 4 h
+    P('c1', 'IN', '2026-12-13', '22:30:00'), P('c2', 'OUT', '2026-12-14', '00:45:00'),   // last evening of the period: 2.25 h
+    P('d1', 'IN', '2026-12-14', '08:00:00'), P('d2', 'OUT', '2026-12-14', '16:00:00'),   // next period: not counted
+  ];
+  const END = '2026-12-13', WANT = 4 + 2.25;
+  const sumOpts = { ...totOpts(0), forgotOutHours: CO.forgot_out_hours, periodEnd: END };
+  const t = spsNew.totalsForPunches(EDGE, sumOpts);
+  ok('summary: pays the night shift and the last-evening shift only', near(t.total, WANT), String(t.total));
+  ok('summary: the Friday clock-in closed on Monday is listed as open', t.openPunches === 1, String(t.openPunches));
+  const h = spsNew.buildEmailHtml({ ...emailParams(EDGE, 0), periodStart: '2026-12-01', periodEnd: END, forgotOutHours: CO.forgot_out_hours });
+  ok('employee email: same total', near(emailTotal(h), WANT, 0.02), String(emailTotal(h)));
+  ok('employee email: the Friday clock-in shows "Still in", the next period is not shown', /Still in/.test(h) && !/December 14/.test(h));
+  const r = await reportOf('', EDGE, 0);
+  ok('admin report: no page error', !r.errs.length, r.errs.join(' | '));
+  ok('admin report: same total', near(r.total, WANT), String(r.total));
+  const po = await portalOf('', EDGE, 0);
+  ok('portal: no page error', !po.errs.length, po.errs.join(' | '));
+  ok('portal: same total', near(num(po.vals[0]), WANT, 0.06) && near(po.rowSum, WANT, 0.06), `${po.vals[0]} / ${po.rowSum}`);
+  const t2 = spsNew.totalsForPunches(EDGE, { ...sumOpts, forgotOutHours: 80 });
+  ok('a company whose forgot-clock-out limit is longer than the gap pays it (limit is per company)', near(t2.total, WANT + 72), String(t2.total));
 }
 
 await browser.close(); server.close();

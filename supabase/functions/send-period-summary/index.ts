@@ -142,7 +142,10 @@ function getPeriodInfo(today, weekStart, frequency, anchorDate) {
   const { periodStart, periodEnd } = periodBoundsForLocalDay(p, frequency);
   return { isFirstDay: true, periodStart, periodEnd };
 }
+// punch_time is a text column and goes into email HTML: anything that is not H:MM[:SS] prints as a dash,
+// never as markup.
 function formatTime(t) {
+  if (!/^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(String(t ?? ''))) return '—';
   const [hStr, mStr] = t.split(':');
   const h = parseInt(hStr, 10);
   const ampm = h >= 12 ? 'PM' : 'AM';
@@ -203,8 +206,21 @@ function fixedRuleOf(emp) {
 }
 /* FIXED-PAID-RUNS:END */
 
+// A clock-out on a LATER day than its clock-in, more than the company's forgot-clock-out limit after it, is not
+// a night shift: it is a forgotten clock-out closed days later. It is never paired (owner decision 2026-12-10:
+// flagged, not paid, until someone corrects it). The clock-in shows as open. Same rule in the admin report and
+// the portal.
+function suspectPair(inP, outP, forgotOutHours) {
+  return !!outP && outP.punch_date !== inP.punch_date &&
+    new Date(outP.punched_at).getTime() - new Date(inP.punched_at).getTime() > (forgotOutHours || 14) * 3600000;
+}
+// The day after a YYYY-MM-DD date. Punches are read one day past the period so a shift that starts on its last
+// evening still finds its clock-out; only shifts that STARTED inside the period are counted.
+function dayAfter(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10);
+}
 function buildEmailHtml(params) {
-  const { empName, companyName, siteName, periodStart, periodEnd, frequency, punches, punchRounding, breakCapMinutes, fixedRule } = params;
+  const { empName, companyName, siteName, periodStart, periodEnd, frequency, punches, punchRounding, breakCapMinutes, fixedRule, forgotOutHours } = params;
   const _rMs = (iso) => { const ms = new Date(iso).getTime(); if (!punchRounding) return ms; const step = punchRounding * 60000; return Math.round(ms / step) * step; };
   const sortedAll = [
     ...punches
@@ -213,12 +229,43 @@ function buildEmailHtml(params) {
   // punch is paired, rounded and break-paid as before.
   const fx = fixedPaidRuns(sortedAll, fixedRule);
   const sorted = fx.covered.size ? sortedAll.filter((p)=>!fx.covered.has(p)) : sortedAll;
+  // Sessions are paired in time order across the whole period, then shown under the day they STARTED --
+  // the admin report's rule. Pairing day by day lost every shift that ran past midnight: its IN was left
+  // "still in" and its OUT, alone on the next day, was dropped.
   const byDate = {};
-  sorted.forEach((p)=>{
-    if (!byDate[p.punch_date]) byDate[p.punch_date] = [];
-    byDate[p.punch_date].push(p);
-  });
-  for (const run of fx.runs) if (!byDate[run.date]) byDate[run.date] = [];
+  // Only shifts that started inside the period (punches are read through the next day).
+  const addSession = (date, sess)=>{ if (periodEnd && date > periodEnd) return; (byDate[date] = byDate[date] || []).push(sess); };
+  // Naive IN/OUT pairing already excludes every break gap by construction (a break is a
+  // work-OUT/work-IN pair that straddles a break-IN/break-OUT pair, so the break time simply
+  // never gets paired into a session) -- no filtering needed for the unpaid baseline.
+  let si = 0;
+  while(si < sorted.length){
+    const p = sorted[si];
+    if (p.type === 'IN') {
+      const cand = sorted[si + 1]?.type === 'OUT' ? sorted[si + 1] : null;
+      const next = cand && !suspectPair(p, cand, forgotOutHours) ? cand : null;
+      const hours = next ? (_rMs(next.punched_at) - _rMs(p.punched_at)) / 3600000 : null;
+      addSession(p.punch_date, { inTime: p.punch_time, outTime: next?.punch_time || null, hours, _ts: p.punched_at });
+      if (next) si += 2;
+      else si++;
+    } else si++;
+  }
+  // Companies can pay part of a break rather than all-or-nothing (e.g. 30 of a 60-minute
+  // break); the paid portion of each break -- capped at breakCapMinutes, and never more than
+  // the break actually taken -- is added back as its own session row.
+  const breakCapMs = (breakCapMinutes || 0) * 60000;
+  if (breakCapMs > 0) {
+    for (let bi = 0; bi < sorted.length - 1; bi++) {
+      const a = sorted[bi], b = sorted[bi + 1];
+      if (a.type === 'OUT' && a.is_break && b.type === 'IN' && b.is_break) {
+        const gapMs = _rMs(b.punched_at) - _rMs(a.punched_at);
+        const hours = Math.min(gapMs, breakCapMs) / 3600000;
+        if (hours > 0) addSession(a.punch_date, { inTime: a.punch_time, outTime: b.punch_time, hours, isBreak: true, _ts: a.punched_at });
+      }
+    }
+  }
+  for (const run of fx.runs) addSession(run.date, { inTime: run.inP.punch_time, outTime: run.outP ? run.outP.punch_time : null,
+    hours: run.open ? null : run.paidHours, realHours: run.realHours, isFixed: true, _ts: run.inP.punched_at });
   const freqLabel = {
     weekly: 'Weekly',
     biweekly: 'Bi-Weekly',
@@ -229,54 +276,13 @@ function buildEmailHtml(params) {
   let grandTotalSessions = 0;
   const dates = Object.keys(byDate).sort();
   for (const date of dates){
-    const dayPunches = byDate[date];
     const d = new Date(date + 'T12:00:00');
     const dayLabel = d.toLocaleDateString('en-US', {
       weekday: 'long',
       month: 'short',
       day: 'numeric'
     });
-    // Naive IN/OUT pairing already excludes every break gap by construction (a break is a
-    // work-OUT/work-IN pair that straddles a break-IN/break-OUT pair, so the break time simply
-    // never gets paired into a session) -- no filtering needed for the unpaid baseline.
-    const sessions = [];
-    let i = 0;
-    while(i < dayPunches.length){
-      const p = dayPunches[i];
-      if (p.type === 'IN') {
-        const next = dayPunches[i + 1]?.type === 'OUT' ? dayPunches[i + 1] : null;
-        const hours = next ? (_rMs(next.punched_at) - _rMs(p.punched_at)) / 3600000 : null;
-        sessions.push({
-          inTime: p.punch_time,
-          outTime: next?.punch_time || null,
-          hours,
-          _ts: p.punched_at
-        });
-        if (next) i += 2;
-        else i++;
-      } else i++;
-    }
-    // Companies can pay part of a break rather than all-or-nothing (e.g. 30 of a 60-minute
-    // break); the paid portion of each break -- capped at breakCapMinutes, and never more than
-    // the break actually taken -- is added back as its own session row.
-    const breakCapMs = (breakCapMinutes || 0) * 60000;
-    if (breakCapMs > 0) {
-      for (let bi = 0; bi < dayPunches.length - 1; bi++) {
-        const a = dayPunches[bi], b = dayPunches[bi + 1];
-        if (a.type === 'OUT' && a.is_break && b.type === 'IN' && b.is_break) {
-          const gapMs = _rMs(b.punched_at) - _rMs(a.punched_at);
-          const hours = Math.min(gapMs, breakCapMs) / 3600000;
-          if (hours > 0) sessions.push({ inTime: a.punch_time, outTime: b.punch_time, hours, isBreak: true, _ts: a.punched_at });
-        }
-      }
-      sessions.sort((s1, s2) => new Date(s1._ts).getTime() - new Date(s2._ts).getTime());
-    }
-    const dayRuns = fx.runs.filter((r)=>r.date === date);
-    if (dayRuns.length) {
-      for (const run of dayRuns) sessions.push({ inTime: run.inP.punch_time, outTime: run.outP ? run.outP.punch_time : null,
-        hours: run.open ? null : run.paidHours, realHours: run.realHours, isFixed: true, _ts: run.inP.punched_at });
-      sessions.sort((s1, s2) => new Date(s1._ts).getTime() - new Date(s2._ts).getTime());
-    }
+    const sessions = byDate[date].slice().sort((s1, s2) => new Date(s1._ts).getTime() - new Date(s2._ts).getTime());
     const dayTotal = sessions.reduce((s, r)=>s + (r.hours ?? 0), 0);
     grandTotalHours += dayTotal;
     grandTotalSessions += sessions.length;
@@ -447,7 +453,9 @@ async function sendEmail(to, subject, html, attachments) {
 // split on the exact email their accountant runs payroll from. Two-stage rule, same as the
 // admin report and the employee portal: daily overtime first, then a weekly cap on top.
 function totalsForPunches(punches, opts) {
-  const { roundMin = 0, dailyCap = 8, weeklyCap = 40, weekStartsSunday = false, breakCapMinutes = 0, fixedRule = null } = opts || {};
+  const { roundMin = 0, dailyCap = 8, weeklyCap = 40, weekStartsSunday = false, breakCapMinutes = 0, fixedRule = null, forgotOutHours = 14, periodEnd = null } = opts || {};
+  // Punches are read one day past the period: only what STARTED inside it counts here.
+  const inPeriod = (date) => !periodEnd || date <= periodEnd;
   const round = (iso) => {
     const ms = new Date(iso).getTime();
     if (!roundMin) return ms;
@@ -457,41 +465,43 @@ function totalsForPunches(punches, opts) {
   // Fixed paid time per shift: each completed run counts the fixed minutes on the day it started; its punches
   // skip the pairing below. Overtime then counts those paid hours like worked hours.
   const fx = fixedPaidRuns([...punches].sort((a, b) => new Date(a.punched_at).getTime() - new Date(b.punched_at).getTime()), fixedRule);
-  const byDay = {};
-  for (const p of punches) if (!fx.covered.has(p)) (byDay[p.punch_date] = byDay[p.punch_date] || []).push(p);
-
+  // Paired in time order across the period and counted on the day the shift STARTED, like the admin
+  // report and the per-employee email. Pairing day by day dropped every shift that ran past midnight.
+  const list = punches.filter((p) => !fx.covered.has(p)).sort((a, b) => new Date(a.punched_at).getTime() - new Date(b.punched_at).getTime());
   const breakCapMs = (breakCapMinutes || 0) * 60000;
   let openPunches = 0, days = 0;
   const dayHoursMap = {};
-  for (const date of Object.keys(byDay)) {
-    const dayList = byDay[date].slice().sort((a, b) => new Date(a.punched_at) - new Date(b.punched_at));
-    // Naive IN/OUT pairing already excludes every break gap by construction -- no filtering
-    // needed for the unpaid baseline.
-    let dayHours = 0, openIn = null;
-    for (const p of dayList) {
-      if (p.type === 'IN') openIn = p;
-      else if (p.type === 'OUT' && openIn) {
-        dayHours += Math.max(0, (round(p.punched_at) - round(openIn.punched_at)) / 3600000);
-        openIn = null;
-      }
+  const addHours = (date, h) => { if (inPeriod(date)) dayHoursMap[date] = (dayHoursMap[date] || 0) + h; };
+  // Naive IN/OUT pairing already excludes every break gap by construction -- no filtering
+  // needed for the unpaid baseline. An IN followed by another IN was never closed: it is counted
+  // as open, as it was when it was the last IN of its day.
+  // A clock-out more than the forgot-clock-out limit later, on another day, does not close the shift (see
+  // suspectPair): the clock-in stays open and is listed for correction, and nothing is paid for it.
+  const openAt = (p) => { if (inPeriod(p.punch_date)) openPunches++; };
+  let openIn = null;
+  for (const p of list) {
+    if (p.type === 'IN') { if (openIn) openAt(openIn); openIn = p; }
+    else if (p.type === 'OUT' && openIn) {
+      if (suspectPair(openIn, p, forgotOutHours)) { openAt(openIn); openIn = null; continue; }
+      addHours(openIn.punch_date, Math.max(0, (round(p.punched_at) - round(openIn.punched_at)) / 3600000));
+      openIn = null;
     }
-    if (openIn) openPunches++;
-    // Companies can pay part of a break rather than all-or-nothing; the paid portion of each
-    // break -- capped at breakCapMinutes, never more than the break actually taken -- is added
-    // back on top, same rule as buildEmailHtml.
-    if (breakCapMs > 0) {
-      for (let bi = 0; bi < dayList.length - 1; bi++) {
-        const a = dayList[bi], b = dayList[bi + 1];
-        if (a.type === 'OUT' && a.is_break && b.type === 'IN' && b.is_break) {
-          const gapMs = round(b.punched_at) - round(a.punched_at);
-          dayHours += Math.min(gapMs, breakCapMs) / 3600000;
-        }
-      }
-    }
-    if (dayHours > 0) days++;
-    dayHoursMap[date] = dayHours;
   }
+  if (openIn) openAt(openIn);
+  // Companies can pay part of a break rather than all-or-nothing; the paid portion of each
+  // break -- capped at breakCapMinutes, never more than the break actually taken -- is added
+  // back on top, same rule as buildEmailHtml.
+  if (breakCapMs > 0) {
+    for (let bi = 0; bi < list.length - 1; bi++) {
+      const a = list[bi], b = list[bi + 1];
+      if (a.type === 'OUT' && a.is_break && b.type === 'IN' && b.is_break) {
+        addHours(a.punch_date, Math.min(round(b.punched_at) - round(a.punched_at), breakCapMs) / 3600000);
+      }
+    }
+  }
+  for (const date of Object.keys(dayHoursMap)) if (dayHoursMap[date] > 0) days++;
   for (const run of fx.runs) {
+    if (!inPeriod(run.date)) continue;
     if (run.open) { openPunches++; continue; }
     if (!(dayHoursMap[run.date] > 0)) days++;
     dayHoursMap[run.date] = (dayHoursMap[run.date] || 0) + run.paidHours;
@@ -645,7 +655,7 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
 
   const rows = [];
   for (const e of emps || []) {
-    const { data: punches, error: pErr } = await allPunches('type,punch_date,punched_at,is_break,is_switch', e.id, startStr, endStr);
+    const { data: punches, error: pErr } = await allPunches('type,punch_date,punched_at,is_break,is_switch', e.id, startStr, dayAfter(endStr));
     if (pErr) throw pErr;
     const tot = totalsForPunches(punches || [], {
       roundMin: company.punch_rounding || 0,
@@ -654,6 +664,8 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
       weekStartsSunday: company.week_start === 'sunday',
       breakCapMinutes: company.lunch_break_paid_minutes || 0,
       fixedRule: fixedRuleOf(e),
+      forgotOutHours: company.forgot_out_hours || 14,
+      periodEnd: endStr,
     });
     // Someone with no punches at all in the period is noise on a payroll sheet; someone with an
     // unclosed punch still needs to be seen, so they stay in.
@@ -709,8 +721,8 @@ async function sendPayrollSummaries(company, startStr, endStr, result) {
   }
 }
 
-async function sendToEmployee(emp, startStr, endStr, frequency, companyName, roundMin, breakCapMinutes) {
-  const { data: punches, error: pErr } = await allPunches('type,punch_date,punch_time,punched_at,site_name,is_break,is_switch', emp.id, startStr, endStr);
+async function sendToEmployee(emp, startStr, endStr, frequency, companyName, roundMin, breakCapMinutes, forgotOutHours) {
+  const { data: punches, error: pErr } = await allPunches('type,punch_date,punch_time,punched_at,site_name,is_break,is_switch', emp.id, startStr, dayAfter(endStr));
   if (pErr) throw pErr;
   let siteName = null;
   if (emp.site_id) {
@@ -733,7 +745,8 @@ async function sendToEmployee(emp, startStr, endStr, frequency, companyName, rou
     punches: punches || [],
     punchRounding: roundMin || 0,
     breakCapMinutes: breakCapMinutes || 0,
-    fixedRule: fixedRuleOf(emp)
+    fixedRule: fixedRuleOf(emp),
+    forgotOutHours: forgotOutHours || 14
   });
   await sendEmail(emp.email, subject, html);
 }
@@ -798,7 +811,7 @@ Deno.serve(async (req)=>{
         if (!emp.email) throw new Error('Employee has no email address');
         if (!(await reportsEntitled(emp.company_id))) throw new Error('Automated email reports are part of the paid plans');
         const { data: co } = await supabase.from('companies').select('*').eq('id', emp.company_id).single();
-        await sendToEmployee(emp, body.start_date, body.end_date, co?.payroll_frequency || 'biweekly', co?.name || 'Your Company', co?.punch_rounding || 0, co?.lunch_break_paid_minutes);
+        await sendToEmployee(emp, body.start_date, body.end_date, co?.payroll_frequency || 'biweekly', co?.name || 'Your Company', co?.punch_rounding || 0, co?.lunch_break_paid_minutes, co?.forgot_out_hours);
         return new Response(JSON.stringify({
           success: true,
           manual_sent: true,
@@ -872,7 +885,7 @@ Deno.serve(async (req)=>{
           continue;
         }
         try {
-          await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, company.lunch_break_paid_minutes);
+          await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, company.lunch_break_paid_minutes, company.forgot_out_hours);
           companyResult.sent++;
         } catch (e) {
           companyResult.errors.push(`employee ${emp.id}: send failed`);

@@ -64,6 +64,22 @@ function rest(path: string, init?: RequestInit) {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json', ...(init?.headers || {}) },
   });
 }
+// PostgREST returns at most 1000 rows per request and says nothing when it cuts the rest off, so every
+// list read here is ordered and paged. A failed page gives an empty list, as a failed read always did:
+// alerts worked out from half the punches would report clock-outs that are really there as forgotten.
+async function restAll(path: string): Promise<unknown[]> {
+  const PAGE = 1000, out: unknown[] = [];
+  for (let offset = 0; offset < 200000; offset += PAGE) {
+    const r = await rest(`${path}&limit=${PAGE}&offset=${offset}`);
+    if (!r.ok) { console.error('punch-alerts: read failed', r.status, path.split('?')[0]); return []; }
+    const rows = await r.json();
+    if (!Array.isArray(rows)) return [];
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+  }
+  console.error('punch-alerts: read stopped at the page cap', path.split('?')[0]);
+  return [];   // never alerts from a list that was cut short
+}
 async function sendEmail(to: string, subject: string, html: string) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -211,14 +227,11 @@ Deno.serve(async (req) => {
   try {
     const now = Date.now();
     const sinceIso = new Date(now - 3 * 864e5).toISOString();
-    const [coRes, empRes, punchRes] = await Promise.all([
-      rest('companies?select=id,name,admin_id,track_overtime,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,digest_timezone'),
-      rest('employees?active=eq.true&select=id,name,company_id,site_id,fixed_paid_minutes,fixed_paid_from'),
-      rest(`punches?punched_at=gte.${sinceIso}&select=id,emp_id,company_id,type,punch_date,punched_at,is_break,is_switch&order=punched_at.asc`),
+    const [companies, employees, punches] = await Promise.all([
+      restAll('companies?select=id,name,admin_id,track_overtime,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,digest_timezone&order=id.asc'),
+      restAll('employees?active=eq.true&select=id,name,company_id,site_id,fixed_paid_minutes,fixed_paid_from&order=id.asc'),
+      restAll(`punches?punched_at=gte.${sinceIso}&select=id,emp_id,company_id,type,punch_date,punched_at,is_break,is_switch&order=punched_at.asc,id.asc`),
     ]);
-    const companies = coRes.ok ? await coRes.json() : [];
-    const employees = empRes.ok ? await empRes.json() : [];
-    const punches = punchRes.ok ? await punchRes.json() : [];
 
     const adminIds = [...new Set((companies as Array<{ admin_id: string }>).map((c) => c.admin_id).filter(Boolean))];
     // Owners plus everyone they delegated to. Alerts used to go to the account owner only, so
