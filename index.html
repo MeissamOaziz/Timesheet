@@ -4154,6 +4154,26 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           </div>
         </div>
       </div>
+      <!-- Fixed paid time per shift (Growth and up). Owners and co-admins change it; managers see it read-only.
+           The server checks the plan, the role and the values again. -->
+      <div id="empFixedRow" style="display:none;margin-top:12px;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer" onclick="toggleEmpFixedOpt()">
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-clock"/></svg><span data-i18n="emp.fixedTitle">Fixed paid time per shift</span></div>
+            <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.fixedDesc">Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.</div>
+          </div>
+          <div id="empFixedToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
+            <div id="empFixedThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+          </div>
+        </div>
+        <div id="empFixedFields" style="display:none;gap:12px;flex-wrap:wrap;margin-top:10px">
+          <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedMinutes">Paid minutes per shift</span><input type="number" id="empFixedMinutes" min="5" max="720" step="5" value="60" style="width:120px"></label>
+          <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedFrom">Starting</span><input type="date" id="empFixedFrom" style="width:160px"></label>
+        </div>
+        <div id="empFixedLock" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.fixedLock">Fixed paid time is part of the Growth plan and above.</span>
+          <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a></div>
+        <div id="empFixedMgr" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px" data-i18n="emp.fixedMgr">Only the account owner or an admin can change this.</div>
+      </div>
       <div id="empPaidLockHint">
         <svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.paidLock">The employee portal and remote clock-in are part of the Starter plan and above.</span>
         <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a>
@@ -6479,6 +6499,55 @@ function goAdminTab(tab){
   },120);
 }
 
+/* FIXED-PAID-RUNS:BEGIN (identical copies: index.html, employee.html, supabase/functions/send-period-summary/index.ts,
+   supabase/functions/punch-alerts/index.ts; tools/fixed-hours-parity-test.mjs fails if they differ or disagree) */
+// Fixed paid time per shift, set on one employee (employees.fixed_paid_minutes from fixed_paid_from).
+// A shift is grouped the way the Activity "by shift" view groups it: an IN starts it, an OUT closes it, and an
+// OUT followed by an IN that are both breaks (or both label switches) keep it going. Every shift whose first IN
+// is dated on or after the start date is a "run". A run with its closing OUT counts exactly the fixed minutes:
+// no rounding, no paid break, whatever its real length (breaks inside are ignored). A run still open (on the
+// road, or a forgotten clock-out) counts nothing until the OUT exists. Real times stay on the punches.
+// punches: ONE employee's punches sorted by punched_at. Returns the runs and the punches they cover; every
+// punch not covered is counted by the normal rules exactly as before.
+function fixedPaidRuns(punches, rule) {
+  const minutes = rule && Number(rule.minutes), from = rule && rule.from;
+  if (!minutes || !from) return { runs: [], covered: new Set() };
+  const shifts = [];
+  let cur = null;
+  for (const p of punches || []) {
+    if (p.type === 'IN') {
+      const prev = cur && !cur.openIn ? cur.outP : null;
+      if (prev && ((prev.is_break && p.is_break) || (prev.is_switch && p.is_switch))) {
+        cur.openIn = p; cur.outP = null; cur.punches.push(p);
+      } else {
+        if (cur) shifts.push(cur);
+        cur = { inP: p, openIn: p, outP: null, punches: [p], segs: [] };
+      }
+    } else if (p.type === 'OUT' && cur && cur.openIn) {
+      cur.segs.push([cur.openIn, p]);
+      cur.outP = p; cur.openIn = null; cur.punches.push(p);
+    } else if (p.type === 'OUT') {
+      if (cur) shifts.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) shifts.push(cur);
+  const runs = [], covered = new Set();
+  for (const s of shifts) {
+    if (!(String(s.inP.punch_date || '') >= String(from))) continue;
+    const realMs = s.segs.reduce((a, g) => a + Math.max(0, new Date(g[1].punched_at).getTime() - new Date(g[0].punched_at).getTime()), 0);
+    const open = !!s.openIn;
+    runs.push({ date: s.inP.punch_date, inP: s.inP, outP: open ? null : s.outP, open,
+      paidHours: open ? 0 : minutes / 60, realHours: realMs / 3600000, segs: s.segs, punches: s.punches });
+    for (const p of s.punches) covered.add(p);
+  }
+  return { runs, covered };
+}
+function fixedRuleOf(emp) {
+  return emp && emp.fixed_paid_minutes && emp.fixed_paid_from ? { minutes: Number(emp.fixed_paid_minutes), from: String(emp.fixed_paid_from) } : null;
+}
+/* FIXED-PAID-RUNS:END */
+
 // Round a punch time (ISO) to the nearest `mins` minutes (0 = exact). Returns ms.
 // Applied only in hour totals/payroll — raw punch times are always preserved.
 function _roundPunchMs(iso, mins){
@@ -7186,7 +7255,11 @@ function renderDashboard(){
     const byEmp={}; for(const p of punches){ (byEmp[p.emp_id]||(byEmp[p.emp_id]=[])).push(p); }
     let hToday=0,hWeek=0;
     for(const e of emps){
-      const eps=(byEmp[e.id]||[]).slice().sort((a,b)=>new Date(a.punched_at)-new Date(b.punched_at));
+      const epsAll=(byEmp[e.id]||[]).slice().sort((a,b)=>new Date(a.punched_at)-new Date(b.punched_at));
+      // Fixed paid time per shift: a completed run counts its fixed minutes; its punches skip the normal pairing.
+      const fx=fixedPaidRuns(epsAll,fixedRuleOf(e));
+      for(const run of fx.runs){ if(run.paidHours>0){ if(run.date===todayStr)hToday+=run.paidHours; if(run.date>=weekStartStr)hWeek+=run.paidHours; } }
+      const eps=fx.covered.size?epsAll.filter(p=>!fx.covered.has(p)):epsAll;
       let i=0;
       while(i<eps.length){ const p=eps[i];
         if(p.type==='IN'){ const out=eps[i+1]&&eps[i+1].type==='OUT'?eps[i+1]:null; const hrs=out?(_roundPunchMs(out.punched_at,roundMin)-_roundPunchMs(p.punched_at,roundMin))/3600000:0; if(out)i+=2;else i++;
@@ -13549,6 +13622,41 @@ function setEmpArrivalToggle(on){
 function toggleEmpArrivalOpt(){
   setEmpArrivalToggle(document.getElementById('empArrivalThumb').style.left!=='20px');
 }
+// Fixed paid time per shift on one employee. Owners and co-admins change it; switching it ON needs Growth and
+// up, switching it OFF is always possible (a downgraded account keeps what it set). Managers see it read-only.
+let _empFixedStored=null;   // the rule of the employee being edited when the window opened, or null
+function _empFixedCanEdit(){ const s=Sess.get(); return !!(s&&s.role!=='manager'); }
+function setEmpFixed(rule){
+  const on=!!rule;
+  document.getElementById('empFixedToggle').style.background=on?'var(--accent)':'var(--border)';
+  document.getElementById('empFixedThumb').style.left=on?'20px':'2px';
+  document.getElementById('empFixedFields').style.display=on?'flex':'none';
+  if(on){ document.getElementById('empFixedMinutes').value=String(rule.minutes); document.getElementById('empFixedFrom').value=rule.from; }
+}
+function _refreshEmpFixedRow(rule){
+  _empFixedStored=rule||null;
+  const row=document.getElementById('empFixedRow'); if(!row) return;
+  const canEdit=_empFixedCanEdit();
+  row.style.display=(canEdit||rule)?'':'none';
+  document.getElementById('empFixedMgr').style.display=canEdit?'none':'';
+  document.getElementById('empFixedLock').style.display='none';
+  ['empFixedMinutes','empFixedFrom'].forEach(id=>{ document.getElementById(id).disabled=!canEdit; });
+  setEmpFixed(rule||null);
+}
+function toggleEmpFixedOpt(){
+  if(!_empFixedCanEdit()) return;
+  if(document.getElementById('empFixedThumb').style.left==='20px'){ setEmpFixed(null); return; }
+  if(!hasGrowthOrAbove()){ document.getElementById('empFixedLock').style.display=''; return; }
+  setEmpFixed({minutes:60,from:new Date().toLocaleDateString('en-CA')});
+}
+// The rule the form asks for: {minutes,from}, null when off, or {error} when a value is out of range.
+function _empFixedForm(){
+  if(document.getElementById('empFixedThumb').style.left!=='20px') return null;
+  const m=Number(document.getElementById('empFixedMinutes').value), f=document.getElementById('empFixedFrom').value;
+  if(!Number.isInteger(m)||m<5||m>720) return {error:t('emp.fixedBadMinutes')||'Paid minutes must be a whole number from 5 to 720.'};
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(f)) return {error:t('emp.fixedBadDate')||'Choose the date the fixed paid time starts.'};
+  return {minutes:m,from:f};
+}
 // Turning it OFF needs no confirmation (it only ever removes access); turning it ON grants an
 // employee the ability to punch from any device anywhere, so it gets the same explicit,
 // re-readable confirmation Meissam asked for rather than a silent flip.
@@ -13603,6 +13711,7 @@ function openAddEmpModal(){
   document.getElementById('empModalMsg').innerHTML='';
   setEmailToggle(false);
   setEmpArrivalToggle(false);
+  _refreshEmpFixedRow(null);
   setEmpRemotePunchToggle(false);
   _refreshEmpRemotePunchRowState(ctx.co.id);
   // Hide availability + promote buttons in add mode
@@ -13729,6 +13838,7 @@ function editEmployee(id){
   setEmailToggle(!!(e.send_report&&e.email));
   setEmpRemotePunchToggle(!!e.remote_punch_enabled);
   setEmpArrivalToggle(!!e.arrival_prompts_enabled);
+  _refreshEmpFixedRow(fixedRuleOf(e));
   _refreshEmpRemotePunchRowState(e.company_id||ctx?.co?.id);
   populateSiteDropdown('empSiteSelect',e.company_id||ctx?.co?.id,e.site_id);
   // Show manage availability button only in edit mode
@@ -13970,6 +14080,24 @@ async function saveEmployee(opts){
   if(!editId&&!pin){showMsg('empModalMsg',t('val.pinRequired')||'A 4-digit PIN is required for new employees.','error');return null;}
   if(send_report&&!email){showMsg('empModalMsg',t('val.emailForReport')||'Please enter an email address for the report, or turn off the email report toggle.','error');return null;}
   if(send_report&&email&&!/^[^@]+@[^@]+\.[^@]+$/.test(email)){showMsg('empModalMsg',t('val.emailInvalid')||'Please enter a valid email address.','error');return null;}
+  // Fixed paid time: sent only when an owner or co-admin changed it, so a manager's save and an ordinary save on a
+  // downgraded account never carry it (the server refuses it from both).
+  let fixedUpd=null;
+  if(_empFixedCanEdit()){
+    const want=_empFixedForm();
+    if(want&&want.error){showMsg('empModalMsg',want.error,'error');return null;}
+    const had=editId?_empFixedStored:null;
+    const same=(!want&&!had)||(!!want&&!!had&&want.minutes===had.minutes&&want.from===had.from);
+    if(!same){
+      const since=[want&&want.from,had&&had.from].filter(Boolean).sort()[0];
+      if(editId&&since&&since<=new Date().toLocaleDateString('en-CA')){
+        const ok=await uiConfirm((t('emp.fixedRecalc')||'Hours of this employee\'s shifts since {date} will be recalculated, including periods already reported. Continue?').replace('{date}',since),
+          {title:t('emp.fixedTitle')||'Fixed paid time per shift',confirmLabel:t('modal.save')||'Save',danger:false});
+        if(!ok) return null;
+      }
+      fixedUpd=want?{fixed_paid_minutes:want.minutes,fixed_paid_from:want.from}:{fixed_paid_minutes:null,fixed_paid_from:null};
+    }
+  }
   try{
     // Upload photo if new file selected
     const photoFile = document.getElementById('empPhotoInput').files[0];
@@ -13978,7 +14106,7 @@ async function saveEmployee(opts){
 
     let savedRow=null;
     if(editId){
-      const upd={name,dept,emp_code,site_id,email,send_report,remote_punch_enabled,arrival_prompts_enabled,photo_url};if(pin)upd.pin=pin;
+      const upd={name,dept,emp_code,site_id,email,send_report,remote_punch_enabled,arrival_prompts_enabled,photo_url,...(fixedUpd||{})};if(pin)upd.pin=pin;
       await DB.update('employees',`id=eq.${editId}`,upd);
       const idx=C.employees.findIndex(e=>e.id===editId);
       if(idx!==-1)C.employees[idx]={...C.employees[idx],...upd,photo_url:viewUrl(photo_url)};
@@ -13992,7 +14120,7 @@ async function saveEmployee(opts){
         showUpgradePrompt('empModalMsg',t('limit.employees').replace('{plan}',esc(plan.name)).replace('{max}',max).replace('{current}',current));
         return null;
       }
-      const r=await DB.insert('employees',{name,dept,emp_code,company_id:ctx.co.id,site_id,pin,active:true,email,send_report,remote_punch_enabled,arrival_prompts_enabled,photo_url});
+      const r=await DB.insert('employees',{name,dept,emp_code,company_id:ctx.co.id,site_id,pin,active:true,email,send_report,remote_punch_enabled,arrival_prompts_enabled,photo_url,...(fixedUpd||{})});
       if(r?.[0]){C.employees.push(r[0]);savedRow=r[0];}
     }
     renderEmployees();renderSitesAdmin();
@@ -14997,6 +15125,8 @@ function getPayrollPeriodAt(co,offset){
 // further back (and forward again, never past the current period) and parks the dropdown on
 // "Pay period" once it is neither.
 let _repPeriodOffset=-1;
+function _fixedHM(h){ const m=Math.round((Number(h)||0)*60); return Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); }
+let _repShowFixed=false;          // does the report on screen hold fixed-paid-time rows (adds "Real Hrs" to exports)
 let _repShowEvening=false;        // does the report on screen carry the evening-hours column
 let _repShowLabel=false;          // does the report on screen carry labels
 let _reportLabelSummary=[];       // [{id,name,hours,emps:{name:hours}}] behind the Hours by label table
@@ -15171,7 +15301,12 @@ async function generateReport(){
     emps.forEach(emp=>{
       const co=C.companies.find(c=>c.id===emp.company_id);
       const trackOT=!!(co?.track_overtime);
-      const epsAll=(punches||[]).filter(p=>p.emp_id===emp.id).sort((a,b)=>new Date(a.punched_at)-new Date(b.punched_at));
+      const epsSorted=(punches||[]).filter(p=>p.emp_id===emp.id).sort((a,b)=>new Date(a.punched_at)-new Date(b.punched_at));
+      // Fixed paid time per shift (set on the employee): those runs get one row each further down; every other
+      // punch is paired, rounded and break-paid exactly as before.
+      const fxRule=fixedRuleOf(emp);
+      const fx=fixedPaidRuns(epsSorted,fxRule);
+      const epsAll=fx.covered.size?epsSorted.filter(p=>!fx.covered.has(p)):epsSorted;
       // Naive IN/OUT pairing already excludes every break gap by construction (a break is a
       // work-OUT/work-IN pair that straddles a break-IN/break-OUT pair, so the break time simply
       // never gets paired into a session) — no filtering needed for the unpaid baseline.
@@ -15211,6 +15346,13 @@ async function generateReport(){
           }
         }
       }
+      // One row per fixed run: its hours are the fixed paid time (open run: none yet), the real time stays on the
+      // row and in the exports. Fed to calcOT like worked time: overtime counts paid hours (owner, 2026-12-10).
+      for(const run of fx.runs){
+        const evCo=co?{...co,punch_rounding:0}:null;
+        const ev=run.open?0:Math.min(run.paidHours,run.segs.reduce((a,g)=>a+_eveningHours(g[0],g[1],evCo),0));
+        rawRows.push({empName:emp.name,empCode:emp.emp_code||'',company:co?.name||'—',siteName:site?.name||'—',dept:emp.dept||'—',date:run.date,punchIn:run.inP.punch_time,punchOut:run.outP?.punch_time||'—',hours:run.open?null:run.paidHours,realHours:run.realHours,isFixed:true,fixedMin:fxRule.minutes,evOn:!!co?.evening_start,evHours:ev,isManual:run.punches.some(q=>q.is_manual),isSubtotal:false,isSiteHeader:false,trackOT,labelId:run.inP.label_id||null,_ts:run.inP.punched_at});
+      }
       rawRows.sort((r1,r2)=>new Date(r1._ts)-new Date(r2._ts));
       if(rawRows.length){
         // Calculate OT per session
@@ -15223,7 +15365,9 @@ async function generateReport(){
         const totEv=empRows.reduce((s,r)=>s+(r.evHours||0),0);
         grandTotal+=tot; grandOT+=totOT; grandBreakMin+=breakMin; grandEv+=totEv;
         const breakNote=breakMin>0?` (${t('reports.breakTime')||'Break Time'}: ${(breakMin/60).toFixed(2)}h)`:'';
-        allRows.push({empName:emp.name,subtotalLabel:`${emp.name} — Total${breakNote}`,hours:tot,otHours:totOT,evOn:!!co?.evening_start,evHours:totEv,breakMin,trackOT,isSubtotal:true,isSiteHeader:false});
+        const fixedN=empRows.filter(r=>r.isFixed&&r.hours!=null).length;
+        const fixedNote=fixedN?` · ${(t('reports.fixedCount')||'{n} fixed shifts').replace('{n}',fixedN)}`:'';
+        allRows.push({empName:emp.name,subtotalLabel:`${emp.name} — Total${breakNote}${fixedNote}`,hours:tot,otHours:totOT,evOn:!!co?.evening_start,evHours:totEv,breakMin,trackOT,isSubtotal:true,isSiteHeader:false});
       }
     });
     if(siteGroups.length>1||site){
@@ -15243,6 +15387,7 @@ async function generateReport(){
   _repShowLabel=dataRows.some(r=>r.labelId);
   const LC=_repShowLabel?1:0;
   _repShowEvening=dataRows.some(r=>r.evOn);
+  _repShowFixed=dataRows.some(r=>r.isFixed);
   const EV=_repShowEvening?1:0;
   const lblName=id=>{const l=id?labelByIdAny(id):null;return l?l.name:(id?(t('labels.deleted')||'(deleted label)'):(t('labels.none')||'No label'));};
   _reportLabelSummary=[];
@@ -15339,15 +15484,15 @@ async function generateReport(){
        r.trackOT&&r.otHours>0 ? [t('reports.ot')||'Overtime', `<span style="color:var(--amber)">${r.otHours.toFixed(2)}</span>`] : null,
        r.evHours>0 ? [t('reports.col.evening')||'Evening Hrs', `<span style="color:var(--amber)">${r.evHours.toFixed(2)}</span>`] : null]);
     return mcard(
-      esc(r.empName||'') + (r.isManual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + (r.isPaidBreak?' <span class="break-badge">PAID BREAK</span>':''),
+      esc(r.empName||'') + (r.isManual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + (r.isPaidBreak?' <span class="break-badge">PAID BREAK</span>':'') + (r.isFixed?' <span class="break-badge">'+esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))+'</span>':''),
       [r.siteName!=='—' ? [t('admin.col.site')||'Site', esc(r.siteName)] : null,
        r.labelId ? [t('labels.shiftField')||'Label', labelBadge({label_id:r.labelId})] : null,
        [t('reports.date')||'Date', r.date],
        [t('punch.in')||'In', `<span style="color:var(--green)">${r.punchIn}</span>`],
        [t('punch.out')||'Out', r.punchOut!=='—' ? `<span style="color:var(--red)">${r.punchOut}</span>` : '—'],
        [t('reports.hours')||'Hours', r.hours!==null
-          ? `<strong>${(r.trackOT?(r.hours-(r.otHours||0)):r.hours).toFixed(2)}</strong>`
-          : (t('reports.stillIn')||'Still in')],
+          ? `<strong>${(r.trackOT?(r.hours-(r.otHours||0)):r.hours).toFixed(2)}</strong>`+(r.isFixed?` <span style="color:var(--text3);font-size:11px">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</span>`:'')
+          : (r.isFixed?(t('reports.onRun')||'On a run'):(t('reports.stillIn')||'Still in'))],
        r.trackOT&&r.otHours>0 ? [t('reports.ot')||'Overtime', `<span style="color:var(--amber)">${r.otHours.toFixed(2)}</span>`] : null,
        r.evHours>0 ? [t('reports.col.evening')||'Evening Hrs', `<span style="color:var(--amber)">${r.evHours.toFixed(2)}</span>`] : null]);
   }).join('');
@@ -15376,13 +15521,13 @@ async function generateReport(){
       ?`<span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber);font-weight:600">${r.otHours.toFixed(2)}</span>`
       :`<span style="color:var(--text3)">—</span>`;
     return`<tr ${r.trackOT&&r.otHours>0?'style="background:rgba(245,158,11,.04)"':''}>
-      <td><span style="font-weight:500">${esc(r.empName)}</span>${r.empCode?`<span style="color:var(--text2);font-size:11px;margin-left:6px">${esc(r.empCode)}</span>`:''}${r.isManual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${r.isPaidBreak?`<span class="break-badge">${t('reports.paidBreak')}</span>`:''}</td>
+      <td><span style="font-weight:500">${esc(r.empName)}</span>${r.empCode?`<span style="color:var(--text2);font-size:11px;margin-left:6px">${esc(r.empCode)}</span>`:''}${r.isManual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${r.isPaidBreak?`<span class="break-badge">${t('reports.paidBreak')}</span>`:''}${r.isFixed?`<span class="break-badge" title="${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}">${esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))}</span>`:''}</td>
       <td style="font-size:12px;color:var(--text2)">${r.siteName!=='—'?`<span class="pill site" style="font-size:10px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(r.siteName)}</span>`:''}</td>
       ${LC?`<td>${labelBadge({label_id:r.labelId}).replace('margin-left:6px','')||''}</td>`:''}
       <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text2)">${r.date}</td>
       <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--green)">${r.punchIn}</td>
       <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--red)">${r.punchOut!=='—'?r.punchOut:'<span style="color:var(--text3)">—</span>'}</td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:600">${r.hours!==null?(r.trackOT?(r.hours-(r.otHours||0)).toFixed(2):r.hours.toFixed(2)):'<span style="color:var(--text3)">'+t('reports.stillIn')+'</span>'}</td>
+      <td class="num" style="font-family:'DM Mono',monospace;font-weight:600">${r.hours!==null?(r.trackOT?(r.hours-(r.otHours||0)).toFixed(2):r.hours.toFixed(2)):'<span style="color:var(--text3)">'+(r.isFixed?(t('reports.onRun')||'On a run'):t('reports.stillIn'))+'</span>'}${r.isFixed&&r.hours!==null?`<div style="font-size:10.5px;color:var(--text3);font-weight:400">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</div>`:''}</td>
       <td class="num">${r.hours!==null?otCell:'<span style="color:var(--text3)">—</span>'}</td>
       ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}
     </tr>`;
@@ -15434,7 +15579,7 @@ function exportReport(fmt){
     if(r.isSiteTotal)return[`${r.siteName} — SITE TOTAL`,'','','','','',r.hours.toFixed(2),r.otHours>0?r.otHours.toFixed(2):''];
     if(r.isSubtotal)return[r.subtotalLabel,'','','','','',r.hours.toFixed(2),r.otHours>0?r.otHours.toFixed(2):''];
     const reg=r.regHours!=null?r.regHours:r.hours;
-    return[r.empName+(r.isManual?' [MANUAL]':'')+(r.isPaidBreak?' [PAID BREAK]':''),r.empCode,r.siteName,r.date,r.punchIn,r.punchOut,reg!=null?reg.toFixed(2):'Still In',r.otHours>0?r.otHours.toFixed(2):''];
+    return[r.empName+(r.isManual?' [MANUAL]':'')+(r.isPaidBreak?' [PAID BREAK]':'')+(r.isFixed?' [FIXED]':''),r.empCode,r.siteName,r.date,r.punchIn,r.punchOut,reg!=null?reg.toFixed(2):(r.isFixed?'On a run':'Still In'),r.otHours>0?r.otHours.toFixed(2):''];
   });
   // Append approved absences so an exported timesheet is the whole picture, not just worked time.
   if(_reportTimeOff.length){
@@ -15471,6 +15616,12 @@ function exportReport(fmt){
     rows.forEach((row,i)=>{ const r=i<reportData.length?reportData[i]:null; row.push(r&&!r.isSiteHeader&&r.evHours>0?r.evHours.toFixed(2):''); });
   }
 
+  // Fixed paid time: the hours columns hold the paid time; the real clocked time follows in its own column.
+  if(_repShowFixed){
+    headers.push('Real Hrs');
+    rows.forEach((row,i)=>{ const r=i<reportData.length?reportData[i]:null; row.push(r&&r.isFixed&&r.hours!=null?r.realHours.toFixed(2):''); });
+  }
+
   if(fmt==='excel'){
     const wb=XLSX.utils.book_new();
     const ws=xlSheet(headers,rows);
@@ -15500,7 +15651,7 @@ function exportReport(fmt){
         if(r.isSiteTotal)return[{content:`${r.siteName} — Site Total`,colSpan:5+PL,styles:{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]}},{content:r.hours.toFixed(2),styles:{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]}},{content:r.otHours>0?r.otHours.toFixed(2):'',styles:{fillColor:[238,242,255],textColor:[200,140,0]}},...evCell(r,{fillColor:[238,242,255],textColor:[200,140,0]})];
         if(r.isSubtotal)return[{content:`  ${r.subtotalLabel}`,colSpan:5+PL,styles:{fontStyle:'italic',textColor:[120,130,150]}},{content:r.hours.toFixed(2),styles:{fontStyle:'italic',textColor:[120,130,150]}},{content:r.otHours>0?r.otHours.toFixed(2):'',styles:{textColor:[200,140,0]}},...evCell(r,{textColor:[200,140,0]})];
         const reg=r.regHours!=null?r.regHours:r.hours;
-        return[r.empName+(r.isManual?' [M]':'')+(r.isPaidBreak?' [Break]':''),r.siteName!=='—'?r.siteName:'',...(PL?[exLabel(r.labelId)]:[]),r.date,r.punchIn,r.punchOut!=='—'?r.punchOut:'—',reg!=null?reg.toFixed(2):'Still In',r.otHours>0?r.otHours.toFixed(2):'',...(PE?[r.evHours>0?r.evHours.toFixed(2):'']:[])];
+        return[r.empName+(r.isManual?' [M]':'')+(r.isPaidBreak?' [Break]':'')+(r.isFixed?(r.hours!=null?` [Fixed, real ${r.realHours.toFixed(2)}]`:' [Fixed]'):''),r.siteName!=='—'?r.siteName:'',...(PL?[exLabel(r.labelId)]:[]),r.date,r.punchIn,r.punchOut!=='—'?r.punchOut:'—',reg!=null?reg.toFixed(2):(r.isFixed?'On a run':'Still In'),r.otHours>0?r.otHours.toFixed(2):'',...(PE?[r.evHours>0?r.evHours.toFixed(2):'']:[])];
       }),
       startY:27,styles:{fontSize:8,cellPadding:3},
       headStyles:{fillColor:[79,142,247],textColor:255,fontStyle:'bold'},
@@ -15924,6 +16075,8 @@ function buildActShifts(punches, nowMs){
     const rnd=co?.punch_rounding||0;
     const breakCapMs=(co?.track_lunch_breaks?(co?.lunch_break_paid_minutes||0):0)*60000;
     const forgotMs=(co?.forgot_out_hours||14)*3600000;
+    // Fixed paid time per shift: a run (same grouping as here) shows its paid time; real time is kept beside it.
+    const fxRuns=new Map(fixedPaidRuns(list,fixedRuleOf(C.employees.find(e=>e.id===empId))).runs.map(r=>[r.inP,r]));
     let cur=null;
     const close=()=>{
       if(!cur) return;
@@ -15933,6 +16086,8 @@ function buildActShifts(punches, nowMs){
         if(last&&last.id===cur.openIn.id&&age<forgotMs){ cur.state='working'; cur.hours+=Math.max(0,age)/3600000; }
         else cur.state='noout';
       } else cur.state='done';
+      const run=cur.inP&&fxRuns.get(cur.inP);
+      if(run){ cur.fixed=true; cur.realHours=run.open&&cur.state==='working'?cur.hours:run.realHours; cur.fixedHours=(fixedRuleOf(C.employees.find(e=>e.id===empId))||{minutes:0}).minutes/60; cur.hours=run.paidHours; }
       out.push(cur); cur=null;
     };
     list.forEach(p=>{
@@ -16027,7 +16182,9 @@ function renderActShifts(punches, siteId, labelF){
       const code=emp?.emp_code?`<span style="color:var(--text3);font-size:11px;margin-left:5px">${esc(emp.emp_code)}</span>`:'';
       const inCell=s.inP?_actTime(s.inP):pillOf(s);
       const outCell=s.outP?_actTime(s.outP,s.date):pillOf(s);
-      const hrs=s.state==='done'||s.state==='working'?`<span class="act-hrs">${actHM(s.hours)}</span>`:'<span style="color:var(--text3)">–</span>';
+      const hrs=s.fixed&&s.state==='working'
+        ?`<span class="act-hrs">${esc(t('reports.onRun')||'On a run')}</span><span class="act-shift-sub">${esc((t('activity.fixedLater')||'Counts {p} once clocked out').replace('{p}',actHM(s.fixedHours)))}</span>`
+        :s.state==='done'||s.state==='working'?`<span class="act-hrs">${actHM(s.hours)}</span>${s.fixed?`<span class="act-shift-sub">${esc((t('activity.fixedPaid')||'Fixed · real {r}').replace('{r}',actHM(s.realHours)))}</span>`:''}`:'<span style="color:var(--text3)">–</span>';
       rows+=`<tr data-shift-state="${s.state}"><td style="font-weight:500">${name}${code}<span class="act-shift-sub">${subOf(s)}</span></td><td>${inCell}</td><td>${outCell}</td><td>${hrs}</td><td>${fixOf(s)}</td></tr>`;
       cardHtml+=mcard(name+code,
         [[t('activity.colIn')||'In',inCell],[t('activity.colOut')||'Out',outCell],[t('activity.colHours')||'Hours',hrs],
@@ -21130,6 +21287,8 @@ en:{
 'sched.unavailableHint':'Employee unavailable — add shift anyway?',
 'emp.portalInviteTitle':'Employee Portal Access',
 'emp.remotePunchTitle':'Remote Clock-In','emp.remotePunchDesc':'Lets this employee clock in/out from their own phone or computer in the Employee Portal, instead of only the physical kiosk',
+'emp.fixedTitle':'Fixed paid time per shift','emp.fixedDesc':'Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.','emp.fixedMinutes':'Paid minutes per shift','emp.fixedFrom':'Starting','emp.fixedLock':'Fixed paid time is part of the Growth plan and above.','emp.fixedMgr':'Only the account owner or an admin can change this.','emp.fixedBadMinutes':'Paid minutes must be a whole number from 5 to 720.','emp.fixedBadDate':'Choose the date the fixed paid time starts.','emp.fixedRecalc':'Hours of this employee\'s shifts since {date} will be recalculated, including periods already reported. Continue?',
+'reports.fixedBadge':'FIXED {h}','reports.fixedReal':'Real time {h}','reports.fixedCount':'{n} fixed shifts','reports.onRun':'On a run','activity.fixedPaid':'Fixed · real {r}','activity.fixedLater':'Counts {p} once clocked out',
 'emp.arrivalTitle':'Arrival and departure reminders','emp.arrivalDesc':'The phone app asks this employee to clock in when they arrive at a site and to clock out when they leave. They also have to agree on their phone.',
 'emp.remotePunchNeedsCompany':'Turn on "Allow Remote Clock-In" in Settings → Clocking first to make this available.',
 'emp.remotePunchConfirm':'This employee will get access to the clock in/out page from their own account, and will be able to clock in and out from anywhere, on any device they have. If this is intended, press Confirm — otherwise cancel, and this employee will keep clocking in only at the physical kiosk at their site.',
@@ -22301,6 +22460,8 @@ fr:{
 'sched.unavailableHint':'Employé indisponible — ajouter quand même?',
 'emp.portalInviteTitle':'Accès portail employé',
 'emp.remotePunchTitle':'Pointage à distance','emp.remotePunchDesc':'Permet à cet employé de pointer l\'entrée/sortie depuis son propre téléphone ou ordinateur dans le portail employé, au lieu du pointeau physique seulement',
+'emp.fixedTitle':'Temps payé fixe par quart','emp.fixedDesc':'Chaque quart terminé compte pour ce temps payé, peu importe sa durée réelle (par exemple 1 h par tournée de livraison). Les heures réelles d\'entrée et de sortie sont conservées.','emp.fixedMinutes':'Minutes payées par quart','emp.fixedFrom':'À partir du','emp.fixedLock':'Le temps payé fixe fait partie du forfait Croissance et plus.','emp.fixedMgr':'Seul le propriétaire du compte ou un administrateur peut modifier ce réglage.','emp.fixedBadMinutes':'Les minutes payées doivent être un nombre entier de 5 à 720.','emp.fixedBadDate':'Choisissez la date où le temps payé fixe commence.','emp.fixedRecalc':'Les heures des quarts de cet employé depuis le {date} seront recalculées, y compris les périodes déjà déclarées. Continuer?',
+'reports.fixedBadge':'FIXE {h}','reports.fixedReal':'Temps réel {h}','reports.fixedCount':'{n} quarts fixes','reports.onRun':'En tournée','activity.fixedPaid':'Fixe · réel {r}','activity.fixedLater':'Comptera {p} à la sortie',
 'emp.arrivalTitle':'Rappels d\'arrivée et de départ','emp.arrivalDesc':'L\'application demande à cet employé de pointer l\'entrée en arrivant sur un site et la sortie en le quittant. Il doit aussi accepter sur son téléphone.',
 'emp.remotePunchNeedsCompany':'Activez d\'abord « Permettre le pointage à distance » dans Paramètres → Pointage pour rendre ceci disponible.',
 'emp.remotePunchConfirm':'Cet employé obtiendra l\'accès à la page de pointage depuis son propre compte, et pourra pointer l\'entrée et la sortie de n\'importe où, sur n\'importe quel appareil. Si c\'est voulu, appuyez sur Confirmer — sinon annulez, et cet employé continuera de pointer uniquement au pointeau physique de son site.',

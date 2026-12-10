@@ -154,17 +154,71 @@ function formatHours(h) {
   const mins = Math.round((h - hrs) * 60);
   return `${hrs}h ${mins}m`;
 }
+/* FIXED-PAID-RUNS:BEGIN (identical copies: index.html, employee.html, supabase/functions/send-period-summary/index.ts,
+   supabase/functions/punch-alerts/index.ts; tools/fixed-hours-parity-test.mjs fails if they differ or disagree) */
+// Fixed paid time per shift, set on one employee (employees.fixed_paid_minutes from fixed_paid_from).
+// A shift is grouped the way the Activity "by shift" view groups it: an IN starts it, an OUT closes it, and an
+// OUT followed by an IN that are both breaks (or both label switches) keep it going. Every shift whose first IN
+// is dated on or after the start date is a "run". A run with its closing OUT counts exactly the fixed minutes:
+// no rounding, no paid break, whatever its real length (breaks inside are ignored). A run still open (on the
+// road, or a forgotten clock-out) counts nothing until the OUT exists. Real times stay on the punches.
+// punches: ONE employee's punches sorted by punched_at. Returns the runs and the punches they cover; every
+// punch not covered is counted by the normal rules exactly as before.
+function fixedPaidRuns(punches, rule) {
+  const minutes = rule && Number(rule.minutes), from = rule && rule.from;
+  if (!minutes || !from) return { runs: [], covered: new Set() };
+  const shifts = [];
+  let cur = null;
+  for (const p of punches || []) {
+    if (p.type === 'IN') {
+      const prev = cur && !cur.openIn ? cur.outP : null;
+      if (prev && ((prev.is_break && p.is_break) || (prev.is_switch && p.is_switch))) {
+        cur.openIn = p; cur.outP = null; cur.punches.push(p);
+      } else {
+        if (cur) shifts.push(cur);
+        cur = { inP: p, openIn: p, outP: null, punches: [p], segs: [] };
+      }
+    } else if (p.type === 'OUT' && cur && cur.openIn) {
+      cur.segs.push([cur.openIn, p]);
+      cur.outP = p; cur.openIn = null; cur.punches.push(p);
+    } else if (p.type === 'OUT') {
+      if (cur) shifts.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) shifts.push(cur);
+  const runs = [], covered = new Set();
+  for (const s of shifts) {
+    if (!(String(s.inP.punch_date || '') >= String(from))) continue;
+    const realMs = s.segs.reduce((a, g) => a + Math.max(0, new Date(g[1].punched_at).getTime() - new Date(g[0].punched_at).getTime()), 0);
+    const open = !!s.openIn;
+    runs.push({ date: s.inP.punch_date, inP: s.inP, outP: open ? null : s.outP, open,
+      paidHours: open ? 0 : minutes / 60, realHours: realMs / 3600000, segs: s.segs, punches: s.punches });
+    for (const p of s.punches) covered.add(p);
+  }
+  return { runs, covered };
+}
+function fixedRuleOf(emp) {
+  return emp && emp.fixed_paid_minutes && emp.fixed_paid_from ? { minutes: Number(emp.fixed_paid_minutes), from: String(emp.fixed_paid_from) } : null;
+}
+/* FIXED-PAID-RUNS:END */
+
 function buildEmailHtml(params) {
-  const { empName, companyName, siteName, periodStart, periodEnd, frequency, punches, punchRounding, breakCapMinutes } = params;
+  const { empName, companyName, siteName, periodStart, periodEnd, frequency, punches, punchRounding, breakCapMinutes, fixedRule } = params;
   const _rMs = (iso) => { const ms = new Date(iso).getTime(); if (!punchRounding) return ms; const step = punchRounding * 60000; return Math.round(ms / step) * step; };
-  const sorted = [
+  const sortedAll = [
     ...punches
   ].sort((a, b)=>new Date(a.punched_at).getTime() - new Date(b.punched_at).getTime());
+  // Fixed paid time per shift: those runs become one row each (paid time, real time beside it); every other
+  // punch is paired, rounded and break-paid as before.
+  const fx = fixedPaidRuns(sortedAll, fixedRule);
+  const sorted = fx.covered.size ? sortedAll.filter((p)=>!fx.covered.has(p)) : sortedAll;
   const byDate = {};
   sorted.forEach((p)=>{
     if (!byDate[p.punch_date]) byDate[p.punch_date] = [];
     byDate[p.punch_date].push(p);
   });
+  for (const run of fx.runs) if (!byDate[run.date]) byDate[run.date] = [];
   const freqLabel = {
     weekly: 'Weekly',
     biweekly: 'Bi-Weekly',
@@ -217,6 +271,12 @@ function buildEmailHtml(params) {
       }
       sessions.sort((s1, s2) => new Date(s1._ts).getTime() - new Date(s2._ts).getTime());
     }
+    const dayRuns = fx.runs.filter((r)=>r.date === date);
+    if (dayRuns.length) {
+      for (const run of dayRuns) sessions.push({ inTime: run.inP.punch_time, outTime: run.outP ? run.outP.punch_time : null,
+        hours: run.open ? null : run.paidHours, realHours: run.realHours, isFixed: true, _ts: run.inP.punched_at });
+      sessions.sort((s1, s2) => new Date(s1._ts).getTime() - new Date(s2._ts).getTime());
+    }
     const dayTotal = sessions.reduce((s, r)=>s + (r.hours ?? 0), 0);
     grandTotalHours += dayTotal;
     grandTotalSessions += sessions.length;
@@ -225,7 +285,7 @@ function buildEmailHtml(params) {
         <td style="padding:6px 12px;font-size:13px;color:#64748b;padding-left:28px">${s.isBreak ? '<span style="font-size:9.5px;font-weight:700;background:rgba(124,92,191,.15);color:#7c5cbf;padding:1px 6px;border-radius:4px">PAID BREAK</span>' : '↳'}</td>
         <td style="padding:6px 12px;font-size:13px;color:#22c55e;font-family:monospace">${formatTime(s.inTime)}</td>
         <td style="padding:6px 12px;font-size:13px;color:#ef4444;font-family:monospace">${s.outTime ? formatTime(s.outTime) : '<span style="color:#94a3b8">Still in</span>'}</td>
-        <td style="padding:6px 12px;font-size:13px;font-family:monospace;color:#334155">${s.hours !== null ? formatHours(s.hours) : '—'}</td>
+        <td style="padding:6px 12px;font-size:13px;font-family:monospace;color:#334155">${s.hours !== null ? formatHours(s.hours) : '—'}${s.isFixed && s.hours !== null ? `<div style="font-size:11px;color:#94a3b8;font-family:Arial,sans-serif">Fixed paid time · real ${formatHours(s.realHours)}</div>` : ''}</td>
       </tr>`).join('');
     dayRowsHtml += `
       <tr style="background:#f8fafc">
@@ -387,15 +447,18 @@ async function sendEmail(to, subject, html, attachments) {
 // split on the exact email their accountant runs payroll from. Two-stage rule, same as the
 // admin report and the employee portal: daily overtime first, then a weekly cap on top.
 function totalsForPunches(punches, opts) {
-  const { roundMin = 0, dailyCap = 8, weeklyCap = 40, weekStartsSunday = false, breakCapMinutes = 0 } = opts || {};
+  const { roundMin = 0, dailyCap = 8, weeklyCap = 40, weekStartsSunday = false, breakCapMinutes = 0, fixedRule = null } = opts || {};
   const round = (iso) => {
     const ms = new Date(iso).getTime();
     if (!roundMin) return ms;
     const step = roundMin * 60000;
     return Math.round(ms / step) * step;
   };
+  // Fixed paid time per shift: each completed run counts the fixed minutes on the day it started; its punches
+  // skip the pairing below. Overtime then counts those paid hours like worked hours.
+  const fx = fixedPaidRuns([...punches].sort((a, b) => new Date(a.punched_at).getTime() - new Date(b.punched_at).getTime()), fixedRule);
   const byDay = {};
-  for (const p of punches) (byDay[p.punch_date] = byDay[p.punch_date] || []).push(p);
+  for (const p of punches) if (!fx.covered.has(p)) (byDay[p.punch_date] = byDay[p.punch_date] || []).push(p);
 
   const breakCapMs = (breakCapMinutes || 0) * 60000;
   let openPunches = 0, days = 0;
@@ -427,6 +490,11 @@ function totalsForPunches(punches, opts) {
     }
     if (dayHours > 0) days++;
     dayHoursMap[date] = dayHours;
+  }
+  for (const run of fx.runs) {
+    if (run.open) { openPunches++; continue; }
+    if (!(dayHoursMap[run.date] > 0)) days++;
+    dayHoursMap[run.date] = (dayHoursMap[run.date] || 0) + run.paidHours;
   }
 
   // Which week a date belongs to, honouring the company's week-start setting -- the same rule
@@ -551,7 +619,7 @@ function buildPayrollSummaryHtml(params) {
 
 // Build the rows once per scope, then mail them to everyone in that scope.
 async function buildSummaryRows(company, siteId, startStr, endStr) {
-  let q = supabase.from('employees').select('id,name,emp_code,site_id').eq('company_id', company.id).eq('active', true);
+  let q = supabase.from('employees').select('id,name,emp_code,site_id,fixed_paid_minutes,fixed_paid_from').eq('company_id', company.id).eq('active', true);
   if (siteId) q = q.eq('site_id', siteId);
   const { data: emps, error } = await q;
   if (error) throw error;
@@ -562,7 +630,7 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
   const rows = [];
   for (const e of emps || []) {
     const { data: punches, error: pErr } = await supabase.from('punches')
-      .select('type,punch_date,punched_at,is_break').eq('emp_id', e.id)
+      .select('type,punch_date,punched_at,is_break,is_switch').eq('emp_id', e.id)
       .gte('punch_date', startStr).lte('punch_date', endStr)
       .order('punched_at', { ascending: true });
     if (pErr) throw pErr;
@@ -572,6 +640,7 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
       weeklyCap: company.ot_weekly_hours || 40,
       weekStartsSunday: company.week_start === 'sunday',
       breakCapMinutes: company.lunch_break_paid_minutes || 0,
+      fixedRule: fixedRuleOf(e),
     });
     // Someone with no punches at all in the period is noise on a payroll sheet; someone with an
     // unclosed punch still needs to be seen, so they stay in.
@@ -628,7 +697,7 @@ async function sendPayrollSummaries(company, startStr, endStr, result) {
 }
 
 async function sendToEmployee(emp, startStr, endStr, frequency, companyName, roundMin, breakCapMinutes) {
-  const { data: punches, error: pErr } = await supabase.from('punches').select('type,punch_date,punch_time,punched_at,site_name,is_break').eq('emp_id', emp.id).gte('punch_date', startStr).lte('punch_date', endStr).order('punched_at', {
+  const { data: punches, error: pErr } = await supabase.from('punches').select('type,punch_date,punch_time,punched_at,site_name,is_break,is_switch').eq('emp_id', emp.id).gte('punch_date', startStr).lte('punch_date', endStr).order('punched_at', {
     ascending: true
   });
   if (pErr) throw pErr;
@@ -652,7 +721,8 @@ async function sendToEmployee(emp, startStr, endStr, frequency, companyName, rou
     frequency,
     punches: punches || [],
     punchRounding: roundMin || 0,
-    breakCapMinutes: breakCapMinutes || 0
+    breakCapMinutes: breakCapMinutes || 0,
+    fixedRule: fixedRuleOf(emp)
   });
   await sendEmail(emp.email, subject, html);
 }

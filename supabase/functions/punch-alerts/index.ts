@@ -72,6 +72,55 @@ async function sendEmail(to: string, subject: string, html: string) {
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }
+/* FIXED-PAID-RUNS:BEGIN (identical copies: index.html, employee.html, supabase/functions/send-period-summary/index.ts,
+   supabase/functions/punch-alerts/index.ts; tools/fixed-hours-parity-test.mjs fails if they differ or disagree) */
+// Fixed paid time per shift, set on one employee (employees.fixed_paid_minutes from fixed_paid_from).
+// A shift is grouped the way the Activity "by shift" view groups it: an IN starts it, an OUT closes it, and an
+// OUT followed by an IN that are both breaks (or both label switches) keep it going. Every shift whose first IN
+// is dated on or after the start date is a "run". A run with its closing OUT counts exactly the fixed minutes:
+// no rounding, no paid break, whatever its real length (breaks inside are ignored). A run still open (on the
+// road, or a forgotten clock-out) counts nothing until the OUT exists. Real times stay on the punches.
+// punches: ONE employee's punches sorted by punched_at. Returns the runs and the punches they cover; every
+// punch not covered is counted by the normal rules exactly as before.
+function fixedPaidRuns(punches, rule) {
+  const minutes = rule && Number(rule.minutes), from = rule && rule.from;
+  if (!minutes || !from) return { runs: [], covered: new Set() };
+  const shifts = [];
+  let cur = null;
+  for (const p of punches || []) {
+    if (p.type === 'IN') {
+      const prev = cur && !cur.openIn ? cur.outP : null;
+      if (prev && ((prev.is_break && p.is_break) || (prev.is_switch && p.is_switch))) {
+        cur.openIn = p; cur.outP = null; cur.punches.push(p);
+      } else {
+        if (cur) shifts.push(cur);
+        cur = { inP: p, openIn: p, outP: null, punches: [p], segs: [] };
+      }
+    } else if (p.type === 'OUT' && cur && cur.openIn) {
+      cur.segs.push([cur.openIn, p]);
+      cur.outP = p; cur.openIn = null; cur.punches.push(p);
+    } else if (p.type === 'OUT') {
+      if (cur) shifts.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) shifts.push(cur);
+  const runs = [], covered = new Set();
+  for (const s of shifts) {
+    if (!(String(s.inP.punch_date || '') >= String(from))) continue;
+    const realMs = s.segs.reduce((a, g) => a + Math.max(0, new Date(g[1].punched_at).getTime() - new Date(g[0].punched_at).getTime()), 0);
+    const open = !!s.openIn;
+    runs.push({ date: s.inP.punch_date, inP: s.inP, outP: open ? null : s.outP, open,
+      paidHours: open ? 0 : minutes / 60, realHours: realMs / 3600000, segs: s.segs, punches: s.punches });
+    for (const p of s.punches) covered.add(p);
+  }
+  return { runs, covered };
+}
+function fixedRuleOf(emp) {
+  return emp && emp.fixed_paid_minutes && emp.fixed_paid_from ? { minutes: Number(emp.fixed_paid_minutes), from: String(emp.fixed_paid_from) } : null;
+}
+/* FIXED-PAID-RUNS:END */
+
 function roundMs(iso: string, mins: number): number {
   const ms = new Date(iso).getTime();
   if (!mins) return ms;
@@ -164,8 +213,8 @@ Deno.serve(async (req) => {
     const sinceIso = new Date(now - 3 * 864e5).toISOString();
     const [coRes, empRes, punchRes] = await Promise.all([
       rest('companies?select=id,name,admin_id,track_overtime,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,digest_timezone'),
-      rest('employees?active=eq.true&select=id,name,company_id,site_id'),
-      rest(`punches?punched_at=gte.${sinceIso}&select=id,emp_id,company_id,type,punch_date,punched_at&order=punched_at.asc`),
+      rest('employees?active=eq.true&select=id,name,company_id,site_id,fixed_paid_minutes,fixed_paid_from'),
+      rest(`punches?punched_at=gte.${sinceIso}&select=id,emp_id,company_id,type,punch_date,punched_at,is_break,is_switch&order=punched_at.asc`),
     ]);
     const companies = coRes.ok ? await coRes.json() : [];
     const employees = empRes.ok ? await empRes.json() : [];
@@ -198,8 +247,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    const empById: Record<string, { name: string; company_id: string; site_id: string | null }> = {};
-    for (const e of employees as Array<{ id: string; name: string; company_id: string; site_id: string | null }>) empById[e.id] = e;
+    const empById: Record<string, { name: string; company_id: string; site_id: string | null; fixed_paid_minutes?: number | null; fixed_paid_from?: string | null }> = {};
+    for (const e of employees as Array<{ id: string; name: string; company_id: string; site_id: string | null; fixed_paid_minutes?: number | null; fixed_paid_from?: string | null }>) empById[e.id] = e;
     const coById: Record<string, { name: string; admin_id: string; track_overtime: boolean; punch_rounding: number; alerts_enabled: boolean; alert_forgot_out: boolean; alert_overtime: boolean; forgot_out_hours: number; ot_daily_hours: number }> = {};
     for (const c of companies as Array<{ id: string; name: string; admin_id: string; track_overtime: boolean; punch_rounding: number; alerts_enabled: boolean; alert_forgot_out: boolean; alert_overtime: boolean; forgot_out_hours: number; ot_daily_hours: number }>) coById[c.id] = c;
 
@@ -229,11 +278,15 @@ Deno.serve(async (req) => {
       // (2) daily overtime — completed hours per day over the threshold (track_overtime only)
       if (co.track_overtime && co.alert_overtime) {
         const dayHours: Record<string, number> = {};
+        // Fixed paid time per shift: a completed run counts its fixed minutes, the same as the report.
+        const fx = fixedPaidRuns(eps, fixedRuleOf(emp));
+        for (const run of fx.runs) if (run.paidHours > 0) dayHours[run.date] = (dayHours[run.date] || 0) + run.paidHours;
+        const epsN = fx.covered.size ? eps.filter((q) => !fx.covered.has(q)) : eps;
         let i = 0;
-        while (i < eps.length) {
-          const p = eps[i];
+        while (i < epsN.length) {
+          const p = epsN[i];
           if (p.type === 'IN') {
-            const out = eps[i + 1] && eps[i + 1].type === 'OUT' ? eps[i + 1] : null;
+            const out = epsN[i + 1] && epsN[i + 1].type === 'OUT' ? epsN[i + 1] : null;
             if (out) { const hrs = (roundMs(out.punched_at, co.punch_rounding) - roundMs(p.punched_at, co.punch_rounding)) / 3600000; if (hrs > 0) dayHours[p.punch_date] = (dayHours[p.punch_date] || 0) + hrs; i += 2; } else i++;
           } else i++;
         }

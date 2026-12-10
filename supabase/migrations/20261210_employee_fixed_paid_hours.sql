@@ -58,4 +58,41 @@ $function$;
 revoke all on function public.portal_get_company_payroll(text) from public, anon, authenticated;
 grant execute on function public.portal_get_company_payroll(text) to anon, service_role;
 
+-- "My hours" must group a run the way the admin side does (a break or a label switch inside a run keeps it one
+-- run), so the portal's punch list gains is_break and is_switch. Same body as the live function read on
+-- 2026-12-10 (watch-aware session resolver, label join, order), two columns appended at the end. Side effect,
+-- intended: the portal's existing paid-break rows (which test is_break) start showing, as the admin report does.
+drop function if exists public.portal_get_punches(text, date, date);
+
+create function public.portal_get_punches(p_session text, p_from date, p_to date)
+returns table(
+  id uuid, type text, punch_date date, punch_time text, punched_at timestamp with time zone, site_name text,
+  label_id uuid, label_name text, label_color text, source text, review_flags text[], geo_note text, time_verified boolean,
+  is_break boolean, is_switch boolean
+)
+language plpgsql
+security definer
+set search_path to 'public', 'extensions'
+as $function$
+declare v_emp uuid;
+begin
+  v_emp := public._resolve_portal_session_watch(p_session);
+  if v_emp is null then return; end if;
+  return query
+  select p.id, p.type, p.punch_date, p.punch_time, p.punched_at, p.site_name,
+         w.id, w.name, w.color,
+         p.source, p.review_flags, p.geo_note, p.time_verified,
+         coalesce(p.is_break, false), coalesce(p.is_switch, false)
+  from punches p
+  left join work_labels w on w.id = p.label_id and w.company_id = p.company_id
+  where p.emp_id = v_emp
+    and p.punch_date >= p_from
+    and p.punch_date <= p_to
+  order by p.punched_at asc;
+end;
+$function$;
+
+revoke all on function public.portal_get_punches(text, date, date) from public, anon, authenticated;
+grant execute on function public.portal_get_punches(text, date, date) to anon, service_role;
+
 notify pgrst, 'reload schema';

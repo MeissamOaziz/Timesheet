@@ -691,7 +691,7 @@ const T = {
   en: {
     pageTitle: 'PunchClock Crew — Employee Portal', repeatPasswordPh: 'Repeat password',
     min8Ph: 'Min 8 characters', themeToggle: 'Toggle theme',
-    paidBreak: 'PAID BREAK', errPrefix: 'Error', emailPh: 'you@company.com',
+    paidBreak: 'PAID BREAK', fixedReal: 'Fixed · real {h}', onRun: 'On a run', errPrefix: 'Error', emailPh: 'you@company.com',
     loading: 'Loading...', loginTitle: 'Employee Portal', loginSub: 'Sign in to view your schedule and hours.',
     forgotLink:'Forgot your password?',
     fgTitle:'Reset your password', fgSub:'We will email you a 6-digit code.',
@@ -812,7 +812,7 @@ const T = {
   fr: {
     pageTitle: 'PunchClock Crew — Portail employé', repeatPasswordPh: 'Répétez le mot de passe',
     min8Ph: '8 caractères minimum', themeToggle: 'Changer le thème',
-    paidBreak: 'PAUSE PAYÉE', errPrefix: 'Erreur', emailPh: 'vous@entreprise.com',
+    paidBreak: 'PAUSE PAYÉE', fixedReal: 'Fixe · réel {h}', onRun: 'En tournée', errPrefix: 'Erreur', emailPh: 'vous@entreprise.com',
     loading: 'Chargement...', loginTitle: 'Portail employé', loginSub: 'Connectez-vous pour voir votre horaire et vos heures.',
     forgotLink:'Mot de passe oublié?',
     fgTitle:'Réinitialiser votre mot de passe', fgSub:'Nous vous enverrons un code à 6 chiffres.',
@@ -1828,6 +1828,55 @@ async function selectPeriod(idx, btn) {
   await loadPeriodData(window._empPeriods[idx]);
 }
 
+/* FIXED-PAID-RUNS:BEGIN (identical copies: index.html, employee.html, supabase/functions/send-period-summary/index.ts,
+   supabase/functions/punch-alerts/index.ts; tools/fixed-hours-parity-test.mjs fails if they differ or disagree) */
+// Fixed paid time per shift, set on one employee (employees.fixed_paid_minutes from fixed_paid_from).
+// A shift is grouped the way the Activity "by shift" view groups it: an IN starts it, an OUT closes it, and an
+// OUT followed by an IN that are both breaks (or both label switches) keep it going. Every shift whose first IN
+// is dated on or after the start date is a "run". A run with its closing OUT counts exactly the fixed minutes:
+// no rounding, no paid break, whatever its real length (breaks inside are ignored). A run still open (on the
+// road, or a forgotten clock-out) counts nothing until the OUT exists. Real times stay on the punches.
+// punches: ONE employee's punches sorted by punched_at. Returns the runs and the punches they cover; every
+// punch not covered is counted by the normal rules exactly as before.
+function fixedPaidRuns(punches, rule) {
+  const minutes = rule && Number(rule.minutes), from = rule && rule.from;
+  if (!minutes || !from) return { runs: [], covered: new Set() };
+  const shifts = [];
+  let cur = null;
+  for (const p of punches || []) {
+    if (p.type === 'IN') {
+      const prev = cur && !cur.openIn ? cur.outP : null;
+      if (prev && ((prev.is_break && p.is_break) || (prev.is_switch && p.is_switch))) {
+        cur.openIn = p; cur.outP = null; cur.punches.push(p);
+      } else {
+        if (cur) shifts.push(cur);
+        cur = { inP: p, openIn: p, outP: null, punches: [p], segs: [] };
+      }
+    } else if (p.type === 'OUT' && cur && cur.openIn) {
+      cur.segs.push([cur.openIn, p]);
+      cur.outP = p; cur.openIn = null; cur.punches.push(p);
+    } else if (p.type === 'OUT') {
+      if (cur) shifts.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) shifts.push(cur);
+  const runs = [], covered = new Set();
+  for (const s of shifts) {
+    if (!(String(s.inP.punch_date || '') >= String(from))) continue;
+    const realMs = s.segs.reduce((a, g) => a + Math.max(0, new Date(g[1].punched_at).getTime() - new Date(g[0].punched_at).getTime()), 0);
+    const open = !!s.openIn;
+    runs.push({ date: s.inP.punch_date, inP: s.inP, outP: open ? null : s.outP, open,
+      paidHours: open ? 0 : minutes / 60, realHours: realMs / 3600000, segs: s.segs, punches: s.punches });
+    for (const p of s.punches) covered.add(p);
+  }
+  return { runs, covered };
+}
+function fixedRuleOf(emp) {
+  return emp && emp.fixed_paid_minutes && emp.fixed_paid_from ? { minutes: Number(emp.fixed_paid_minutes), from: String(emp.fixed_paid_from) } : null;
+}
+/* FIXED-PAID-RUNS:END */
+
 async function loadPeriodData(period) {
   const statsEl = document.getElementById('statsRow');
   const bodyEl = document.getElementById('punchBody');
@@ -1846,7 +1895,11 @@ async function loadPeriodData(period) {
     // (e.g. 30 of a 60-minute break), so the paid portion of each break -- capped at
     // lunch_break_paid_minutes, and never more than the break actually taken -- is added back as
     // its own row, matching the admin report's same rule.
-    const punches = punchesRaw;
+    // Fixed paid time per shift (set by the employer on this employee): each completed run counts the fixed
+    // minutes whatever its real length, the same rule as the admin report and the payroll email. Its punches
+    // skip the pairing below; open runs count nothing yet.
+    const fx = fixedPaidRuns(punchesRaw, co ? { minutes: co.fixed_paid_minutes, from: co.fixed_paid_from } : null);
+    const punches = fx.covered.size ? punchesRaw.filter(p => !fx.covered.has(p)) : punchesRaw;
     const breakCapMs = (co?.lunch_break_paid_minutes || 0) * 60000;
 
     // Calculate pairs
@@ -1874,6 +1927,14 @@ async function loadPeriodData(period) {
             totalHours += paidHrs; pairCount++;
           }
         }
+      }
+      pairs.sort((p1, p2) => new Date(p1._ts) - new Date(p2._ts));
+    }
+    if (fx.runs.length) {
+      for (const run of fx.runs) {
+        pairs.push({ date: run.date, in: run.inP.punch_time, out: run.outP ? run.outP.punch_time : '—', hours: run.open ? null : run.paidHours,
+          realHours: run.realHours, isFixed: true, _ts: run.inP.punched_at, label: run.inP.label_name || '', labelColor: run.inP.label_color || '' });
+        if (!run.open) { totalHours += run.paidHours; pairCount++; }
       }
       pairs.sort((p1, p2) => new Date(p1._ts) - new Date(p2._ts));
     }
@@ -1932,6 +1993,9 @@ async function loadPeriodData(period) {
       return `<span style="display:inline-flex;align-items:center;gap:6px;font-weight:500"><span style="width:9px;height:9px;border-radius:50%;background:${col};flex:none"></span>${escHtml(p.label)}</span>`;
     };
     const breakTag = `<span style="font-size:9.5px;font-weight:700;background:rgba(124,92,191,.18);color:#7c5cbf;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle">${t('paidBreak')}</span>`;
+    const hm = (h) => { const m = Math.round((Number(h) || 0) * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+    const fixedNote = (p) => p.isFixed
+      ? `<div style="font-size:10.5px;color:var(--text3);font-family:inherit">${p.hours != null ? escHtml((t('fixedReal') || 'Fixed · real {h}').replace('{h}', hm(p.realHours))) : escHtml(t('onRun') || 'On a run')}</div>` : '';
     const cardsEl = document.getElementById('punchCards');
     if(cardsEl) cardsEl.innerHTML = pairs.map(p => `
       <div class="pcard">
@@ -1939,7 +2003,7 @@ async function loadPeriodData(period) {
         <div class="pcard-row"><span>${t('thIn')||'Clock In'}</span><span class="punch-type-in">${p.in}</span></div>
         <div class="pcard-row"><span>${t('thOut')||'Clock Out'}</span><span>${p.out !== '—' ? `<span class="punch-type-out">${p.out}</span>` : '—'}</span></div>
         ${hasLabels ? `<div class="pcard-row"><span>${t('thLabel')||'Job'}</span><span>${labelChip(p)}</span></div>` : ''}
-        <div class="pcard-row"><span>${t('thHours')||'Hours'}</span><span style="font-family:'DM Mono',monospace">${p.hours ? fmtNum(p.hours, 2) + 'h' : '—'}</span></div>
+        <div class="pcard-row"><span>${t('thHours')||'Hours'}</span><span style="font-family:'DM Mono',monospace;text-align:right">${p.hours ? fmtNum(p.hours, 2) + 'h' : '—'}${fixedNote(p)}</span></div>
       </div>`).join('');
 
     bodyEl.innerHTML = pairs.map(p => `
@@ -1948,7 +2012,7 @@ async function loadPeriodData(period) {
         <td><span class="punch-type-in">${p.in}</span></td>
         <td>${p.out !== '—' ? `<span class="punch-type-out">${p.out}</span>` : '<span style="color:var(--text3)">—</span>'}</td>
         ${hasLabels ? `<td>${labelChip(p)}</td>` : ''}
-        <td style="font-family:\'DM Mono\',monospace;font-size:12px">${p.hours ? fmtNum(p.hours, 2) + 'h' : '—'}</td>
+        <td style="font-family:\'DM Mono\',monospace;font-size:12px">${p.hours ? fmtNum(p.hours, 2) + 'h' : '—'}${fixedNote(p)}</td>
       </tr>
     `).join('');
   } catch(e) {
