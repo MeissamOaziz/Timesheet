@@ -178,7 +178,9 @@ interface WriteViolation { field: string; reason: 'tenant' | 'entitlement' | 'pl
 
 // Plan checks run in the database (one definition, public.has_paid_features and friends, shared with
 // the daily job that switches off whatever an account is no longer entitled to). They fail open: a
-// lookup that cannot be answered never blocks a customer from saving their settings.
+// lookup that cannot be answered never blocks a customer from saving their settings. Exception, on
+// purpose: setting a pay rule (employees.fixed_paid_*) fails CLOSED, because it changes payroll.
+// Do not "fix" that to match.
 async function planRpc(fn: string, args: Record<string, string>): Promise<unknown> {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -3016,6 +3018,16 @@ Deno.serve(async (req: Request) => {
     }
     // Audit the authorized admin write (kiosk inserts are intentionally not logged here).
     if (authedAdminId) logAudit(authedAdminId, 'write', table, method, filter);
+    // A pay-rule change rewrites an employee's totals since its start date, so record its new value too
+    // (the previous value is the previous pay_rule_write row for the same employee).
+    if (authedAdminId && table === 'employees' && (method === 'PATCH' || method === 'POST')) {
+      for (const r of bodyRows(body)) {
+        if ('fixed_paid_minutes' in r || 'fixed_paid_from' in r) {
+          const v = r.fixed_paid_minutes == null ? 'off' : `${Number(r.fixed_paid_minutes)}min@${String(r.fixed_paid_from).slice(0, 10)}`;
+          logAudit(authedAdminId, 'pay_rule_write', table, method, `${filter || ''} ${v}`.trim().slice(0, 500));
+        }
+      }
+    }
   }
 
   // ── Auth gate: GET on protected tables requires one of three valid paths ──
@@ -3221,6 +3233,13 @@ Deno.serve(async (req: Request) => {
     }
     // A terminal learns who works at its site, never their PIN or email: it only needs to know whether
     // each of them has one (the PIN itself is checked by kiosk_verify_pin).
+    // The pay rule (fixed paid time per shift) is never a terminal's business, strict mode or not.
+    if (table === 'employees' && kioskSiteId && !authedAdminId && Array.isArray(data)) {
+      data = data.map((e: any) => {
+        const { fixed_paid_minutes: _m, fixed_paid_from: _f, ...rest } = e;
+        return rest;
+      });
+    }
     if (table === 'employees' && kioskSiteId && !authedAdminId && kioskStrict && Array.isArray(data)) {
       data = data.map((e: any) => {
         const { pin, email, ...rest } = e;

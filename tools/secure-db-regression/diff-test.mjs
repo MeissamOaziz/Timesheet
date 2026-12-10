@@ -32,7 +32,7 @@ const T_OK = '11111111-1111-4111-8111-111111111111', T_OTHER = '11111111-1111-41
 const J_OK = '22222222-2222-4222-8222-222222222221', J_PENDING = '22222222-2222-4222-8222-222222222222', J_OTHER = '22222222-2222-4222-8222-222222222223', J_DENIED = '22222222-2222-4222-8222-222222222224';
 const PAST = new Date(Date.now() - 864e5).toISOString();
 const empRows = {
-  [E_OWN]: { id: E_OWN, name: 'Ann Lee', email: 'Ann@x.ca', company_id: 'c1', site_id: 's1', pin: '1234' },
+  [E_OWN]: { id: E_OWN, name: 'Ann Lee', email: 'Ann@x.ca', company_id: 'c1', site_id: 's1', pin: '1234', fixed_paid_minutes: 60, fixed_paid_from: '2026-12-01' },
   [E_NOMAIL]: { id: E_NOMAIL, name: 'No Mail', email: null, company_id: 'c1', site_id: 's1', pin: '2222' },
   [E_THROTTLED]: { id: E_THROTTLED, name: 'Busy Bee', email: null, company_id: 'c1', site_id: 's1', pin: '3333' },
   [E_OTHER]: { id: E_OTHER, name: 'Other Tenant', email: 'o@other.ca', company_id: 'c9', site_id: 's9', pin: '9999' },
@@ -181,6 +181,7 @@ sessions.tokWP = 'wP';
 // a5 (co-admin) follows 25 employees of its own account; a2 (manager of s1) follows one at s2, which must be pruned
 for (let i = 0; i < 25; i++) empRows['f' + i] = { id: 'f' + i, company_id: 'c1', site_id: 's1' };
 admins.wS = { id: 'wS', parent_admin_id: null, role: 'admin', status: 'active' }; sessions.tokWS = 'wS'; companiesOf.wS = ['cWS'];
+admins.wSc = { id: 'wSc', parent_admin_id: 'wS', role: 'admin', status: 'active' }; sessions.tokWSCo = 'wSc';   // co-admin of the Starter owner
 admins.wX = { id: 'wX', parent_admin_id: null, role: 'admin', status: 'suspended' };
 admins.wR = { id: 'wR', parent_admin_id: null, role: 'admin', status: 'active' }; companiesOf.wR = ['c1'];
 const MPR_W_IN = '33333333-3333-4333-8333-3333333333b1', MPR_W_IN2 = '33333333-3333-4333-8333-3333333333b2', MPR_W_OUT = '33333333-3333-4333-8333-3333333333b3';
@@ -580,6 +581,12 @@ const cases = [
   R('fixed-pay', 'Starter owner may switch it off', { table: 'employees', method: 'PATCH', filter: 'id=eq.eWS', body: { fixed_paid_minutes: null, fixed_paid_from: null }, sessionToken: 'tokWS' }, r => r.status === 200),
   R('fixed-pay', 'manager cannot set it (Growth account)', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { name: 'A', fixed_paid_minutes: 60, fixed_paid_from: '2026-12-10' }, ...mgr }, r => r.status === 403 && /managers cannot change pay rules/.test(r.body) && !r.calls.some(c => c.startsWith('PATCH'))),
   R('fixed-pay', 'manager cannot switch it off either', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { fixed_paid_minutes: null, fixed_paid_from: null }, ...mgr }, r => r.status === 403 && !r.calls.some(c => c.startsWith('PATCH'))),
+  R('fixed-pay', 'co-admin of a Growth+ owner may set it', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { fixed_paid_minutes: 60, fixed_paid_from: '2026-12-10' }, sessionToken: 'tokCoAdmin' }, r => r.status === 200),
+  R('fixed-pay', 'co-admin of a Starter owner is refused (the owner\'s plan counts)', { table: 'employees', method: 'PATCH', filter: 'id=eq.eWS', body: { fixed_paid_minutes: 60, fixed_paid_from: '2026-12-10' }, sessionToken: 'tokWSCo' }, r => r.status === 403 && !r.calls.some(c => c.startsWith('PATCH'))),
+  R('fixed-pay', 'an array with one bad row is refused whole', { table: 'employees', method: 'POST', body: [{ name: 'Ok', company_id: 'c1', site_id: 's1', pin: '1111', fixed_paid_minutes: 60, fixed_paid_from: '2026-12-10' }, { name: 'Bad', company_id: 'c1', site_id: 's1', pin: '2222', fixed_paid_minutes: 721, fixed_paid_from: '2026-12-10' }], ...own }, r => r.status === 403 && !r.calls.some(c => c.startsWith('POST /rest/v1/employees'))),
+  R('fixed-pay', 'a terminal reading its employees never gets the pay rule (strict)', { table: 'employees', method: 'GET', filter: '', kioskV: 2, kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('fixed_paid_minutes' in e) && !('fixed_paid_from' in e))),
+  R('fixed-pay', 'a terminal reading its employees never gets the pay rule (not strict)', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('fixed_paid_minutes' in e) && !('fixed_paid_from' in e))),
+  R('fixed-pay', 'the owner still reads the rule', { table: 'employees', method: 'GET', filter: `id=eq.${E_OWN}&select=id,fixed_paid_minutes,fixed_paid_from`, ...own }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.some(e => e.fixed_paid_minutes === 60)),
   R('fixed-pay', 'manager edits another field of the same employee', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { name: 'A' }, ...mgr }, r => r.status === 200),
   R('fixed-pay', 'minutes without a date refused', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { fixed_paid_minutes: 60 }, ...own }, r => r.status === 403 && /invalid value/.test(r.body) && !r.calls.some(c => c.startsWith('PATCH'))),
   R('fixed-pay', 'minutes with a null date refused', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { fixed_paid_minutes: 60, fixed_paid_from: null }, ...own }, r => r.status === 403 && !r.calls.some(c => c.startsWith('PATCH'))),

@@ -95,4 +95,38 @@ $function$;
 revoke all on function public.portal_get_punches(text, date, date) from public, anon, authenticated;
 grant execute on function public.portal_get_punches(text, date, date) to anon, service_role;
 
+-- Terminals: the kiosk bootstrap returns each employee row minus what a terminal must not see. The pay rule
+-- is not a terminal's business (co-workers could read it), so it is removed like the PIN and the email.
+-- Same signature and return type, so CREATE OR REPLACE keeps the grants; body otherwise identical to live.
+create or replace function public.get_kiosk_bootstrap_v2(p_site_id uuid)
+ returns json
+ language plpgsql
+ security definer
+ set search_path to 'public', 'extensions'
+as $function$
+declare
+  v_site sites%rowtype;
+  v_co companies%rowtype;
+  v_emps json;
+begin
+  select * into v_site from sites where id = p_site_id;
+  if v_site.id is null then
+    return json_build_object('ok', false, 'error', 'site_not_found');
+  end if;
+  select * into v_co from companies where id = v_site.company_id;
+  select coalesce(json_agg(
+           ((to_jsonb(e) - 'pin' - 'email' - 'fixed_paid_minutes' - 'fixed_paid_from')
+            || jsonb_build_object('has_pin', coalesce(e.pin, '') <> '', 'has_email', coalesce(e.email, '') <> ''))
+           order by e.name), '[]'::json)
+    into v_emps
+    from employees e
+   where e.site_id = p_site_id and e.active = true;
+  return json_build_object(
+    'ok', true,
+    'site', (to_jsonb(v_site) - 'access_code')::json,
+    'company', (to_jsonb(v_co) - 'admin_id')::json,
+    'employees', v_emps);
+end;
+$function$;
+
 notify pgrst, 'reload schema';

@@ -617,6 +617,22 @@ function buildPayrollSummaryHtml(params) {
 </table></td></tr></table></body></html>`;
 }
 
+// One employee's punches for the period, ascending, in pages: PostgREST returns at most 1000 rows per
+// request, and a driver paid per run can pass that in a month. A short page ends the loop.
+async function allPunches(cols, empId, startStr, endStr) {
+  const PAGE = 1000, out = [];
+  for (let from = 0; from < 100000; from += PAGE) {
+    const { data, error } = await supabase.from('punches').select(cols).eq('emp_id', empId)
+      .gte('punch_date', startStr).lte('punch_date', endStr)
+      .order('punched_at', { ascending: true }).order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) return { data: null, error };
+    out.push(...(data || []));
+    if (!data || data.length < PAGE) break;
+  }
+  return { data: out, error: null };
+}
+
 // Build the rows once per scope, then mail them to everyone in that scope.
 async function buildSummaryRows(company, siteId, startStr, endStr) {
   let q = supabase.from('employees').select('id,name,emp_code,site_id,fixed_paid_minutes,fixed_paid_from').eq('company_id', company.id).eq('active', true);
@@ -629,10 +645,7 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
 
   const rows = [];
   for (const e of emps || []) {
-    const { data: punches, error: pErr } = await supabase.from('punches')
-      .select('type,punch_date,punched_at,is_break,is_switch').eq('emp_id', e.id)
-      .gte('punch_date', startStr).lte('punch_date', endStr)
-      .order('punched_at', { ascending: true });
+    const { data: punches, error: pErr } = await allPunches('type,punch_date,punched_at,is_break,is_switch', e.id, startStr, endStr);
     if (pErr) throw pErr;
     const tot = totalsForPunches(punches || [], {
       roundMin: company.punch_rounding || 0,
@@ -697,9 +710,7 @@ async function sendPayrollSummaries(company, startStr, endStr, result) {
 }
 
 async function sendToEmployee(emp, startStr, endStr, frequency, companyName, roundMin, breakCapMinutes) {
-  const { data: punches, error: pErr } = await supabase.from('punches').select('type,punch_date,punch_time,punched_at,site_name,is_break,is_switch').eq('emp_id', emp.id).gte('punch_date', startStr).lte('punch_date', endStr).order('punched_at', {
-    ascending: true
-  });
+  const { data: punches, error: pErr } = await allPunches('type,punch_date,punch_time,punched_at,site_name,is_break,is_switch', emp.id, startStr, endStr);
   if (pErr) throw pErr;
   let siteName = null;
   if (emp.site_id) {

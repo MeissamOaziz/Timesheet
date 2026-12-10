@@ -6,7 +6,7 @@
 //   punch-alerts   daily overtime alert
 // Checks:
 //   1. the rule itself (fixedPaidRuns) is the same text in all four files
-//   2. with the rule on, every implementation gives the expected paid total and overtime, on Thrive-like
+//   2. with the rule on, every implementation gives the expected paid total and overtime, on realistic
 //      settings (7 h / 35 h, rounding 15, 30 paid break minutes), not the 8/40 default
 //   3. for an employee WITHOUT the rule, every implementation gives exactly what the code on origin/main gives
 // Nothing leaves this process (pages are served locally, the network is stubbed).
