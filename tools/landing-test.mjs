@@ -221,7 +221,7 @@ console.log('\n── homepage header and menu, 320 px and up ─────');
                    adminTop: Math.round((items.find(e => /onclick|Admin|Connexion/.test(e.outerHTML) && /navigate\('login'\)/.test(e.getAttribute('onclick') || '')) || { getBoundingClientRect: () => ({ top: 9999 }) }).getBoundingClientRect().top),
                    expanded: document.getElementById('landMenuBtn').getAttribute('aria-expanded'), sticky: getComputedStyle(document.querySelector('.land-sticky-cta')).display };
         });
-        ok(`${tag}: the menu opens with all ten entries fully on screen`, m.open && m.n === 10 && m.bad === 0 && m.expanded === 'true', JSON.stringify(m));
+        ok(`${tag}: the menu opens with all eleven entries fully on screen`, m.open && m.n === 11 && m.bad === 0 && m.expanded === 'true', JSON.stringify(m));
         ok(`${tag}: Admin Login is in the menu, within the first screen`, m.adminTop < 700, String(m.adminTop));
         ok(`${tag}: the bottom Start button steps aside while the menu is open`, m.sticky === 'none');
         await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);

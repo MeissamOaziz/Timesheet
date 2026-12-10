@@ -78,10 +78,12 @@ const VIDEOS = [
   {
     id: 'set-up-the-tablet',
     title: T('Set up the punch tablet', 'Configurer la tablette de pointage'),
-    sub: T('Any tablet or spare phone works', 'Toute tablette ou vieux téléphone convient'),
-    end: T('The tablet is included in every plan', 'La tablette est incluse dans tous les forfaits'),
+    sub: T('Any tablet or spare phone you already have', 'Toute tablette ou vieux téléphone que vous avez déjà'),
+    end: T('Use your own tablet as the kiosk, on every plan', 'Votre propre tablette comme kiosque, dans tous les forfaits'),
     endSub: T('Free for up to 10 employees. No card needed.', 'Gratuit jusqu’à 10 employés. Sans carte.'),
     async steps(v) {
+      // The recording runs on a local server: show the address a customer really gets.
+      await v.page.evaluate(() => { const g = window.getKioskUrl; window.getKioskUrl = (id) => g(id).replace(/^https?:\/\/[^?#]+/, 'https://www.punchclock.ca/'); });
       await v.cap(1, T('Open Sites', 'Ouvrez Sites'));                 await v.wait(700);
       await v.nav('sites');
       await v.cap(2, T('Press Kiosk Shortcut on your site', 'Touchez Raccourci kiosque sur votre site')); await v.wait(600);
@@ -97,7 +99,7 @@ const VIDEOS = [
     id: 'set-up-phone-clock-in',
     title: T('Let your team clock in from their phone', 'Laissez votre équipe pointer avec son téléphone'),
     sub: T('Nothing to install', 'Rien à installer'),
-    end: T('Included from the Starter plan', 'Inclus à partir du forfait Starter'),
+    end: T('Included from the Starter plan', 'Inclus à partir du forfait Débutant'),
     endSub: T('Try it free for 14 days. No card needed.', 'Essayez-le gratuitement pendant 14 jours. Sans carte.'),
     async steps(v) {
       await v.cap(1, T('Open Phone clock-in', 'Ouvrez Pointage par téléphone')); await v.wait(700);
@@ -147,7 +149,7 @@ const VIDEOS = [
     id: 'fix-a-missed-clock-out',
     title: T('Fix a forgotten clock-out', 'Corriger un oubli de pointage de départ'),
     sub: T('Every change is logged', 'Chaque modification est consignée'),
-    end: T('Punch corrections are on the Starter plan', 'La correction des pointages est incluse dans Starter'),
+    end: T('Punch corrections: Starter plan and up', 'Correction des pointages : forfait Débutant et plus'),
     endSub: T('Try it free for 14 days. No card needed.', 'Essayez-le gratuitement pendant 14 jours. Sans carte.'),
     async steps(v) {
       await v.cap(1, T('Open Activity', 'Ouvrez Activité'));              await v.wait(700);
@@ -169,9 +171,9 @@ const VIDEOS = [
   {
     id: 'export-payroll-hours',
     title: T('Get your payroll hours', 'Obtenir les heures de paie'),
-    sub: T('Excel, CSV or PDF', 'Excel, CSV ou PDF'),
+    sub: T('A report for each pay period', 'Un rapport par période de paie'),
     end: T('No more adding hours by hand', 'Fini le calcul des heures à la main'),
-    endSub: T('Free for up to 10 employees. No card needed.', 'Gratuit jusqu’à 10 employés. Sans carte.'),
+    endSub: T('PDF on every plan. Excel, CSV and overtime: Starter plan and up.', 'PDF dans tous les forfaits. Excel, CSV et temps supplémentaire : forfait Débutant et plus.'),
     async steps(v) {
       await v.cap(1, T('Open Reports', 'Ouvrez Rapports'));              await v.wait(700);
       await v.nav('reports');
@@ -180,9 +182,9 @@ const VIDEOS = [
       await v.cap(3, T('Press Generate', 'Touchez Générer'));              await v.wait(400);
       await v.tap('#page-reports button[onclick*="generateReport"]', 1600);   // onclick is now withBusy(this,generateReport)
       await v.scrollPage(520);
-      await v.cap(4, T('Total hours and overtime for each person', 'Heures totales et temps supplémentaire de chacun')); await v.wait(2800);
+      await v.cap(4, T('Total hours for each person', 'Les heures totales de chacun')); await v.wait(2800);
       await v.scrollPage(-2000);
-      await v.cap(5, T('Download it: Excel, CSV or PDF', 'Téléchargez-le : Excel, CSV ou PDF')); await v.wait(500);
+      await v.cap(5, T('Download it: PDF, or Excel and CSV (Starter and up)', 'Téléchargez-le : PDF, ou Excel et CSV (Débutant et plus)')); await v.wait(500);
       await v.glide('#page-reports button[onclick*="guardedExport"]'); await v.wait(1800);
     },
   },
@@ -271,6 +273,9 @@ async function record(browser, base, video, lang, fmtName) {
   rmSync(raw, { recursive: true, force: true }); mkdirSync(raw, { recursive: true });
   const ctx = await browser.newContext({ viewport: fmt.viewport, recordVideo: { dir: raw, size: fmt.size }, hasTouch: false });
   await ctx.route(u => !u.href.startsWith(base) && !/fonts\.(googleapis|gstatic)\.com/.test(u.href) && !u.href.startsWith('data:'), r => r.abort());
+  // Same time of day in every video, whenever it is recorded: 17:40 today, after the sample day's 14:00
+  // clock-outs (an evening shift change; a morning time would put today's sample punches in the future).
+  { const at = new Date(); at.setHours(17, 40, 0, 0); await ctx.clock.install({ time: at }); }
   const t0 = Date.now();
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
