@@ -34,6 +34,9 @@ const oldPaHasBug = !!OLD_PA && !OLD_PA.includes('async function restAll(');
 console.log('\n── employee portal: overtime week follows the company week start');
 const oldRoot = join(scratch, 'old'); mkdirSync(oldRoot);
 if (OLD_PORTAL) writeFileSync(join(oldRoot, 'employee.html'), OLD_PORTAL);
+const OLD_ADMIN = gitShow('index.html');
+if (OLD_ADMIN) writeFileSync(join(oldRoot, 'index.html'), OLD_ADMIN);
+const oldAdminHasBug = !!OLD_ADMIN && OLD_ADMIN.includes('monday.setDate(now.getDate() - day + 1 + offset * 7);');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.webp': 'image/webp' };
 const server = await new Promise((r) => { const s = createServer(async (q, res) => { try {
   let rel = decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'employee.html';
@@ -80,6 +83,23 @@ async function portalOT(prefix, weekStart) {
     ok('origin/main showed 0 h overtime for the Sunday-start company (the bug)', old.ot === 0, String(old.ot));
   }
 }
+// ── 3. admin schedule: "this week" on a Sunday ─────────────────────────────────────────────────────
+console.log('\n── admin schedule: the week shown on a Sunday is the current one');
+async function schedWeek(prefix, isoNow, offset = 0) {
+  const page = await browser.newPage();
+  await page.clock.setFixedTime(new Date(isoNow));
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await page.goto(URL0 + prefix + 'index.html', { waitUntil: 'load' });
+  const d = await page.evaluate((o) => schedDateStr(schedGetWeekStart(o)), offset);
+  await page.close();
+  return d;
+}
+ok('Saturday 12 Dec: week of Monday 7 Dec', (await schedWeek('', '2026-12-12T15:00:00')) === '2026-12-07');
+ok('Sunday 13 Dec: week of Monday 7 Dec (was jumping to the 14th)', (await schedWeek('', '2026-12-13T15:00:00')) === '2026-12-07');
+ok('Sunday 13 Dec, next week: Monday 14 Dec', (await schedWeek('', '2026-12-13T15:00:00', 1)) === '2026-12-14');
+ok('Monday 14 Dec: week of Monday 14 Dec', (await schedWeek('', '2026-12-14T09:00:00')) === '2026-12-14');
+if (oldAdminHasBug) ok('origin/main jumped to the next Monday on a Sunday (the bug)', (await schedWeek('__old/', '2026-12-13T15:00:00')) === '2026-12-14');
+
 await browser.close();
 server.close();
 

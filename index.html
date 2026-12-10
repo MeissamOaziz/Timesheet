@@ -18859,7 +18859,9 @@ function schedGetWeekStart(offset = 0) {
   const now = new Date();
   const day = now.getDay(); // 0=Sun
   const monday = new Date(now);
-  monday.setDate(now.getDate() - day + 1 + offset * 7);
+  // Back to this week's Monday. On a Sunday that is 6 days back: "- day + 1" used to jump FORWARD to the next
+  // Monday, so the schedule opened on Sundays showed next week as "this week".
+  monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1) + offset * 7);
   monday.setHours(0,0,0,0);
   return monday;
 }

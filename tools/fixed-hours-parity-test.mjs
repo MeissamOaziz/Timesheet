@@ -121,7 +121,15 @@ if (spsOld) {
   // midnight is paired in time order and counted on the day it started, like the admin report. The old
   // code paired day by day and dropped it. So: identical without that shift, and exactly its hours more with it.
   const noMidnight = (sc) => sc.filter((p) => p.id !== '15' && p.id !== '16');
+  // Once the fix is on the base itself (after it lands on main) old and new are the same code: then they must agree.
+  const baseHasOldPairing = (gitShow('supabase/functions/send-period-summary/index.ts') || '').includes('const byDay = {};');
   for (const sc of [scenario(BASE_DAY), scenario('2026-11-30').map((p) => ({ ...p, is_switch: undefined }))]) {
+    if (!baseHasOldPairing) {
+      const a = spsOld.totalsForPunches(sc, totOpts(0)), b = spsNew.totalsForPunches(sc, totOpts(0));
+      ok('summary without the rule = base', JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+      ok('employee email without the rule = base (same HTML)', spsOld.buildEmailHtml(emailParams(sc, 0)) === spsNew.buildEmailHtml(emailParams(sc, 0)));
+      continue;
+    }
     const a = spsOld.totalsForPunches(noMidnight(sc), totOpts(0)), b = spsNew.totalsForPunches(noMidnight(sc), totOpts(0));
     // Same hours. The open-punch warning now also counts a clock-in followed by another clock-in on the same
     // day (08:00 forgotten, 12:00-12:05 next): the old code overwrote it and reported 0; the admin report shows it.
