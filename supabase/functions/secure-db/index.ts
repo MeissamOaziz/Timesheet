@@ -174,7 +174,7 @@ async function idList(path: string): Promise<Set<string>> {
 // The two reasons need different wording: one is "that row is not yours", the other is "that
 // column is not yours to set" -- reporting an entitlement block as a tenant error would send
 // anyone debugging it looking in the wrong place.
-interface WriteViolation { field: string; reason: 'tenant' | 'entitlement' | 'plan' }
+interface WriteViolation { field: string; reason: 'tenant' | 'entitlement' | 'plan' | 'invalid' }
 
 // Plan checks run in the database (one definition, public.has_paid_features and friends, shared with
 // the daily job that switches off whatever an account is no longer entitled to). They fail open: a
@@ -308,6 +308,21 @@ async function validateWritePayload(
     if (table === 'employees' && row.arrival_prompts_enabled === true) {
       const rank = await planRpc('admin_plan_rank', { p_admin: caller.primaryAdminId });
       if (typeof rank === 'number' && rank < 2) return { field: 'arrival_prompts_enabled', reason: 'plan' };
+    }
+    // Fixed paid time per shift (per employee) is Growth-and-up. Switching it OFF (both null) is always
+    // allowed, so a downgraded account can still remove it. Shape is checked here too (the database has the
+    // same constraints): minutes 5..720 and a YYYY-MM-DD start date, both set or both null, sent together.
+    if (table === 'employees' && ('fixed_paid_minutes' in row || 'fixed_paid_from' in row)) {
+      const m = row.fixed_paid_minutes, f = row.fixed_paid_from;
+      if (!('fixed_paid_minutes' in row) || !('fixed_paid_from' in row)) return { field: 'fixed_paid_minutes', reason: 'invalid' };
+      if ((m === null) !== (f === null)) return { field: 'fixed_paid_minutes', reason: 'invalid' };
+      if (m !== null) {
+        if (typeof m !== 'number' || !Number.isInteger(m) || m < 5 || m > 720) return { field: 'fixed_paid_minutes', reason: 'invalid' };
+        if (typeof f !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f) || isNaN(Date.parse(f + 'T00:00:00Z'))
+            || new Date(f + 'T00:00:00Z').toISOString().slice(0, 10) !== f) return { field: 'fixed_paid_from', reason: 'invalid' };
+        const rank = await planRpc('admin_plan_rank', { p_admin: caller.primaryAdminId });
+        if (typeof rank !== 'number' || rank < 2) return { field: 'fixed_paid_minutes', reason: 'plan' };
+      }
     }
     if ((table === 'report_recipients' || table === 'time_off') && co &&
         (await planRpc('company_has_paid_features', { p_company: co })) === false) {
@@ -1669,6 +1684,8 @@ async function roleViolation(
     case 'employees': {
       if (!isMgr) return null;
       if (method === 'DELETE') return 'Forbidden: managers cannot delete employees';
+      // Pay rules (fixed paid time per shift) are set by the owner or a co-admin only.
+      if (rows.some(r => 'fixed_paid_minutes' in r || 'fixed_paid_from' in r)) return 'Forbidden: managers cannot change pay rules';
       const mine = await managerSiteSet(caller.adminId);
       for (const r of rows) {
         if (method === 'POST' && r.site_id === undefined) return 'Forbidden: choose one of your sites';
@@ -2936,13 +2953,16 @@ Deno.serve(async (req: Request) => {
         if (bad) {
           logAudit(authedAdminId,
             bad.reason === 'entitlement' ? 'entitlement_write_blocked'
-              : bad.reason === 'plan' ? 'plan_write_blocked' : 'cross_tenant_write_blocked',
+              : bad.reason === 'plan' ? 'plan_write_blocked'
+                : bad.reason === 'invalid' ? 'invalid_write_blocked' : 'cross_tenant_write_blocked',
             table, method, bad.field);
           return errResp(bad.reason === 'entitlement'
             ? `Forbidden: ${bad.field} cannot be changed from the app`
             : bad.reason === 'plan'
               ? `Forbidden: ${bad.field} is not included in your plan`
-              : `Forbidden: ${bad.field} does not belong to your account`, 403);
+              : bad.reason === 'invalid'
+                ? `Forbidden: ${bad.field} has an invalid value`
+                : `Forbidden: ${bad.field} does not belong to your account`, 403);
         }
       }
     } else if (
