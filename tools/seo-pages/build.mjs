@@ -104,6 +104,7 @@ const PAGES = [
           'You set a radius per site, from 10 m for a small store to 500 m for a large facility.',
           'Lenient mode (the default) lets a punch through when GPS is unavailable and shows a warning. Strict mode blocks it.',
           'Each punch records the GPS position and the distance from the site, shown as a map pin in the activity log.',
+          'Forgot to clock out before leaving a Strict site? The phone refuses the punch and offers to send the real time with a reason. You approve or deny it, and the request shows how far away the phone was.',
         ]],
         ['For crews on the road', [
           'Turn on remote clock-in and grant it to the employees who need it. They punch in from their own phone through the employee portal, and you see where each punch was made.',
@@ -129,6 +130,7 @@ const PAGES = [
           'Vous choisissez un rayon par site, de 10 m pour un petit commerce à 500 m pour un grand établissement.',
           'Le mode souple (par défaut) accepte le pointage quand le GPS est indisponible et affiche un avertissement. Le mode strict le bloque.',
           'Chaque pointage enregistre la position GPS et la distance du site, affichées sur une carte dans le journal d’activité.',
+          'Oublié de pointer avant de quitter un site en mode strict ? Le téléphone refuse le pointage et propose d’envoyer l’heure réelle avec une raison. Vous l’approuvez ou la refusez, et la demande indique à quelle distance se trouvait le téléphone.',
         ]],
         ['Pour les équipes sur la route', [
           'Activez le pointage à distance et accordez-le aux employés qui en ont besoin. Ils pointent depuis leur propre téléphone par le portail employé, et vous voyez où chaque pointage a été fait.',

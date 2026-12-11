@@ -351,6 +351,17 @@ the previous 48 hours.
   GPS pin. Do not combine Strict with an address for a roaming crew: a portal punch counts against the
   employee's assigned site, so they would be blocked anywhere else. The kiosk is not affected by Strict
   when the site has no address.
+- Refused for being outside a Strict site, then "Send my real time" (built 2026-12-11): when a live phone or portal
+  punch is refused as too far, the server writes the refusal down (distance, GPS accuracy, site radius; no coordinates).
+  The phone app and the portal offer "Send my real time": the employee enters the time they really left or arrived and a
+  reason (required). It becomes a normal missed-punch request, sent within 15 minutes of the refusal, with that evidence
+  attached; the manager approves or denies it under Missed Punch Requests in Activity (admin app: Requests), where the
+  request reads "Sent after a refused clock-out at 17:42: 37.8 km from the site (radius 150 m, GPS ±25 m)". An approved
+  punch shows the AFTER REFUSAL badge in Activity. Limits: a clock-out at most 16 h back and not before the open clock-in; a
+  clock-in at most 2 h before the refusal and after the last clock-out; one pending request per shift; the usual 5 pending
+  and 10 a day. Not offered when location is off (location is the only evidence), on Lenient sites (nothing is refused),
+  on the kiosk (it has its own PIN missed-punch report), or from the watch (it says to send it from the iPhone). Error
+  "only within 15 minutes of a refused punch": use the plain Report a missed punch form instead.
 - Plans: Free (1 site, 10 employees), Starter $19.49/month CAD (2 sites, 25 employees), Growth $39.49
   (6 sites, 60 employees), Business $79.49 (unlimited). Flat price per account, not per employee. Remote
   clock-in and geofencing are Starter-and-up features (Free previews them 14 days; see the plan table below).

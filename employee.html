@@ -484,6 +484,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     </button>
     <div class="punch-msg" id="punchMsg"></div>
     <div class="punch-error" id="punchError" style="display:none" role="alert"></div>
+    <div id="refusedPanel" style="display:none;margin-top:10px"></div>
   </div>
 
   <div class="tabs-bar">
@@ -734,6 +735,16 @@ const T = {
     mpErr_too_many: 'Too many reports today. Try again tomorrow or ask your manager.',
     mpErr_invalid_time: 'Check the time.', mpErr_not_authenticated: 'Your session ended. Sign in again.',
     toSent: 'Request sent — your manager will review it.',
+    rfOfferOut: 'You\'re outside the perimeter ({dist} from the site). Forgot to clock out when you left? Send your real time to your admin.',
+    rfOfferIn: 'You\'re outside the perimeter ({dist} from the site). Already here? Send your real arrival time to your admin.',
+    rfTime: 'Real time', rfReasonPh: 'Why? (required, e.g. forgot to clock out before leaving)', rfSend: 'Send my real time', rfCancel: 'Cancel',
+    rfSent: 'Sent. Your admin will approve or deny it.',
+    rfErr_no_refusal: 'This can only be sent within 15 minutes of a refused punch. Use “Report a missed punch” below.',
+    rfErr_reason_required: 'Write a short reason (at least 3 characters).',
+    rfErr_too_old: 'That time is too far back for this. Use “Report a missed punch” below or ask your admin.',
+    rfErr_before_clock_in: 'That time is before your clock-in.', rfErr_before_clock_out: 'That time is before your last clock-out.',
+    rfErr_not_in: 'You are not clocked in.', rfErr_already_in: 'You are already clocked in.',
+    rfErr_already_requested: 'You already sent one for this shift. It is waiting for your admin.',
     toCancel: 'Withdraw request', toCancelled: 'Request withdrawn.',
     toConfirmCancel: 'Withdraw this request?',
     toErrDates: 'Please choose both dates.', toErrOrder: 'The last day cannot be before the first day.',
@@ -855,6 +866,16 @@ const T = {
     mpErr_too_many: 'Trop de signalements aujourd\'hui. Réessayez demain ou demandez à votre gestionnaire.',
     mpErr_invalid_time: 'Vérifiez l\'heure.', mpErr_not_authenticated: 'Votre session a pris fin. Reconnectez-vous.',
     toSent: 'Demande envoyée — votre gestionnaire va la réviser.',
+    rfOfferOut: 'Vous êtes hors du périmètre (à {dist} du site). Oublié de pointer votre sortie en partant ? Envoyez votre heure réelle à votre administrateur.',
+    rfOfferIn: 'Vous êtes hors du périmètre (à {dist} du site). Déjà arrivé ? Envoyez votre heure d\'arrivée réelle à votre administrateur.',
+    rfTime: 'Heure réelle', rfReasonPh: 'Pourquoi ? (obligatoire, p. ex. oublié de pointer avant de partir)', rfSend: 'Envoyer mon heure réelle', rfCancel: 'Annuler',
+    rfSent: 'Envoyé. Votre administrateur va l\'approuver ou le refuser.',
+    rfErr_no_refusal: 'Ceci ne peut être envoyé que dans les 15 minutes suivant un pointage refusé. Utilisez « Signaler un pointage oublié » plus bas.',
+    rfErr_reason_required: 'Écrivez une courte raison (au moins 3 caractères).',
+    rfErr_too_old: 'Cette heure est trop ancienne pour ceci. Utilisez « Signaler un pointage oublié » plus bas ou demandez à votre administrateur.',
+    rfErr_before_clock_in: 'Cette heure est avant votre arrivée.', rfErr_before_clock_out: 'Cette heure est avant votre dernière sortie.',
+    rfErr_not_in: 'Vous n\'êtes pas pointé.', rfErr_already_in: 'Vous êtes déjà pointé.',
+    rfErr_already_requested: 'Vous en avez déjà envoyé un pour ce quart. Il attend votre administrateur.',
     toCancel: 'Retirer la demande', toCancelled: 'Demande retirée.',
     toConfirmCancel: 'Retirer cette demande?',
     toErrDates: 'Veuillez choisir les deux dates.', toErrOrder: 'Le dernier jour ne peut pas précéder le premier.',
@@ -1479,6 +1500,7 @@ async function doPunch() {
   label.textContent = t('punchWorking');
   document.getElementById('punchMsg').textContent = '';
   clearPunchError();
+  hideRefusedOffer();
 
   const type = _lastPunchType === 'IN' ? 'OUT' : 'IN';
   try {
@@ -1538,6 +1560,8 @@ async function doPunch() {
       const code = res.error_code || 'generic';
       const dict = T[_empLang] || T.en;
       showPunchError(dict['punchErr_' + code] || dict.punchErr_generic);
+      // Refused for distance at a strict site: offer to send the real time (the server kept the evidence).
+      if (code === 'too_far') showRefusedOffer(type, res.distance_m);
       await refreshPunchStatus();
     } else {
       // No usable answer. Ask the server what it has: the punch may well have gone through.
@@ -2157,6 +2181,80 @@ async function submitTimeOff() {
     showToast(t('toSent'), 'success');
   } catch(e) {
     showToast(t('errorSaving'), 'error');
+  }
+}
+
+// ── Outside the perimeter: send the real time (2026-12-11) ───────────────────
+// After a too_far refusal at a strict site the server has written the refusal down (distance, accuracy, radius).
+// portal_report_refused_punch files a missed-punch request with that evidence; the type and the site come from the
+// server's record, the phone only gives the time and a reason. The manager approves or denies it in Requests.
+function fmtMetres(m) {
+  if (m == null || m === '') return '?';
+  const n = Number(m);
+  if (!isFinite(n) || n < 0) return '?';
+  return n >= 1000 ? (n / 1000).toFixed(1) + ' km' : Math.round(n) + ' m';
+}
+function hideRefusedOffer() {
+  const box = document.getElementById('refusedPanel');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+function showRefusedOffer(type, distance) {
+  const box = document.getElementById('refusedPanel');
+  if (!box) return;
+  const now = new Date();
+  const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const msg = t(type === 'IN' ? 'rfOfferIn' : 'rfOfferOut').replace('{dist}', fmtMetres(distance));
+  box.innerHTML = `
+    <p style="font-size:13px;margin:0 0 8px;line-height:1.5">${escHtml(msg)}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div><label for="rfTime" style="display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px">${escHtml(t('rfTime'))}</label>
+        <input type="time" id="rfTime" class="form-input" value="${hhmm}"></div>
+      <input type="text" id="rfReason" class="form-input" maxlength="300" style="flex:2;min-width:180px" placeholder="${escHtml(t('rfReasonPh'))}">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn-secondary" id="rfSend" onclick="submitRefused()">${escHtml(t('rfSend'))}</button>
+      <button class="link-btn" type="button" onclick="hideRefusedOffer()">${escHtml(t('rfCancel'))}</button>
+    </div>`;
+  box.style.display = '';
+}
+async function submitRefused() {
+  const time = (document.getElementById('rfTime')?.value || '').slice(0, 5);
+  const reason = (document.getElementById('rfReason')?.value || '').trim();
+  if (!/^\d{2}:\d{2}$/.test(time)) { showToast(t('mpErrFields'), 'error'); return; }
+  if (reason.length < 3) { showToast(t('rfErr_reason_required'), 'error'); return; }
+  // A time later than now on the clock means yesterday (a shift that crossed midnight); the server checks the window.
+  const now = new Date();
+  const nowHm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const day = time > nowHm ? new Date(now.getTime() - 864e5) : now;
+  const date = day.toLocaleDateString('en-CA');
+  const btn = document.getElementById('rfSend');
+  if (btn) btn.disabled = true;
+  try {
+    const res = asRows(await rpc('portal_report_refused_punch',
+      { p_session: _session.token, p_date: date, p_time: time, p_reason: reason }))[0];
+    if (res && res.err) {
+      const key = ['rfErr_', 'punchErr_', 'mpErr_'].map(k => k + res.err).find(k => t(k) !== k);
+      showToast(key ? t(key) : t('errorSaving'), 'error');
+      return;
+    }
+    if (res && res.id) {
+      try {
+        const nr = await fetch(`${SUPA_URL}/functions/v1/secure-db`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': SUPA_KEY, 'Authorization': `Bearer ${SUPA_KEY}` },
+          body: JSON.stringify({ action: 'notify_request', body: { kind: 'missed_punch', request_id: res.id, mode: 'submitted', portal_token: _session.token } })
+        });
+        if (!nr.ok) console.error('refused-punch notification failed', nr.status);
+      } catch (e) { console.error('refused-punch notification error', e); }
+    }
+    hideRefusedOffer();
+    clearPunchError();
+    showToast(t('rfSent'), 'success');
+    if (document.getElementById('missed')) await renderMissed();
+  } catch (e) {
+    showToast(t('errorSaving'), 'error');
+  } finally {
+    const b = document.getElementById('rfSend'); if (b) b.disabled = false;
   }
 }
 

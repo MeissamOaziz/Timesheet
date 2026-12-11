@@ -66,6 +66,23 @@ function json(body: unknown, status = 200): Response {
 // silently killed the 9am run on 2026-08-28 — the whole drip threw before mailing anyone. The
 // client already retries it once (see _isTransientAuthFault in index.html); the server side had
 // no such guard, so a momentary skew read as "no such row" and a notification vanished.
+// A request sent after a refused punch (portal_report_refused_punch) carries the server's own record of how far the
+// phone was. Numbers only (written by the database, not by the employee); send-contact escapes the message anyway.
+function fmtMetres(m: unknown): string {
+  if (m == null || m === '') return '?';
+  const n = Number(m);
+  if (!Number.isFinite(n) || n < 0) return '?';
+  return n >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Math.round(n)} m`;
+}
+function refusedLine(mpr: Record<string, unknown>): string {
+  if (mpr.origin !== 'geofence_refused') return '';
+  const what = mpr.type === 'IN' ? 'clock-in' : 'clock-out';
+  const whatFr = mpr.type === 'IN' ? "l'entrée" : 'la sortie';
+  const d = fmtMetres(mpr.refused_distance_m), r = fmtMetres(mpr.refused_radius_m), a = fmtMetres(mpr.refused_accuracy_m);
+  return `Sent after a refused ${what}: the phone was ${d} from the site (radius ${r}, GPS accuracy ±${a}).\n` +
+    `Envoyée après un refus de ${whatFr} : le téléphone était à ${d} du site (rayon ${r}, précision GPS ±${a}).\n`;
+}
+
 function isClockSkew(text: string): boolean {
   return /PGRST303|JWT issued at future/i.test(text);
 }
@@ -259,7 +276,8 @@ Deno.serve(async (req: Request) => {
       `Type: ${typeLabel}\n` +
       `Date: ${mpr.requested_date}\n` +
       `Time: ${mpr.requested_time}\n` +
-      (mpr.reason ? `Reason: ${mpr.reason}\n` : '');
+      (mpr.reason ? `Reason: ${mpr.reason}\n` : '') +
+      refusedLine(mpr);
 
     // ---- Resolve approver emails (admin + active co-admins + site managers) ----
     const approvers = new Set<string>();
