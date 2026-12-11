@@ -11101,8 +11101,47 @@ function destroyPunchMap() {
 // ── Maps of where people punched ────────────────────────────────────────────────────────────
 // Colour says whether the punch was where it should be: green inside the geofence, orange outside, grey when the
 // phone gave no position. A filled dot is an IN, a ring is an OUT.
-const GEO_COLORS = { ok: '#22c55e', outside: '#f59e0b', unavailable: '#94a3b8', skipped: '#22c55e' };
-function geoColor(p) { return GEO_COLORS[p.geo_status] || GEO_COLORS.ok; }
+const GEO_COLORS = { ok: '#22c55e', outside: '#f59e0b', remote: '#8b5cf6', unavailable: '#94a3b8', skipped: '#22c55e' };
+// Where a phone punch stands against its site's circle. The stored geo_status is NOT enough: portal_punch saves 'ok'
+// for every punch that came with a position, inside the circle or 40 km away (a remote-enabled employee at a lenient
+// site may punch from anywhere). Decided from the measured distance and the radius, with the server's tolerance for
+// a strict site: inside when distance - GPS accuracy <= radius. Remote = today's company AND employee switches, at a
+// lenient site. The admin phone app (src/lib/geoVerdict.ts) applies the same rule; keep the two in step.
+function geoVerdict(p) {
+  if (p.geo_status === 'unavailable') return 'unavailable';
+  const site = (C.sites || []).find(s => s.id === p.site_id);
+  const d = p.geo_distance_m == null ? null : Number(p.geo_distance_m);
+  if (d == null || !Number.isFinite(d) || !site || site.geo_lat == null || site.geo_lng == null || p.geo_status === 'skipped') return 'skipped';
+  if ((p.review_flags || []).includes('outside_geofence')) return 'outside';
+  const radius = Number(site.geo_radius_m) || 25;
+  const acc = Math.max(0, Number(p.geo_accuracy_m) || 0);
+  if (d <= radius) return 'ok';
+  if (d - acc <= radius) return 'edge';
+  const e = (C.employees || []).find(x => x.id === p.emp_id);
+  const co = e && (C.companies || []).find(x => x.id === e.company_id);
+  return (e && e.remote_punch_enabled && co && co.remote_punch_enabled && !site.geo_strict) ? 'remote' : 'outside';
+}
+function geoColor(p) { const v = geoVerdict(p); return GEO_COLORS[v === 'edge' ? 'ok' : v] || GEO_COLORS.ok; }
+function geoStatusLabel(p) {
+  return {
+    ok: t('punchMap.statusOk') || 'Inside the geofence',
+    edge: t('punchMap.statusEdge') || 'At the edge of the geofence (within the phone\'s GPS accuracy)',
+    remote: t('punchMap.statusRemote') || 'Remote clock-in allowed',
+    outside: t('punchMap.statusOutside') || 'Outside the geofence',
+    unavailable: t('punchMap.statusUnavailable') || 'Location unavailable when punched',
+    skipped: t('punchMap.statusSkipped') || 'No geofence configured for this site',
+  }[geoVerdict(p)] || '—';
+}
+// 12 m, 950 m, 1.2 km, 37.8 km (French: 37,8 km).
+function geoDistText(m) {
+  const r = Math.round(Number(m));
+  if (r < 1000) return r + ' m';
+  const km = r / 1000, s = km >= 100 ? String(Math.round(km)) : km.toFixed(1);
+  return (_appLang === 'fr' ? s.replace('.', ',') : s) + ' km';
+}
+function geoDistLine(p) {
+  return p.geo_distance_m == null ? '' : (t('punchMap.distance') || 'Distance from site: {d}').replace('{d}', geoDistText(p.geo_distance_m));
+}
 function geoTypeWord(p) { return String(t(p.type === 'IN' ? 'punch.in' : 'punch.out') || p.type).replace(/^[✓✕]\s*/, ''); }
 function geoPunchMarker(p, radius) {
   const c = geoColor(p), isIn = p.type === 'IN';
@@ -11112,6 +11151,7 @@ function geoLegendHtml(withAccuracy) {
   const d = (c, ring) => `<span class="dot${ring ? ' ring' : ''}" style="background:${c};border-color:${c}"></span>`;
   return `<span>${d('#4f8ef7')}${esc(t('punchMap.site') || 'Site (registered)')}</span>` +
     `<span>${d(GEO_COLORS.ok)}${esc(t('punchMap.statusOk') || 'Inside the geofence')}</span>` +
+    `<span>${d(GEO_COLORS.remote)}${esc(t('punchMap.statusRemote') || 'Remote clock-in allowed')}</span>` +
     `<span>${d(GEO_COLORS.outside)}${esc(t('punchMap.statusOutside') || 'Outside the geofence')}</span>` +
     `<span>${d(GEO_COLORS.unavailable)}${esc(t('punchMap.statusUnavailable') || 'Location unavailable when punched')}</span>` +
     `<span>${d('#6b7280')}${esc(t('punchMap.legendIn') || 'Filled = IN')}</span>` +
@@ -11161,15 +11201,8 @@ function openPunchLocationMap(punchId) {
   if (!p || p.geo_lat == null || p.geo_lng == null) return;
   const site = C.sites.find(s => s.id === p.site_id);
 
-  const statusLabel = {
-    ok: t('punchMap.statusOk') || 'Inside the geofence',
-    outside: t('punchMap.statusOutside') || 'Outside the geofence',
-    unavailable: t('punchMap.statusUnavailable') || 'Location unavailable when punched',
-    skipped: t('punchMap.statusSkipped') || 'No geofence configured for this site',
-  }[p.geo_status] || p.geo_status || '—';
-  const distanceLine = (p.geo_distance_m != null)
-    ? (t('punchMap.distance') || 'Distance from site: {m} m').replace('{m}', Math.round(p.geo_distance_m))
-    : '';
+  const statusLabel = geoStatusLabel(p);
+  const distanceLine = geoDistLine(p);
   const acc = Number(p.geo_accuracy_m) > 0 ? Math.round(Number(p.geo_accuracy_m)) : 0;
   const accLine = acc ? (t('punchMap.accuracy') || 'GPS accuracy: ±{m} m').replace('{m}', acc) : '';
   document.getElementById('punchMapSummary').innerHTML =
@@ -11190,7 +11223,7 @@ function openPunchLocationMap(punchId) {
       bounds.push([site.geo_lat, site.geo_lng]);
       // dashed line from the site to where the punch happened, with the distance written on it
       const line = L.polyline([[site.geo_lat, site.geo_lng], [p.geo_lat, p.geo_lng]], { color: geoColor(p), weight: 2, dashArray: '6 6', opacity: 0.9 }).addTo(_punchMap);
-      if (p.geo_distance_m != null) line.bindTooltip(Math.round(p.geo_distance_m) + ' m', { permanent: true, direction: 'center', className: 'geo-dist' });
+      if (p.geo_distance_m != null) line.bindTooltip(geoDistText(p.geo_distance_m), { permanent: true, direction: 'center', className: 'geo-dist' });
     }
     if (acc) L.circle([p.geo_lat, p.geo_lng], { radius: acc, color: geoColor(p), fillColor: geoColor(p), fillOpacity: 0.1, weight: 1 }).addTo(_punchMap);
     geoPunchMarker(p, 9).addTo(_punchMap)
@@ -11210,7 +11243,7 @@ function openCrewMap() {
     .sort((a, b) => new Date(b.punched_at) - new Date(a.punched_at));
   if (!located.length) { showToast(t('crewMap.none') || 'No punches with a location in this filter. Punches made from a phone save one. Tablet punches do not.', 'info'); return; }
   const shown = located.slice(0, CREW_MAP_MAX);
-  const outside = shown.filter(p => p.geo_status === 'outside').length;
+  const outside = shown.filter(p => geoVerdict(p) === 'outside').length;
   let sum = (t('crewMap.summary') || '{n} punches with a location, {o} outside the geofence.').replace('{n}', shown.length).replace('{o}', outside);
   if (located.length > shown.length) sum += ' ' + (t('crewMap.capped') || 'Showing the latest {n}; narrow the dates or site to see the rest.').replace('{n}', CREW_MAP_MAX);
   document.getElementById('crewMapSummary').textContent = sum;
@@ -11227,9 +11260,8 @@ function openCrewMap() {
     });
     shown.slice().reverse().forEach(p => {   // oldest first, so the newest ends up on top
       const when = esc(String(p.punch_date || '') + ' ' + String(p.punch_time || '').slice(0, 5));
-      const st = { ok: t('punchMap.statusOk') || 'Inside the geofence', outside: t('punchMap.statusOutside') || 'Outside the geofence',
-        unavailable: t('punchMap.statusUnavailable') || 'Location unavailable when punched', skipped: t('punchMap.statusSkipped') || 'No geofence configured for this site' }[p.geo_status] || '';
-      const dist = p.geo_distance_m != null ? ' · ' + esc((t('punchMap.distance') || 'Distance from site: {m} m').replace('{m}', Math.round(p.geo_distance_m))) : '';
+      const st = geoStatusLabel(p);
+      const dist = p.geo_distance_m != null ? ' · ' + esc(geoDistLine(p)) : '';
       geoPunchMarker(p, 7).addTo(_crewMap).bindPopup(
         `<strong>${esc(p.emp_name || '')}</strong><br>${esc(geoTypeWord(p))} · ${when}<br><span style="color:${geoColor(p)};font-weight:600">${esc(st)}</span>${dist}`);
       bounds.push([p.geo_lat, p.geo_lng]);
@@ -20786,8 +20818,8 @@ en:{
 'activity.bulkReassignTitle':'Reassign Site','activity.bulkReassignDesc':'Move the selected punches to a different site.','activity.bulkReassignDescTail':'punches will be updated.','activity.bulkReassignConfirm':'Reassign',
 'activity.mobile':'MOBILE','activity.viewLocation':'View location','activity.break':'BREAK',
 'punchMap.title':'Punch Location','punchMap.site':'Site (registered)','punchMap.punch':'Punch location',
-'map.street':'Map','map.satellite':'Satellite','punchMap.statusOk':'Inside the geofence','punchMap.statusOutside':'Outside the geofence','punchMap.statusUnavailable':'Location unavailable when punched','punchMap.statusSkipped':'No geofence configured for this site',
-'punchMap.distance':'Distance from site: {m} m','geo.radiusHint':'50 to 100 m works for most workplaces. Phones are often 10 to 30 m off indoors, so a very small radius can turn people away who are standing at the door.','geo.radiusSmallWarn':'With Strict mode, a radius under 50 m can block people who are really on site.','punchMap.accuracy':'GPS accuracy: ±{m} m','punchMap.legendIn':'Filled = IN','punchMap.legendOut':'Ring = OUT','punchMap.legendAccuracy':'Light circle = GPS accuracy','crewMap.btn':'Map','crewMap.title':'Where punches happened','crewMap.none':'No punches with a location in this filter. Punches made from a phone save one. Tablet punches do not.','crewMap.summary':'{n} punches with a location, {o} outside the geofence.','crewMap.capped':'Showing the latest {n}; narrow the dates or site to see the rest.',
+'map.street':'Map','map.satellite':'Satellite','punchMap.statusOk':'Inside the geofence','punchMap.statusOutside':'Outside the geofence','punchMap.statusUnavailable':'Location unavailable when punched','punchMap.statusSkipped':'No geofence configured for this site','punchMap.statusEdge':'At the edge of the geofence (within the phone\'s GPS accuracy)','punchMap.statusRemote':'Remote clock-in allowed',
+'punchMap.distance':'Distance from site: {d}','geo.radiusHint':'50 to 100 m works for most workplaces. Phones are often 10 to 30 m off indoors, so a very small radius can turn people away who are standing at the door.','geo.radiusSmallWarn':'With Strict mode, a radius under 50 m can block people who are really on site.','punchMap.accuracy':'GPS accuracy: ±{m} m','punchMap.legendIn':'Filled = IN','punchMap.legendOut':'Ring = OUT','punchMap.legendAccuracy':'Light circle = GPS accuracy','crewMap.btn':'Map','crewMap.title':'Where punches happened','crewMap.none':'No punches with a location in this filter. Punches made from a phone save one. Tablet punches do not.','crewMap.summary':'{n} punches with a location, {o} outside the geofence.','crewMap.capped':'Showing the latest {n}; narrow the dates or site to see the rest.',
 'companies.title':'Companies','companies.subtitle':'Manage organizations and their payroll settings',
 'companies.new':'+ New Company',
 'sites.title':'Sites','sites.subtitle':'Manage your work locations','sites.noSites':'No sites yet. Add your first site.',
@@ -21958,8 +21990,8 @@ fr:{
 'activity.bulkReassignTitle':'Réassigner le site','activity.bulkReassignDesc':"Déplacer les pointages sélectionnés vers un autre site.",'activity.bulkReassignDescTail':"pointages seront mis à jour.",'activity.bulkReassignConfirm':"Réassigner",
 'activity.mobile':'MOBILE','activity.viewLocation':'Voir l\'emplacement','activity.break':'PAUSE',
 'punchMap.title':'Emplacement du pointage','punchMap.site':'Site (enregistré)','punchMap.punch':'Emplacement du pointage',
-'map.street':'Plan','map.satellite':'Satellite','punchMap.statusOk':'À l\'intérieur de la zone','punchMap.statusOutside':'À l\'extérieur de la zone','punchMap.statusUnavailable':'Position indisponible au moment du pointage','punchMap.statusSkipped':'Aucune zone géographique configurée pour ce site',
-'punchMap.distance':'Distance du site : {m} m','geo.radiusHint':'De 50 à 100 m convient à la plupart des lieux de travail. Un téléphone se trompe souvent de 10 à 30 m à l’intérieur : un rayon très petit peut refuser quelqu’un qui est à la porte.','geo.radiusSmallWarn':'En mode Strict, un rayon sous 50 m peut bloquer des personnes qui sont vraiment sur place.','punchMap.accuracy':'Précision GPS : ±{m} m','punchMap.legendIn':'Plein = ENTRÉE','punchMap.legendOut':'Anneau = SORTIE','punchMap.legendAccuracy':'Cercle pâle = précision GPS','crewMap.btn':'Carte','crewMap.title':'Où les pointages ont eu lieu','crewMap.none':'Aucun pointage avec position pour ce filtre. Les pointages faits par téléphone en enregistrent une. Ceux de la tablette, non.','crewMap.summary':'{n} pointages avec position, {o} hors de la zone.','crewMap.capped':'Les {n} plus récents sont affichés; réduisez les dates ou le site pour voir le reste.',
+'map.street':'Plan','map.satellite':'Satellite','punchMap.statusOk':'À l\'intérieur de la zone','punchMap.statusOutside':'À l\'extérieur de la zone','punchMap.statusUnavailable':'Position indisponible au moment du pointage','punchMap.statusSkipped':'Aucune zone géographique configurée pour ce site','punchMap.statusEdge':'En bordure de la zone (dans la marge de précision du GPS)','punchMap.statusRemote':'Pointage à distance autorisé',
+'punchMap.distance':'Distance du site : {d}','geo.radiusHint':'De 50 à 100 m convient à la plupart des lieux de travail. Un téléphone se trompe souvent de 10 à 30 m à l’intérieur : un rayon très petit peut refuser quelqu’un qui est à la porte.','geo.radiusSmallWarn':'En mode Strict, un rayon sous 50 m peut bloquer des personnes qui sont vraiment sur place.','punchMap.accuracy':'Précision GPS : ±{m} m','punchMap.legendIn':'Plein = ENTRÉE','punchMap.legendOut':'Anneau = SORTIE','punchMap.legendAccuracy':'Cercle pâle = précision GPS','crewMap.btn':'Carte','crewMap.title':'Où les pointages ont eu lieu','crewMap.none':'Aucun pointage avec position pour ce filtre. Les pointages faits par téléphone en enregistrent une. Ceux de la tablette, non.','crewMap.summary':'{n} pointages avec position, {o} hors de la zone.','crewMap.capped':'Les {n} plus récents sont affichés; réduisez les dates ou le site pour voir le reste.',
 'companies.title':'Compagnies','companies.subtitle':'Gérer les compagnies et leurs paramètres de paie',
 'companies.new':'+ Nouvelle compagnie',
 'sites.title':'Sites','sites.subtitle':'Gérer vos emplacements','sites.noSites':'Aucun site. Ajoutez votre premier site.',

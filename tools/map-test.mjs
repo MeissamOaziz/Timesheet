@@ -164,6 +164,42 @@ console.log('\n── On a phone ───────────────�
   await p.context().close();
 }
 
+console.log('\n── Honest labels: geo_status "ok" is not "inside" ──');
+// portal_punch stores 'ok' for every punch with a position, inside the circle or 40 km away. The label must come from
+// the distance, the radius and the GPS accuracy (same tolerance as the server), plus the remote switches.
+for (const lang of ['en', 'fr']) {
+  const p = await demoPage(1440, 900, lang);
+  await seed(p);
+  const id = await p.evaluate(() => {
+    const site = C.sites[0]; site.geo_strict = false; site.geo_radius_m = 25;
+    const q = C.punches.find(x => x.site_id === site.id && x.geo_status === 'ok' && x.type === 'IN');
+    Object.assign(q, { geo_distance_m: 37839, geo_accuracy_m: 12, geo_lat: 45.86, geo_lng: -73.58, review_flags: null });
+    const e = C.employees.find(x => x.id === q.emp_id); e.remote_punch_enabled = true;
+    C.companies.find(x => x.id === e.company_id).remote_punch_enabled = true;
+    return q.id;
+  });
+  const open = async () => { await p.evaluate(i => { destroyPunchMap(); openPunchLocationMap(i); }, id); await sleep(500); return p.evaluate(() => document.getElementById('punchMapSummary').innerText); };
+  let sum = await open();
+  const remoteRe = lang === 'fr' ? /Pointage à distance autorisé/ : /Remote clock-in allowed/;
+  const kmRe = lang === 'fr' ? /37,8 km/ : /37\.8 km/;
+  ok(`[${lang}] 37,839 m from a 25 m lenient site, remote allowed: "remote", never "inside"`, remoteRe.test(sum) && kmRe.test(sum) && !/Inside|intérieur/.test(sum), sum);
+  ok(`[${lang}] the remote punch has its own colour`, (await info(p)).marks.some(m => m.c === '#8b5cf6'));
+  await p.evaluate(i => { const q = C.punches.find(x => x.id === i); C.employees.find(x => x.id === q.emp_id).remote_punch_enabled = false; }, id);
+  sum = await open();
+  ok(`[${lang}] same punch, employee not allowed remote: outside`, (lang === 'fr' ? /extérieur de la zone/ : /Outside the geofence/).test(sum), sum);
+  await p.evaluate(i => { const q = C.punches.find(x => x.id === i); C.employees.find(x => x.id === q.emp_id).remote_punch_enabled = true; C.sites[0].geo_strict = true; }, id);
+  sum = await open();
+  ok(`[${lang}] a strict site never says remote`, (lang === 'fr' ? /extérieur de la zone/ : /Outside the geofence/).test(sum), sum);
+  await p.evaluate(i => Object.assign(C.punches.find(x => x.id === i), { geo_distance_m: 40, geo_accuracy_m: 20 }), id);
+  sum = await open();
+  ok(`[${lang}] 40 m from a 25 m circle with ±20 m GPS: at the edge`, (lang === 'fr' ? /En bordure de la zone/ : /At the edge of the geofence/).test(sum), sum);
+  await p.evaluate(i => Object.assign(C.punches.find(x => x.id === i), { geo_distance_m: 12, geo_accuracy_m: 5 }), id);
+  sum = await open();
+  ok(`[${lang}] 12 m: inside`, (lang === 'fr' ? /intérieur de la zone/ : /Inside the geofence/).test(sum) && /12 m/.test(sum), sum);
+  ok(`[${lang}] no page errors`, p._errs.length === 0, p._errs.join(' / '));
+  await p.context().close();
+}
+
 console.log('\n── Geofence editor and site card ─────────────────');
 {
   const p = await demoPage(1440, 900, 'en');
