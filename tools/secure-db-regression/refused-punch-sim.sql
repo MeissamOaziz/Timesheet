@@ -12,8 +12,8 @@ $$;
 
 -- portal_punch from far away (about 230 km from the site), live.
 create or replace function pg_temp.far(p_tok text, p_type text, p_site uuid, p_late interval default '0'::interval)
-returns record language sql as $$
-  select (r.ok, r.error_code, r.distance_m, r.flags)::record
+returns table(f1 boolean, f2 text, f3 double precision, f4 text[]) language sql as $$
+  select r.ok, r.error_code::text, r.distance_m::double precision, r.flags::text[]
     from public.portal_punch(p_session => p_tok, p_type => p_type, p_site_id => p_site,
            p_punch_date => ((now() - p_late) at time zone 'America/Toronto')::date,
            p_punch_time => to_char((now() - p_late) at time zone 'America/Toronto', 'HH24:MI:SS'),
@@ -65,7 +65,7 @@ begin
     public.company_has_paid_features(v_co), null);
 
   -- 1. A live too_far at a strict site is refused AND written down, without coordinates.
-  r := pg_temp.far(tok[1], 'OUT', v_strict);
+  select * into r from pg_temp.far(tok[1], 'OUT', v_strict);
   select * into v_row from audit_log a where a.event = 'geofence_refused' and a.detail->>'emp' = e[1]::text order by id desc limit 1;
   insert into t_res(name, ok, detail) values ('too_far still refused, answer unchanged',
     (r).f1 = false and (r).f2 = 'too_far' and (r).f3 > 200000, format('%s %s %s', (r).f1, (r).f2, round((r).f3::numeric)));
@@ -77,10 +77,10 @@ begin
     not (v_row.detail ? 'lat') and not (v_row.detail ? 'lng') and v_row.detail::text !~ '46\.81|71\.21', v_row.detail::text);
 
   -- 2. Nothing written for a lenient site, a late offline sync, or location off.
-  r := pg_temp.far(tok[2], 'IN', v_lenient);
+  select * into r from pg_temp.far(tok[2], 'IN', v_lenient);
   insert into t_res(name, ok, detail) values ('lenient site: punch accepted, nothing logged',
     (r).f1 and not exists (select 1 from audit_log a where a.event = 'geofence_refused' and a.detail->>'emp' = e[2]::text), (r).f2);
-  r := pg_temp.far(tok[3], 'IN', v_strict, interval '10 minutes');
+  select * into r from pg_temp.far(tok[3], 'IN', v_strict, interval '10 minutes');
   insert into t_res(name, ok, detail) values ('late sync: kept and flagged outside_geofence, nothing logged',
     (r).f1 and 'outside_geofence' = any((r).f4)
       and not exists (select 1 from audit_log a where a.event = 'geofence_refused' and a.detail->>'emp' = e[3]::text), (r).f4::text);
@@ -131,7 +131,7 @@ begin
     v_row.reason = 'Forgot <b>to</b> clock out', v_row.reason);
   select x.err into v_err from public.portal_report_refused_punch(tok[1], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('the same refusal cannot be used twice', v_err = 'no_refusal', v_err);
-  r := pg_temp.far(tok[1], 'OUT', v_strict);
+  select * into r from pg_temp.far(tok[1], 'OUT', v_strict);
   select x.err into v_err from public.portal_report_refused_punch(tok[1], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('one pending clock-out request per shift', v_err = 'already_requested', v_err);
 
@@ -181,7 +181,7 @@ begin
     cardinality((select review_flags from punches where id = v_pid)) = 1, null);
 
   -- 7. Clock-out 16 h rule (E4 clocked in 20 h ago).
-  r := pg_temp.far(tok[4], 'OUT', v_strict);
+  select * into r from pg_temp.far(tok[4], 'OUT', v_strict);
   select * into lt1 from pg_temp.lt(interval '17 hours');
   select x.err into v_err from public.portal_report_refused_punch(tok[4], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('clock-out more than 16 h back refused', v_err = 'too_old', v_err);
@@ -190,7 +190,7 @@ begin
   insert into t_res(name, ok, detail) values ('clock-out 15 h back accepted', v_err is null, v_err);
 
   -- 8. Clock-in rules (E5 clocked out 1 h ago).
-  r := pg_temp.far(tok[5], 'IN', v_strict);
+  select * into r from pg_temp.far(tok[5], 'IN', v_strict);
   select * into lt1 from pg_temp.lt(interval '3 hours');
   select x.err into v_err from public.portal_report_refused_punch(tok[5], lt1.d, lt1.t, 'GPS put me in the lot') x;
   insert into t_res(name, ok, detail) values ('clock-in more than 2 h before the refusal refused', v_err = 'too_old', v_err);
@@ -203,20 +203,20 @@ begin
     v_err is null and (select type from missed_punch_requests where id = v_id) = 'IN', v_err);
 
   -- 9. Refusal log capped at 30 an hour (E6), punch still refused.
-  for i in 1..35 loop r := pg_temp.far(tok[6], 'OUT', v_strict); end loop;
+  for i in 1..35 loop select * into r from pg_temp.far(tok[6], 'OUT', v_strict); end loop;
   select count(*) into v_n from audit_log a where a.event = 'geofence_refused' and a.detail->>'emp' = e[6]::text;
   insert into t_res(name, ok, detail) values ('refusal log capped at 30 per hour', v_n = 30 and (r).f2 = 'too_far', v_n::text);
 
   -- 10. The shared caps (E7 already has 5 pending plain requests).
   insert into missed_punch_requests(company_id, site_id, emp_id, emp_name, type, requested_date, requested_time, status)
     select v_co, v_strict, e[7], 'x', 'IN', current_date - g, '08:00', 'pending' from generate_series(1, 5) g;
-  r := pg_temp.far(tok[7], 'OUT', v_strict);
+  select * into r from pg_temp.far(tok[7], 'OUT', v_strict);
   select * into lt1 from pg_temp.lt(interval '30 minutes');
   select x.err into v_err from public.portal_report_refused_punch(tok[7], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('5 pending cap shared with plain reports', v_err = 'too_many_pending', v_err);
 
   -- 11. Remote clock-in switched off after the refusal (E8).
-  r := pg_temp.far(tok[8], 'OUT', v_strict);
+  select * into r from pg_temp.far(tok[8], 'OUT', v_strict);
   update employees set remote_punch_enabled = false where id = e[8];
   select x.err into v_err from public.portal_report_refused_punch(tok[8], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('employee remote clock-in off: refused', v_err = 'employee_not_authorized', v_err);
@@ -232,7 +232,7 @@ begin
   insert into t_res(name, ok, detail) values ('refusal older than 15 minutes refused', v_err = 'no_refusal', v_err);
 
   -- 13. A refusal at another site than the open clock-in (E3 is clocked in at the strict site).
-  r := pg_temp.far(tok[3], 'OUT', v_strict2);
+  select * into r from pg_temp.far(tok[3], 'OUT', v_strict2);
   select * into lt1 from pg_temp.lt(interval '2 minutes');
   select x.err into v_err from public.portal_report_refused_punch(tok[3], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('clock-out refusal at another site than the open clock-in refused', v_err = 'no_refusal', v_err);
