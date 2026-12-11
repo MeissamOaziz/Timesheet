@@ -17,7 +17,7 @@ const L = {
     stepsLabel: 'Steps', plan: (p) => p,
     groups: [
       { h: 'Getting started', items: ['set-up-the-tablet', 'add-an-employee', 'set-up-phone-clock-in'] },
-      { h: 'Every day', items: ['clock-in-with-a-pin', 'fix-a-missed-clock-out'] },
+      { h: 'Every day', items: ['clock-in-with-a-pin', 'fix-a-missed-clock-out', 'find-or-reset-a-pin', 'approve-time-off', 'work-labels-at-clock-in'] },
       { h: 'Payroll', items: ['export-payroll-hours'] },
     ],
     v: {
@@ -31,6 +31,12 @@ const L = {
         steps: ['Open <b>Clock In/Out</b> and pick the site.', 'Choose your name.', 'Tap <b>IN</b> (or <b>OUT</b> at the end of the shift).', 'Enter your 4-digit PIN.', 'Done: the dashboard shows it right away.'] },
       'fix-a-missed-clock-out': { t: 'Fix a forgotten clock-out', plan: 'Starter plan and up', note: 'Every change is kept in the activity log.',
         steps: ['Open <b>Activity</b>.', 'Press <b>Add Punch</b>.', 'Choose the employee who forgot.', 'Type: <b>OUT</b>, then the time they left.', 'Press <b>Add Punch</b>. The hours are right again.'] },
+      'find-or-reset-a-pin': { t: 'Forgot their PIN? See it or give a new one', plan: 'Every plan', note: 'Give a new PIN to the employee in person.',
+        steps: ['Open <b>Employees</b>.', 'To see their PIN, press <b>Show</b> next to their name.', 'To give a new one, press <b>Edit</b>.', 'Press <b>Random</b> for a new 4-digit PIN, then <b>Save</b>. The old PIN stops working.'] },
+      'approve-time-off': { t: 'Approve a time-off request', plan: 'Starter plan and up', note: 'Employees ask from the employee portal, on their phone or any browser. Nothing to install.',
+        steps: ['Open <b>Time Off</b>.', 'Requests wait at the top, under <b>Pending requests</b>.', 'Check the dates, then press <b>Approve</b> (or <b>Deny</b>).', 'The employee gets an email with your answer.'] },
+      'work-labels-at-clock-in': { t: 'Clock in on a job with work labels', plan: 'Included in Growth and Business; add-on on Starter ($14.95 a month, 14-day trial)', note: 'Your own labels: a job, a task or a client. On a phone, work labels also need phone clock-in (Starter plan and up). Excel and CSV: Starter plan and up.',
+        steps: ['On the tablet, pick your name.', 'Tap <b>IN</b> and enter your PIN.', 'Choose what you are working on.', 'In <b>Reports</b>, press <b>Generate</b>: the hours are added up by label.'] },
       'export-payroll-hours': { t: 'Get your payroll hours', plan: 'PDF on every plan; Excel and CSV: Starter plan and up', note: '',
         steps: ['Open <b>Reports</b>.', 'Choose the pay period.', 'Press <b>Generate</b> to see the total hours for each person.', 'Download it as a PDF, or as Excel or CSV (Starter plan and up).'] },
     },
@@ -47,7 +53,7 @@ const L = {
     stepsLabel: 'Étapes', plan: (p) => p,
     groups: [
       { h: 'Pour commencer', items: ['set-up-the-tablet', 'add-an-employee', 'set-up-phone-clock-in'] },
-      { h: 'Au quotidien', items: ['clock-in-with-a-pin', 'fix-a-missed-clock-out'] },
+      { h: 'Au quotidien', items: ['clock-in-with-a-pin', 'fix-a-missed-clock-out', 'find-or-reset-a-pin', 'approve-time-off', 'work-labels-at-clock-in'] },
       { h: 'La paie', items: ['export-payroll-hours'] },
     ],
     v: {
@@ -61,6 +67,12 @@ const L = {
         steps: ['Ouvrez <b>Entrée/Sortie</b> et choisissez le site.', 'Choisissez votre nom.', 'Appuyez sur <b>ENTRÉE</b> (ou <b>SORTIE</b> à la fin du quart).', 'Entrez votre NIP à 4 chiffres.', 'C’est fait : le tableau de bord l’affiche tout de suite.'] },
       'fix-a-missed-clock-out': { t: 'Corriger un oubli de pointage de départ', plan: 'Forfait Débutant et plus', note: 'Chaque modification est consignée au journal d’activité.',
         steps: ['Ouvrez <b>Activité</b>.', 'Touchez <b>Ajouter un pointage</b>.', 'Choisissez l’employé qui a oublié.', 'Type : <b>SORTIE</b>, puis l’heure de départ.', 'Touchez <b>Ajouter le pointage</b>. Les heures sont de nouveau justes.'] },
+      'find-or-reset-a-pin': { t: 'NIP oublié? Voyez-le ou donnez-en un nouveau', plan: 'Tous les forfaits', note: 'Donnez le nouveau NIP à l’employé en personne.',
+        steps: ['Ouvrez <b>Employés</b>.', 'Pour voir son NIP, touchez <b>Voir</b> à côté de son nom.', 'Pour en donner un nouveau, touchez <b>Modifier</b>.', 'Touchez <b>Aléatoire</b> pour un nouveau NIP à 4 chiffres, puis <b>Enregistrer</b>. L’ancien NIP ne fonctionne plus.'] },
+      'approve-time-off': { t: 'Approuver une demande de congé', plan: 'Forfait Débutant et plus', note: 'Les employés font leur demande dans le portail employé, sur leur téléphone ou dans tout navigateur. Rien à installer.',
+        steps: ['Ouvrez <b>Congés</b>.', 'Les demandes attendent en haut, sous <b>Demandes en attente</b>.', 'Vérifiez les dates, puis touchez <b>Approuver</b> (ou <b>Refuser</b>).', 'L’employé reçoit un courriel avec votre réponse.'] },
+      'work-labels-at-clock-in': { t: 'Pointer sur un travail avec les étiquettes', plan: 'Incluses dans Croissance et Entreprise; option sur Débutant (14,95 $ par mois, essai de 14 jours)', note: 'Vos propres étiquettes : un travail, une tâche ou un client. Sur un téléphone, il faut aussi le pointage par téléphone (forfait Débutant et plus). Excel et CSV : forfait Débutant et plus.',
+        steps: ['Sur la tablette, choisissez votre nom.', 'Touchez <b>ENTRÉE</b> et entrez votre NIP.', 'Choisissez sur quoi vous travaillez.', 'Dans <b>Rapports</b>, touchez <b>Générer</b> : les heures sont additionnées par étiquette.'] },
       'export-payroll-hours': { t: 'Obtenir les heures de paie', plan: 'PDF dans tous les forfaits; Excel et CSV : forfait Débutant et plus', note: '',
         steps: ['Ouvrez <b>Rapports</b>.', 'Choisissez la période de paie.', 'Touchez <b>Générer</b> pour voir les heures totales de chacun.', 'Téléchargez-le en PDF, ou en Excel ou CSV (forfait Débutant et plus).'] },
     },

@@ -11400,14 +11400,14 @@ async function executePunch(empId,type,isBreak,opts){
         _rememberLocalPunch(r?.[0]);
       }
       if(typeof _dcOnPunch==='function')_dcOnPunch();
-      const timeStr = now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+      const timeStr = now.toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit'});
       const geoNote = geoResult.status==='ok' ? ` · ${geoResult.distance}m` : '';
       const switchedName=((_punchLabels.find(l=>l.id===labelId))||{}).name||'';
       const msg = isSwitch
         ? `&#10003; ${esc(emp.name)} ${t('plabel.switchedTo')||'switched to'} ${esc(switchedName)} ${timeStr}`
         : isBreak
         ? (type==='OUT' ? `&#10003; ${esc(emp.name)} ${t('punch.breakStarted')||'started their break'} ${timeStr}` : `&#10003; ${esc(emp.name)} ${t('punch.breakEnded')||'ended their break'} ${timeStr}`)
-        : `&#10003; ${esc(emp.name)} clocked ${type} at ${timeStr}${geoNote}`;
+        : `&#10003; ${esc(emp.name)} ${type==='IN'?(t('punch.successIn')||'clocked IN at'):(t('punch.successOut')||'clocked OUT at')} ${timeStr}${geoNote}`;
       showPunchMsg(msg,'success');
       document.getElementById('empSelect').value='';
       refreshClockedIn();
@@ -11416,10 +11416,10 @@ async function executePunch(empId,type,isBreak,opts){
       // reply lost. Ask the server before telling anyone it failed, so a person is not sent to punch twice. A punch is
       // never re-sent from here: a kiosk punch carries no id the server could use to drop a repeat.
       if(!switchOutDone && !isSwitch && !e._raw && await kioskPunchLanded(empId,type,isBreak)){
-        const tStr=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+        const tStr=new Date().toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit'});
         showPunchMsg(isBreak
           ? (type==='OUT' ? `&#10003; ${esc(emp.name)} ${t('punch.breakStarted')||'started their break'} ${tStr}` : `&#10003; ${esc(emp.name)} ${t('punch.breakEnded')||'ended their break'} ${tStr}`)
-          : `&#10003; ${esc(emp.name)} clocked ${type} at ${tStr}`,'success');
+          : `&#10003; ${esc(emp.name)} ${type==='IN'?(t('punch.successIn')||'clocked IN at'):(t('punch.successOut')||'clocked OUT at')} ${tStr}`,'success');
         document.getElementById('empSelect').value='';
         refreshClockedIn();
         return;
@@ -11806,13 +11806,12 @@ function printPinCards(){
 }
 
 function revealPin(empId){
-  const cell=document.getElementById('pincell-'+empId);
+  const cells=document.querySelectorAll('[data-pincell="'+empId+'"]');
   const emp=(C.employees||[]).find(e=>e.id===empId);
-  if(!cell||!emp||!emp.pin) return;
-  cell.innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;letter-spacing:2px;color:var(--green)">${esc(emp.pin)}</span>`;
+  if(!cells.length||!emp||!emp.pin) return;
+  cells.forEach(cell=>cell.innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;letter-spacing:2px;color:var(--green)">${esc(emp.pin)}</span>`);
   setTimeout(()=>{
-    const c=document.getElementById('pincell-'+empId);
-    if(c) c.innerHTML=`<button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${empId}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button>`;
+    document.querySelectorAll('[data-pincell="'+empId+'"]').forEach(c=>c.innerHTML=`<button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${empId}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button>`);
   },8000);
 }
 
@@ -12316,7 +12315,7 @@ function renderEmployees(){
     // punch had no way to learn the 4 digits without opening Edit on every employee — the exact
     // point where trials stalled with employees added and zero punches.
     const pin=e.pin
-      ? `<span id="pincell-${e.id}"><button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${e.id}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button></span>`
+      ? `<span data-pincell="${e.id}"><button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${e.id}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button></span>`
       : `<span class="pill out"><svg class="ic" style="margin-right:4px"><use href="#i-warn"/></svg>${t('admin.pinNone')||'None'}</span>`;
     const emailStatus=phoneCellHtml(e);
     const avatarHtml=e.photo_url

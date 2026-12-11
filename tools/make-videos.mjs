@@ -20,6 +20,7 @@
 //   v.type(selector, text) click a field and type
 //   v.cap(n, text)         show a numbered caption (null number = plain)
 //   v.wait(ms)
+// and an optional `prep(page, lang)` that adjusts the demo data before the title card.
 // and the title/end card text lives in `title` and `end`, each as { en, fr }.
 
 import { chromium } from 'playwright';
@@ -189,6 +190,98 @@ const VIDEOS = [
     },
   },
   {
+    id: 'find-or-reset-a-pin',
+    title: T('Forgot their PIN? See it or give a new one', 'NIP oublié? Voyez-le ou donnez-en un nouveau'),
+    sub: T('From your dashboard, in seconds', 'À partir du tableau de bord, en quelques secondes'),
+    end: T('PIN clock-in on every plan', 'Pointage par NIP dans tous les forfaits'),
+    endSub: T('Kiosk mode on your own tablet. Free for up to 10 employees.', 'Mode kiosque sur votre propre tablette. Gratuit jusqu’à 10 employés.'),
+    async steps(v) {
+      await v.cap(1, T('Open Employees', 'Ouvrez Employés'));            await v.wait(700);
+      await v.nav('admin');
+      await v.cap(2, T('To see their PIN, press Show', 'Pour voir son NIP, touchez Voir')); await v.wait(600);
+      await v.tap(`#page-admin [onclick="revealPin('demo-e2')"]:visible`, 2200);
+      await v.cap(3, T('Or give them a new one: press Edit', 'Ou donnez-en un nouveau : touchez Modifier')); await v.wait(500);
+      await v.tap(`#page-admin [onclick="editEmployee('demo-e2')"]:visible`, 1100);
+      await v.cap(4, T('Press Random for a new 4-digit PIN', 'Touchez Aléatoire pour un nouveau NIP à 4 chiffres')); await v.wait(500);
+      await v.tap('#addEmpModal button[onclick="generatePin()"]', 1500);
+      await v.cap(5, T('Save', 'Enregistrer'));                           await v.wait(400);
+      await v.tap('#addEmpModal .modal-footer .btn-primary', 1500);
+      await v.cap(6, T('Give it to them in person. The old PIN stops working.', 'Donnez-le-lui en personne. L’ancien NIP ne fonctionne plus.')); await v.wait(2800);
+    },
+  },
+  {
+    id: 'approve-time-off',
+    title: T('Approve a time-off request', 'Approuver une demande de congé'),
+    sub: T('Your team asks from their phone', 'Votre équipe demande avec son téléphone'),
+    end: T('Time off: Starter plan and up', 'Congés : forfait Débutant et plus'),
+    endSub: T('Try it free for 14 days. No card needed.', 'Essayez-le gratuitement pendant 14 jours. Sans carte.'),
+    // The demo app keeps no time off: give it one waiting request (sample names only), the way a real one arrives.
+    async prep(page, lang) {
+      await page.evaluate(lang => {
+        const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+        const e = C.employees.find(e => e.name.startsWith('Sofia'));
+        const rows = [{ id: 'demo-to1', emp_id: e.id, emp_name: e.name, company_id: e.company_id, site_id: e.site_id, kind: 'vacation',
+          start_date: day(15), end_date: day(19), hours_per_day: 8, status: 'pending', reason: lang === 'fr' ? 'Voyage en famille' : 'Family trip', created_at: new Date().toISOString() }];
+        const orig = window._demoFetch;
+        window._demoFetch = (method, table, opts) => {
+          if (table !== 'time_off') return orig(method, table, opts);
+          if (method === 'GET') return Promise.resolve(rows.map(r => Object.assign({}, r)));
+          if (method === 'PATCH' && opts && opts.body) { const m = /id=eq\.([^&]+)/.exec(opts.filter || ''); const r = rows.find(r => r.id === (m && m[1])); if (r) Object.assign(r, opts.body); return Promise.resolve(r ? [r] : []); }
+          return Promise.resolve([]);
+        };
+      }, lang);
+    },
+    async steps(v) {
+      await v.cap(1, T('Open Time Off', 'Ouvrez Congés'));               await v.wait(700);
+      await v.nav('timeoff');
+      await v.wait(600);
+      await v.cap(2, T('Requests from the employee portal wait at the top', 'Les demandes du portail employé attendent en haut')); await v.wait(600);
+      await v.glide('#toPendingList > div'); await v.wait(1600);
+      await v.cap(3, T('Check the dates, then press Approve', 'Vérifiez les dates, puis touchez Approuver')); await v.wait(900);
+      await v.tap(`#toPendingList button[onclick*="'approved'"]`, 1600);
+      await v.cap(4, T('The employee gets an email with your answer', 'L’employé reçoit un courriel avec votre réponse')); await v.wait(600);
+      await v.scrollPage(400); await v.wait(2400);
+    },
+  },
+  {
+    id: 'work-labels-at-clock-in',
+    title: T('Clock in on a job with work labels', 'Pointer sur un travail avec les étiquettes'),
+    sub: T('See where the hours go', 'Voyez où vont les heures'),
+    end: T('Work labels: included in Growth and Business', 'Étiquettes de travail : incluses dans Croissance et Entreprise'),
+    endSub: T('Add-on on Starter: $14.95 a month. Try it free for 14 days.', 'Option sur Débutant : 14,95 $ par mois. Essai gratuit de 14 jours.'),
+    async prep(page, lang) {
+      await page.evaluate(lang => {
+        const fr = { Counter: 'Comptoir', Kitchen: 'Cuisine', Delivery: 'Livraison' };
+        if (lang === 'fr') (window._demoLabels || []).forEach(l => { l.name = fr[l.name] || l.name; });
+        C.companies.forEach(c => { c.punch_label_mode = 'optional'; });
+        const x = Ctx.get(); if (x && x.co) { x.co.punch_label_mode = 'optional'; Ctx.set(x); }
+      }, lang);
+    },
+    async steps(v) {
+      await v.cap(1, T('On the tablet, pick your name', 'Sur la tablette, choisissez votre nom')); await v.wait(700);
+      await v.nav('punch');
+      await v.tap('#pickerSiteGrid .pick-card', 1000);
+      const who = await v.page.evaluate(() => {
+        const site = (Ctx.get() || {}).site; const emps = C.employees.filter(e => e.active && (!site || e.site_id === site.id));
+        const last = id => (C.punches.find(x => x.emp_id === id) || {}).type;
+        const e = emps.find(e => last(e.id) !== 'IN') || emps[0];
+        return { id: e.id, pin: e.pin };
+      });
+      await v.glide('#empSelect'); await v.page.selectOption('#empSelect', who.id); await v.wait(900);
+      await v.cap(2, T('Tap IN and enter your PIN', 'Touchez ENTRÉE et entrez votre NIP')); await v.wait(400);
+      await v.tap('#page-punch .punch-btn', 800);
+      for (const d of String(who.pin)) await v.tap(`#pinModal .pin-key:text-is("${d}")`, 280, 150);
+      await v.page.waitForSelector('#punchLabelModal.open', { timeout: 4000 });
+      await v.cap(3, T('Choose what you are working on', 'Choisissez sur quoi vous travaillez')); await v.wait(1400);
+      await v.tap('#punchLabelList .plabel-tile:nth-child(2)', 1800);
+      await v.cap(4, T('Your labels: a job, a task or a client', 'Vos étiquettes : un travail, une tâche ou un client')); await v.wait(600);
+      await v.nav('reports');
+      await v.tap('#page-reports button[onclick*="generateReport"]', 1600);
+      await v.cap(5, T('The report adds up the hours by label', 'Le rapport additionne les heures par étiquette')); await v.wait(500);
+      await v.glide('#reportLabelSummary'); await v.wait(3000);
+    },
+  },
+  {
     // The product overview that software directories (GetApp, Software Advice) ask for. Plain captions, no numbers.
     id: 'product-overview',
     title: T('PunchClock Crew in one minute', 'PunchClock Crew en une minute'),
@@ -284,6 +377,7 @@ async function record(browser, base, video, lang, fmtName) {
   await page.evaluate(() => startDemo());
   // Work labels are an add-on: a plain clock-in video keeps them out of the way.
   await page.evaluate(() => { C.companies.forEach(c => { c.punch_label_mode = 'off'; }); const x = Ctx.get(); if (x && x.co) { x.co.punch_label_mode = 'off'; Ctx.set(x); } });
+  if (video.prep) await video.prep(page, lang);   // per-video sample data (demo memory only)
   await sleep(700);
   await page.evaluate(css => {
     const b = document.getElementById('demoBanner'); if (b) b.remove();
