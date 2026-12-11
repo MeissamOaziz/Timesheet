@@ -1,4 +1,4 @@
--- "Outside the perimeter? Send your real time." (owner's request 2026-12-11, plan approved "Yes, all five")
+-- "Outside the perimeter? Send your real time."
 --
 -- At a strict site, a LIVE phone/portal punch that is confidently outside the radius is refused (too_far). An
 -- employee who forgot to clock out before leaving could only wait for a manager. Now:
@@ -89,6 +89,7 @@ begin
                         || ('from_refused_punch:' || coalesce(round(new.refused_distance_m)::bigint::text, ''))::text
    where p.id = new.punch_id
      and p.emp_id = new.emp_id
+     and p.company_id = new.company_id
      and not exists (select 1 from unnest(coalesce(p.review_flags, '{}'::text[])) f where f like 'from_refused_punch%');
   return null;
 end;
@@ -108,9 +109,11 @@ do $mig$
 declare
   v_proc regprocedure := 'public.portal_punch(text,text,uuid,date,text,timestamptz,double precision,double precision,double precision,uuid,uuid,bigint,text,bigint,text,text)'::regprocedure;
   v_def text;
+  v_src_old text;
   v_old_txt text := E'        return query select false, ''too_far''::text, null::uuid, v_distance, false, null::text[], false, null::timestamptz, null::text; return;';
   v_new_txt text := E'        -- Written down by the server so the employee can send their real time with this evidence attached\n'
                  || E'        -- (portal_report_refused_punch). Distance, accuracy, radius only: no coordinates. At most 30 an hour.\n'
+                 || E'        perform pg_advisory_xact_lock(hashtextextended(''geofence_refused:'' || v_emp::text, 0));\n'
                  || E'        if (select count(*) from audit_log a where a.event = ''geofence_refused'' and a.detail->>''emp'' = v_emp::text\n'
                  || E'              and a.at > now() - interval ''1 hour'') < 30 then\n'
                  || E'          insert into audit_log(event, detail) values (''geofence_refused'', jsonb_build_object(\n'
@@ -124,11 +127,12 @@ begin
     raise exception 'portal_punch is not the expected live version; rewrite this migration against the current definition';
   end if;
   v_def := pg_get_functiondef(v_proc);
+  v_src_old := (select replace(prosrc, E'\r', '') from pg_proc where oid = v_proc);
   if (length(v_def) - length(replace(v_def, v_old_txt, ''))) / length(v_old_txt) <> 1 then
     raise exception 'expected the too_far refusal exactly once';
   end if;
   execute replace(v_def, v_old_txt, v_new_txt);
-  if (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = v_proc) <> '92c487b2ce54e8fceb6b4b9fbce4f77e' then
+  if (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = v_proc) <> md5(replace(v_src_old, v_old_txt, v_new_txt)) then
     raise exception 'portal_punch after the change is not the expected definition';
   end if;
   if has_function_privilege('authenticated', v_proc, 'execute') or not has_function_privilege('anon', v_proc, 'execute') then
@@ -196,12 +200,16 @@ begin
   end;
   if v_at > now() + interval '5 minutes' then return query select null::uuid, 'in_future'; return; end if;
 
-  select p.type, p.punched_at into v_last
+  select p.type, p.punched_at, p.site_id into v_last
     from punches p where p.emp_id = v_emp and p.punched_at <= now() + interval '5 minutes'
    order by p.punched_at desc, p.id desc limit 1;
 
   if v_type = 'OUT' then
     if v_last.type is distinct from 'IN' then return query select null::uuid, 'not_in'; return; end if;
+    -- The refusal must be at the site of the open clock-in, so the evidence and the approvers are the right ones.
+    if v_last.site_id is not null and v_last.site_id <> v_site then
+      return query select null::uuid, 'no_refusal'; return;
+    end if;
     if v_at < v_last.punched_at then return query select null::uuid, 'before_clock_in'; return; end if;
     if v_at < now() - interval '16 hours' then return query select null::uuid, 'too_old'; return; end if;
     -- One pending clock-out request per shift (an overnight shift counts once).
@@ -248,3 +256,15 @@ $$;
 revoke all on function public.portal_report_refused_punch(text, date, text, text) from public;
 revoke all on function public.portal_report_refused_punch(text, date, text, text) from authenticated;
 grant execute on function public.portal_report_refused_punch(text, date, text, text) to anon, service_role;
+
+-- 5 -- the refusal log is kept 7 days ----------------------------------------------------------------------------------
+-- Same job, same schedule (20261201_admin_watch.sql, live text), plus the refusals. A request keeps its own copy.
+select cron.alter_job(
+  (select jobid from cron.job where jobname = 'purge-expired-sessions'),
+  command := $job$
+    delete from public.admin_sessions  where expires_at < now();
+    delete from public.portal_sessions where expires_at < now();
+    delete from public.admin_watch_sessions where expires_at < now();
+    delete from public.audit_log where event in ('punch_push', 'watch_decide') and at < now() - interval '2 days';
+    delete from public.audit_log where event = 'geofence_refused' and at < now() - interval '7 days';
+  $job$);

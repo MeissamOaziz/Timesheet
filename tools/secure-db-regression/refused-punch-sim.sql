@@ -22,7 +22,7 @@ $$;
 
 do $t$
 declare
-  v_admin uuid; v_co uuid; v_strict uuid; v_lenient uuid; v_other_co uuid;
+  v_admin uuid; v_co uuid; v_strict uuid; v_lenient uuid; v_strict2 uuid; v_other_co uuid;
   e uuid[] := '{}'; v_id uuid; v_pid uuid; i int;
   tok text[] := array['dryrun-tok-1','dryrun-tok-2','dryrun-tok-3','dryrun-tok-4','dryrun-tok-5','dryrun-tok-6','dryrun-tok-7','dryrun-tok-8'];
   r record; v_err text; v_n int; v_row record; v_aid bigint; lt1 record;
@@ -34,6 +34,8 @@ begin
     values ('DryRun Strict', v_co, 45.50, -73.57, 150, true) returning id into v_strict;
   insert into sites(name, company_id, geo_lat, geo_lng, geo_radius_m, geo_strict)
     values ('DryRun Lenient', v_co, 45.50, -73.57, 150, false) returning id into v_lenient;
+  insert into sites(name, company_id, geo_lat, geo_lng, geo_radius_m, geo_strict)
+    values ('DryRun Strict 2', v_co, 45.60, -73.60, 150, true) returning id into v_strict2;
   for i in 1..8 loop
     insert into employees(name, pin, company_id, site_id, remote_punch_enabled)
       values ('DryRun E' || i, '0000', v_co, v_strict, true) returning id into v_id;
@@ -229,7 +231,15 @@ begin
   select x.err into v_err from public.portal_report_refused_punch(tok[8], lt1.d, lt1.t, 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('refusal older than 15 minutes refused', v_err = 'no_refusal', v_err);
 
-  -- 13. Grants.
+  -- 13. A refusal at another site than the open clock-in (E3 is clocked in at the strict site).
+  r := pg_temp.far(tok[3], 'OUT', v_strict2);
+  select * into lt1 from pg_temp.lt(interval '2 minutes');
+  select x.err into v_err from public.portal_report_refused_punch(tok[3], lt1.d, lt1.t, 'Forgot to clock out') x;
+  insert into t_res(name, ok, detail) values ('clock-out refusal at another site than the open clock-in refused', v_err = 'no_refusal', v_err);
+  insert into t_res(name, ok, detail) values ('purge job removes refusals after 7 days',
+    (select command from cron.job where jobname = 'purge-expired-sessions') like '%geofence_refused%7 days%', null);
+
+  -- 14. Grants.
   insert into t_res(name, ok, detail) values ('grants: anon yes, authenticated no; triggers not callable',
     has_function_privilege('anon', 'public.portal_report_refused_punch(text,date,text,text)', 'execute')
     and not has_function_privilege('authenticated', 'public.portal_report_refused_punch(text,date,text,text)', 'execute')

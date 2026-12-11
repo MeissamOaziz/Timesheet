@@ -51,6 +51,7 @@ begin
   delete from survey_invites     where admin_id = v_admin or lower(email) = lower(v_email);
   delete from email_codes        where lower(email) = lower(v_email);
   delete from audit_log          where admin_id = v_admin;
+  delete from audit_log          where event = 'geofence_refused' and detail->>'co' = any(co::text[]);
   -- Everything else hangs off the company / employee / admin and goes with them (ON DELETE CASCADE):
   -- sites, employees, portal accounts and sessions, push tokens, shifts, time off, availability, holidays,
   -- work labels, kiosk devices, missed-punch requests, report recipients, visitors, invitations, sessions.

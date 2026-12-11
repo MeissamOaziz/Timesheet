@@ -352,7 +352,8 @@ the previous 48 hours.
   employee's assigned site, so they would be blocked anywhere else. The kiosk is not affected by Strict
   when the site has no address.
 - Refused for being outside a Strict site, then "Send my real time" (built 2026-12-11): when a live phone or portal
-  punch is refused as too far, the server writes the refusal down (distance, GPS accuracy, site radius; no coordinates).
+  punch is refused as too far, the server writes the refusal down (distance, GPS accuracy, site radius; no coordinates;
+  kept 7 days, deleted with the account). The distance is what the phone reported, not proof.
   The phone app and the portal offer "Send my real time": the employee enters the time they really left or arrived and a
   reason (required). It becomes a normal missed-punch request, sent within 15 minutes of the refusal, with that evidence
   attached; the manager approves or denies it under Missed Punch Requests in Activity (admin app: Requests), where the
