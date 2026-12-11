@@ -239,7 +239,7 @@ function makeFetch() {
         { site_id: 's1', site_name: 'Alpha', employee_id: 'e1', name: 'A', since: '2026-11-28T12:00:00Z' },
         { site_id: 's1', site_name: 'Alpha', employee_id: 'e3', name: 'C', since: '2026-11-28T11:00:00Z' }]);
       if (p.name === 'rpc/admin_issue_watch_session') { let b = {}; try { b = JSON.parse(init.body); } catch { } return j([{ result: b.p_session === 'tokMgrNoSites' ? 'rate_limited' : 'ok', watch_token: 'f'.repeat(64), watch_expires_at: FUTURE }]); }
-      if (p.name === 'rpc/admin_watch_status') return j([{ label: 'Apple Watch', created_at: PAST, last_used_at: null }]);
+      if (p.name === 'rpc/admin_watch_status') return j([{ label: 'Apple Watch', created_at: PAST, last_used_at: null, this_phone: true }]);
       if (p.name === 'rpc/admin_watch_signout') return j(1);
       if (p.name === 'rpc/admin_watch_approve_missed') return j('done');
       return j({ ok: true });
@@ -1205,9 +1205,21 @@ const cases = [
   R('watch', 'phone: a Free account may not (402 plan)', { action: 'watch_issue', ...other }, r => r.status === 402 && r.obj?.error === 'plan' && !r.calls.some(c => /admin_issue_watch_session/.test(c))),
   R('watch', 'phone: the super admin may not', { action: 'watch_issue', ...sup }, r => r.status === 403 && !r.calls.some(c => /admin_issue_watch_session/.test(c))),
   R('watch', 'phone: over 10 hand-overs an hour (429)', { action: 'watch_issue', sessionToken: 'tokMgrNoSites' }, r => r.status === 429 && r.obj?.error === 'rate_limited' && !('token' in (r.obj || {}))),
-  R('watch', 'phone: watch status', { action: 'watch_status', ...own }, r => r.status === 200 && r.obj?.connected === true && r.obj.label === 'Apple Watch' && Object.keys(r.obj).sort().join() === 'connected,created_at,label,last_used_at,ok'),
-  R('watch', 'phone: signs the watch out', { action: 'watch_signout', ...own },
-    r => { const c = r.calls.find(x => x.startsWith('POST /rest/v1/rpc/admin_watch_signout')); return r.status === 200 && !!c && JSON.parse(c.slice(c.indexOf(' {') + 1)).p_phone_session === 'tokOwner' && JSON.parse(c.slice(c.indexOf(' {') + 1)).p_watch_token === null; }),
+  R('watch', 'phone: watch status', { action: 'watch_status', ...own }, r => r.status === 200 && r.obj?.connected === true && r.obj.label === 'Apple Watch' && Object.keys(r.obj).sort().join() === 'connected,created_at,label,last_used_at,ok,this_phone' && r.obj.this_phone === true),
+  // One watch per admin (2026-12-11). The app's "Sign out the watch" calls watch_signout_all: every watch of the
+  // signed-in admin, and only theirs. The phone's watch_signout (logout, kiosk) stays scoped to its own session.
+  R('watch', 'one-watch: logout/kiosk sign-out stays scoped to this phone session', { action: 'watch_signout', ...own },
+    r => { const c = r.calls.find(x => x.startsWith('POST /rest/v1/rpc/admin_watch_signout')); return r.status === 200 && !!c && JSON.parse(c.slice(c.indexOf(' {') + 1)).p_phone_session === 'tokOwner' && JSON.parse(c.slice(c.indexOf(' {') + 1)).p_watch_token === null && !r.calls.some(x => /DELETE \/rest\/v1\/admin_watch_sessions/.test(x)); }),
+  R('watch', 'one-watch: an admin id in the body never reaches another admin\'s watch', { action: 'watch_signout_all', body: { admin_id: 'b1', adminId: 'b1', sessionId: 'b1' }, sessionId: 'b1', ...own },
+    r => r.status === 200 && r.calls.some(c => c.startsWith('DELETE /rest/v1/admin_watch_sessions?admin_id=eq.a1&')) && !r.calls.some(c => c.includes('b1'))),
+  R('watch', 'one-watch: admin B signing out never touches admin A', { action: 'watch_signout_all', sessionId: 'a1', body: { admin_id: 'a1' }, ...other },
+    r => r.status === 200 && r.calls.some(c => c.startsWith('DELETE /rest/v1/admin_watch_sessions?admin_id=eq.b1&')) && !r.calls.some(c => /admin_id=eq\.a1|a1&|\(a1/.test(c))),
+  R('watch', 'one-watch: a manager signs out only their own watch, not the owner\'s', { action: 'watch_signout_all', body: { admin_id: 'a1' }, ...mgr },
+    r => r.status === 200 && r.calls.some(c => c.startsWith('DELETE /rest/v1/admin_watch_sessions?admin_id=eq.a2&')) && !r.calls.some(c => c.includes('admin_id=eq.a1'))),
+  R('watch', 'one-watch: no session, nothing is signed out', { action: 'watch_signout_all', body: { admin_id: 'a1' } }, r => r.status === 401 && !r.calls.some(c => /admin_watch_sessions|admin_watch_signout/.test(c))),
+  R('watch', 'one-watch: an expired session signs nothing out', { action: 'watch_signout_all', sessionToken: 'tokExpired' }, r => r.status === 401 && !r.calls.some(c => /admin_watch_sessions|admin_watch_signout/.test(c))),
+  R('watch', 'one-watch: connecting asks the database to replace the watch for the session\'s own admin only (no admin id is sent)', { action: 'watch_issue', body: { admin_id: 'b1', label: 'Apple Watch' }, ...own },
+    r => { const c = r.calls.find(x => x.startsWith('POST /rest/v1/rpc/admin_issue_watch_session')); if (!c) return false; const a = JSON.parse(c.slice(c.indexOf(' {') + 1)); return r.status === 200 && Object.keys(a).sort().join() === 'p_label,p_session' && a.p_session === 'tokOwner'; }),
   R('watch', 'phone: follows, Growth and up', { action: 'follows_get', ...own }, r => r.status === 200 && r.obj?.allowed === true && r.obj.max === 25 && JSON.stringify(r.obj.employee_ids) === JSON.stringify([E_OWN])),
   R('watch', 'phone: follows on Starter are refused (402 plan)', { action: 'follows_get', sessionToken: 'tokWS' }, r => r.status === 402 && r.obj?.error === 'plan' && !r.calls.some(c => /admin_punch_follows/.test(c))),
   R('watch', 'phone: a Starter account may not connect a watch (402 plan)', { action: 'watch_issue', sessionToken: 'tokWS' }, r => r.status === 402 && r.obj?.error === 'plan' && !r.calls.some(c => /admin_issue_watch_session/.test(c))),

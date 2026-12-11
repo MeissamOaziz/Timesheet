@@ -2208,7 +2208,11 @@ function zonedTimeToUtcIso(date: string, time: string, tz: string): string | nul
 // ── Admin Apple Watch (2026-11-28) ─────────────────────────────────────────────────────────────
 // Contract: admin-watch-api-contract.md (owner's notes); design: watch-security-design.md, Feature 2.
 // The watch has its OWN token (admin_watch_sessions, a child of one phone session, hashed, 30 days at most), minted only
-// by the phone action watch_issue. A request carrying a watchToken reaches the four WATCH_ACTIONS and nothing else: no
+// by the phone action watch_issue. ONE watch per admin (owner, 2026-12-11): watch_issue ends every earlier watch of the
+// admin in the same transaction (admin_issue_watch_session, migration 20261213_admin_one_watch). The app's single
+// "Sign out the watch" button calls watch_signout_all (every watch of the admin, whichever phone connected it). The
+// phone's watch_signout stays scoped to THIS phone session: the app calls it on every logout and when a device becomes
+// a kiosk, and signing out of a tablet must not end the watch on the owner's wrist. A request carrying a watchToken reaches the four WATCH_ACTIONS and nothing else: no
 // table route, no other action, never together with a sessionToken or a kiosk id. Role, status and plan are read again
 // on every call, so a removed manager or a downgraded account loses the watch at once. Managers only ever see and decide
 // what is at their own sites. Phone actions (sessionToken): watch_issue, watch_status, watch_signout, follows_get,
@@ -2497,7 +2501,9 @@ async function watchPhoneAction(action: string, caller: Caller | null, sessionTo
     if ((await rpcValue('admin_watch_signout', { p_watch_token: null, p_phone_session: sessionToken })) === null) return watchNo('Service unavailable', 503);
     return jsonResp({ ok: true });
   }
-  // Every watch of this admin, whichever phone session issued it. Any plan, any role: ending access is never refused.
+  // "Sign out the watch" (and, in older app versions, "Sign out all my watches"): every watch of THIS admin, whichever
+  // phone session issued it. The admin comes from the server-checked session (caller), never from the body.
+  // Any plan, any role: ending access is never refused.
   if (action === 'watch_signout_all') {
     if (!TOKEN_RE.test(caller.adminId)) return watchNo('Unauthorized', 401);
     const del = await svcWrite('DELETE', `admin_watch_sessions?admin_id=eq.${caller.adminId}&select=admin_id`, undefined, true);
@@ -2529,8 +2535,10 @@ async function watchPhoneAction(action: string, caller: Caller | null, sessionTo
   if (action === 'watch_status') {
     const rows = await rpcRows('admin_watch_status', { p_session: sessionToken });
     if (rows === null) return watchNo('Could not read the watch status', 503);
+    // The admin's one watch, whichever phone connected it; this_phone = it was connected from this phone session (the app
+    // only refreshes a watch by itself when it is its own, so two phones never take the watch from each other).
     const w = rows[0];
-    return jsonResp({ ok: true, connected: !!w, label: w?.label ?? null, created_at: w?.created_at ?? null, last_used_at: w?.last_used_at ?? null });
+    return jsonResp({ ok: true, connected: !!w, label: w?.label ?? null, created_at: w?.created_at ?? null, last_used_at: w?.last_used_at ?? null, this_phone: w?.this_phone === true });
   }
 
   const sc = await watchScope(c);
