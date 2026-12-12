@@ -242,9 +242,10 @@ the previous 48 hours.
 - Emails the person gets: two-step set up, a method removed, a recovery code used, locked, reset by the owner.
 - The AI apps page (connect.html) asks for the second step too. An account that must still set it up is sent to
   punchclock.ca first.
-- The phone apps (PunchClock Crew Admin) cannot ask for the second step yet. Until the next app build, an account with
-  two-step on cannot sign in to the Admin app and sees "wrong email or password". Tell the owner before requiring it
-  if admins use the app. Planned for the next build.
+- The Admin phone app (PunchClock Crew Admin) asks for the second step after the password: an authenticator code,
+  or a recovery code. Setting two-step up, and passkeys, work only on punchclock.ca; a passkey-only account is told to
+  add an authenticator app there. An account that must still set it up is sent to the website. Leaving kiosk mode
+  on a tablet asks for the second step too.
 - Old pages open in a browser tab (cached) show "wrong email or password" for such an account: reload the page.
 - Where it is written for customers: FAQ "What is two-step sign-in?", the help centre (Security), the pricing card
   (Starter), the privacy policy (sections 1 and 3).
