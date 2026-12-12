@@ -18562,11 +18562,14 @@ async function init(){
     updateNav();
     showLanding();
     // ?signup=1 opens the sign-up form directly (links from the topic pages under /fr/ and /en/ use it).
+    // ?login=1 opens the admin sign-in form directly (the admin phone app links here, never to the pricing landing).
     try{
-      if(new URLSearchParams(window.location.search).get('signup')==='1'){
+      const _qp=new URLSearchParams(window.location.search);
+      const _direct=_qp.get('signup')==='1'?'register':(_qp.get('login')==='1'?'login':null);
+      if(_direct){
         const _sl=getUrlLang();
         window.history.replaceState({},'',window.location.pathname+(_sl?'?lang='+_sl:''));
-        hideLanding(); navigate('register');
+        hideLanding(); navigate(_direct);
       }
     }catch(_){}
     return;
