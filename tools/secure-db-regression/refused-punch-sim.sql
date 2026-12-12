@@ -103,7 +103,7 @@ begin
   insert into t_res(name, ok, detail) values ('empty session refused', v_err = 'not_authenticated', v_err);
   select x.err into v_err from public.portal_report_refused_punch(tok[1], lt1.d, lt1.t, '') x;
   insert into t_res(name, ok, detail) values ('empty reason refused', v_err = 'reason_required', v_err);
-  select x.err into v_err from public.portal_report_refused_punch(tok[1], lt1.d, lt1.t, E'a\u0001b') x;
+  select x.err into v_err from public.portal_report_refused_punch(tok[1], lt1.d, lt1.t, E' a\u0001 ') x;
   insert into t_res(name, ok, detail) values ('2-character reason refused', v_err = 'reason_required', v_err);
   select x.err into v_err from public.portal_report_refused_punch(tok[1], lt1.d, '25:00', 'Forgot to clock out') x;
   insert into t_res(name, ok, detail) values ('bad time refused', v_err = 'invalid_time', v_err);
@@ -169,6 +169,9 @@ begin
   perform set_config('pc.refused_punch_write', 'off', true);
 
   -- 6. Approval puts the badge on the punch (as the web, the admin app and the watch approve: insert, then update).
+  if v_id is null then
+    insert into t_res(name, ok, detail) values ('approval badge (skipped: no request to approve)', false, null);
+  else
   insert into punches(emp_id, emp_name, company_id, site_id, type, punch_date, punch_time, punched_at, is_manual, source)
     values (e[1], 'DryRun', v_co, v_strict, 'OUT', v_row.requested_date, v_row.requested_time::text,
             (v_row.requested_date + v_row.requested_time) at time zone 'America/Toronto', true, 'admin') returning id into v_pid;
@@ -179,6 +182,7 @@ begin
   update missed_punch_requests set reviewed_at = now() where id = v_id;
   insert into t_res(name, ok, detail) values ('badge added once',
     cardinality((select review_flags from punches where id = v_pid)) = 1, null);
+  end if;
 
   -- 7. Clock-out 16 h rule (E4 clocked in 20 h ago).
   select * into r from pg_temp.far(tok[4], 'OUT', v_strict);
