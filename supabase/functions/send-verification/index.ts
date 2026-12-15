@@ -164,11 +164,11 @@ function buildEmployeeInviteHtml(empName, portalUrl, lang, companyName, logoUrl)
   const features = isFr ? [
     `🗓️ Consulter votre horaire de quarts à venir`,
     `📊 Voir vos rapports d'heures et pointages`,
-    `🚫 Indiquer vos jours et heures d'indisponibilité`
+    `🌴 Faire une demande de congé`
   ] : [
     `🗓️ View your upcoming shift schedule`,
     `📊 See your hours reports and punch records`,
-    `🚫 Set your days/times when you're not available to work`
+    `🌴 Request time off`
   ];
   const cta = isFr ? `Activer mon compte →` : `Activate my account →`;
   const expiry = isFr ? `Ce lien expire dans 48 heures.` : `This link expires in 48 hours.`;

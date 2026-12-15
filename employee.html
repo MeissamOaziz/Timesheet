@@ -34,7 +34,7 @@ if (window.top !== window.self) {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" href="/favicon.ico" sizes="any">
-<meta name="description" content="PunchClock Crew employee portal — view your schedules, hours reports, and manage your availability.">
+<meta name="description" content="PunchClock Crew employee portal — view your schedules and hours, and request time off.">
 <meta name="robots" content="noindex, nofollow">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -491,7 +491,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     <button class="tab-btn active" onclick="showTab('schedule')" id="tabSchedule"><svg class="ic"><use href="#i-calendar"/></svg> <span id="tabSchedLabel">Schedule</span></button>
     <button class="tab-btn" onclick="showTab('team')" id="tabTeam"><svg class="ic"><use href="#i-users"/></svg> <span id="tabTeamLabel">Team Schedule</span></button>
     <button class="tab-btn" onclick="showTab('reports')" id="tabReports"><svg class="ic"><use href="#i-bar-chart"/></svg> <span id="tabReportsLabel">My Hours</span></button>
-    <button class="tab-btn" onclick="showTab('availability')" id="tabAvail"><svg class="ic"><use href="#i-ban"/></svg> <span id="tabAvailLabel">Availability</span></button>
+    <button class="tab-btn" onclick="showTab('availability')" id="tabAvail" style="display:none"><svg class="ic"><use href="#i-ban"/></svg> <span id="tabAvailLabel">Availability</span></button>
     <button class="tab-btn" onclick="showTab('timeoff')" id="tabTimeOff"><svg class="ic"><use href="#i-sun"/></svg> <span id="tabTimeOffLabel">Time Off</span></button>
   </div>
 
@@ -1342,7 +1342,7 @@ function showPortal() {
   } else {
     showTab('schedule');
   }
-  loadAvailability();
+  checkAvailabilityAllowed();
   initPunchBar();
 }
 
@@ -2354,6 +2354,16 @@ async function cancelTimeOff(id) {
   }
 }
 
+// The section is there only when the employer turned it on (companies.employee_availability_enabled). The server
+// refuses the changes anyway; any doubt (older server, no answer) keeps it hidden.
+async function checkAvailabilityAllowed() {
+  let on = false;
+  try { on = (await rpc('portal_availability_allowed', { p_session: _session.token })) === true; } catch(e) {}
+  const btn = document.getElementById('tabAvail');
+  btn.style.display = on ? '' : 'none';
+  if (!on && btn.classList.contains('active')) showTab('schedule');
+}
+
 async function loadAvailability() {
   try {
     _availability = asRows(await rpc('portal_get_availability', { p_session: _session.token }));
@@ -2394,6 +2404,7 @@ async function toggleDayAvail(dayIdx, el) {
     showToast(t('savedOk'), 'success');
   } catch(e) {
     showToast(t('errorSaving'), 'error');
+    checkAvailabilityAllowed();
   }
 }
 
@@ -2437,6 +2448,7 @@ async function addSpecificDate() {
     showToast(t('savedOk'), 'success');
   } catch(e) {
     showToast(t('errorSaving'), 'error');
+    checkAvailabilityAllowed();
   }
 }
 
@@ -2448,6 +2460,7 @@ async function removeSpecificDate(id) {
     showToast(t('savedOk'), 'success');
   } catch(e) {
     showToast(t('errorSaving'), 'error');
+    checkAvailabilityAllowed();
   }
 }
 

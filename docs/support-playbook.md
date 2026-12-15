@@ -153,6 +153,19 @@ the previous 48 hours.
   be used in one account. (Recruiting-agency prospect, 2026-11-16: three kiosk-only replies in a row missed
   what they were really asking.)
 
+## Employee availability is a switch, off by default (since 2026-12-15)
+
+- Employees used to be able to mark days they cannot work in the portal and the app, without approval. Now they see
+  the Availability section only if the company turned on "Employees can set their availability" (Settings, Managers
+  and alerts; in the admin app: Settings). Off by default, on every plan. Owners and co-admins can change it.
+- "My employees lost the Availability tab" / "I can't set my availability": the switch is off. An owner or co-admin
+  turns it on; the employee opens the page again (the app: opens the Schedule tab again).
+- "My full-time staff block their own days": leave it off. They use Time Off, which a manager approves or denies.
+- Nothing was deleted. Days marked earlier still show on the schedule, and a manager adds or removes them in the
+  employee's profile (Employees, edit, Availability) whether the switch is on or off.
+- An app version that has not updated yet may still show the section while the switch is off. Changes there are
+  refused with an error; closing and reopening the app picks up the update.
+
 ## Wrong hours on a phone punch (clinic customer, 2026-10-14)
 
 - Symptom: a day shows about 23 hours instead of about 1 hour.

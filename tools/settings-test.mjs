@@ -47,7 +47,7 @@ const SEC_FIELDS = {
   company: ['companyName', 'companyAddress', 'companyPhone', 'companyIndustry', 'companyDesc', 'logoFileInput'],
   pay: ['companyWeekStart', 'companyPayrollFreq', 'companyPunchRounding', 'overtimeToggle', 'companyOtDailyHours', 'companyOtWeeklyHours', 'companyEveningOn', 'companyEveningStart'],
   clock: ['remotePunchToggle', 'companyPunchLabelMode', 'lunchToggle', 'companyLunchPaidMinutes', 'visitorCheckinToggle'],
-  mgr: ['mgrAllSitesToggle', 'companyAlertsEnabled', 'companyAlertForgotOut', 'companyForgotOutHours', 'companyAlertOvertime'],
+  mgr: ['mgrAllSitesToggle', 'empAvailToggle', 'companyAlertsEnabled', 'companyAlertForgotOut', 'companyForgotOutHours', 'companyAlertOvertime'],
 };
 
 console.log('\n── the page, desktop, English ───────────────────');
@@ -114,11 +114,15 @@ console.log('\n── saving sends what the old window sent ──────�
   const b = upd[0] && upd[0].b || {};
   ok('it carries the two edits', b.ot_daily_hours === 10 && b.week_start === 'sunday', JSON.stringify({ d: b.ot_daily_hours, w: b.week_start }));
   // what the form shows (and so sends) for a setting the company has no stored value for yet
-  const DEF = { alerts_enabled: true, alert_forgot_out: true, alert_overtime: true, forgot_out_hours: 14, ot_weekly_hours: 40, punch_rounding: 0, track_overtime: false, track_lunch_breaks: false, lunch_break_paid_minutes: 0, visitor_checkin_enabled: false, remote_punch_enabled: false, managers_see_all_sites: false, punch_label_mode: 'off', evening_start: null, evening_end: null, evening_days: null, payroll_frequency: 'biweekly' };
+  const DEF = { alerts_enabled: true, alert_forgot_out: true, alert_overtime: true, forgot_out_hours: 14, ot_weekly_hours: 40, punch_rounding: 0, track_overtime: false, track_lunch_breaks: false, lunch_break_paid_minutes: 0, visitor_checkin_enabled: false, remote_punch_enabled: false, managers_see_all_sites: false, employee_availability_enabled: false, punch_label_mode: 'off', evening_start: null, evening_end: null, evening_days: null, payroll_frequency: 'biweekly' };
   const diff = Object.keys(DEF).filter(k => JSON.stringify(b[k]) !== JSON.stringify(before[k] !== undefined && before[k] !== null ? before[k] : DEF[k]));
   ok('every other setting is sent unchanged', diff.length === 0, 'differs: ' + diff.join(','));
   ok('it stays on the page, marks nothing unsaved and shows the saved notice', await q(p, "currentPage==='settings' && document.getElementById('settingsNote').textContent==='' && /saved/i.test(document.getElementById('toast')?.textContent||document.body.innerText)"));
   ok('the stored company now has the new values', await q(p, "C.companies[0].ot_daily_hours===10 && C.companies[0].week_start==='sunday'"));
+  await p.evaluate(() => { window.__upd = []; settingsGoSec('mgr'); document.getElementById('empAvailToggleRow').click(); settingsSyncBar(); });
+  ok('the employee availability switch marks the page unsaved', await q(p, "document.getElementById('settingsNote').textContent!==''"));
+  await p.evaluate(() => document.getElementById('settingsSaveBtn').click()); await sleep(400);
+  ok('...and is saved as on', await q(p, 'window.__upd.length===1 && window.__upd[0].b.employee_availability_enabled===true && C.companies[0].employee_availability_enabled===true'));
   // a bad evening window is refused on the right tab
   await p.evaluate(() => { window.__upd = []; settingsGoSec('pay'); document.getElementById('companyEveningOn').checked = true; toggleEveningSettings(); document.getElementById('companyEveningStart').value = '18:00'; document.getElementById('companyEveningEnd').value = '17:00'; settingsGoSec('mgr'); });
   await p.evaluate(() => document.getElementById('settingsSaveBtn').click()); await sleep(300);
