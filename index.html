@@ -14808,6 +14808,8 @@ async function saveCompany(){
   const arrival_prompts_enabled=growthOk&&remote_punch_enabled&&document.getElementById('arrivalPromptsThumb').style.left==='20px';
   const managers_see_all_sites=document.getElementById('mgrAllSitesThumb').style.left==='20px';
   const employee_availability_enabled=document.getElementById('empAvailThumb').style.left==='20px';
+  // Sent only when it was changed here, so a page left open does not turn back on what someone else turned off.
+  const _availChange=employee_availability_enabled!==!!(_storedCo&&_storedCo.employee_availability_enabled)?{employee_availability_enabled}:{};
   // Declared before first use: reading it below while it was still unset threw for every account without
   // the Scheduling add-on, so their company settings silently never saved.
   const editId=document.getElementById('editCompanyUid').value;
@@ -14842,13 +14844,13 @@ async function saveCompany(){
     if(_newLogoFile) logo_url = null;
 
     if(editId){
-      await DB.update('companies',`id=eq.${editId}`,{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url});
+      await DB.update('companies',`id=eq.${editId}`,{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,..._availChange,punch_label_mode,evening_start,evening_end,evening_days,logo_url});
       const co=C.companies.find(c=>c.id===editId);
       if(co)Object.assign(co,{name,address,phone,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url:viewUrl(logo_url)});
       const ctx=Ctx.get();if(ctx?.co?.id===editId){Ctx.set({...ctx,co:{...ctx.co,name,address,phone,week_start,payroll_frequency,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url:viewUrl(logo_url)}});updateContextPill();}
     }else{
       const sess=Sess.get();
-      const r=await DB.insert('companies',{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url,admin_id:sess?.id||null});
+      const r=await DB.insert('companies',{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,..._availChange,punch_label_mode,evening_start,evening_end,evening_days,logo_url,admin_id:sess?.id||null});
       if(r?.[0] && _newLogoFile){
         try{
           const _lu=await uploadImage(_newLogoFile,'logos',`logo-${name.replace(/\s+/g,'-').toLowerCase()}`,{companyId:r[0].id});

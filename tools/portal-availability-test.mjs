@@ -68,6 +68,15 @@ console.log('\n── on, then turned off while the page is open ──');
   ok('no page errors', st.errs.length === 0, st.errs.join(' | '));
   await ctx.close();
 }
+
+console.log('\n── on, then signed out ──');
+{
+  const { ctx, page, st } = await open(true);
+  await page.evaluate(() => doEmpLogout()); await page.waitForTimeout(200);
+  ok('the tab does not carry over to the next person', await page.evaluate(() => document.getElementById('tabAvail').style.display === 'none'));
+  ok('no page errors', st.errs.length === 0, st.errs.join(' | '));
+  await ctx.close();
+}
 await browser.close(); server.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

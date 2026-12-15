@@ -1318,6 +1318,7 @@ async function doEmpLogout() {
   try{ if(_session?.token) await rpc('portal_logout', { p_session: _session.token }); }catch(e){}
   clearSession();
   _session = null; _employee = null; _calFeedToken = null;
+  document.getElementById('tabAvail').style.display = 'none';
   showScreen('screenLogin');
   document.getElementById('loginEmail').value = '';
   document.getElementById('loginPass').value = '';
@@ -2355,10 +2356,12 @@ async function cancelTimeOff(id) {
 }
 
 // The section is there only when the employer turned it on (companies.employee_availability_enabled). The server
-// refuses the changes anyway; any doubt (older server, no answer) keeps it hidden.
+// refuses the changes anyway. Hidden until the server says yes; a failed request changes nothing.
 async function checkAvailabilityAllowed() {
-  let on = false;
-  try { on = (await rpc('portal_availability_allowed', { p_session: _session.token })) === true; } catch(e) {}
+  const token = _session.token;
+  let on;
+  try { on = (await rpc('portal_availability_allowed', { p_session: token })) === true; } catch(e) { return; }
+  if (!_session || _session.token !== token) return;   // signed out meanwhile: not this person's answer
   const btn = document.getElementById('tabAvail');
   btn.style.display = on ? '' : 'none';
   if (!on && btn.classList.contains('active')) showTab('schedule');

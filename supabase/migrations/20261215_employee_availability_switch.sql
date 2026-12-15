@@ -8,6 +8,13 @@
 -- portal_add_availability / portal_delete_availability: live bodies of 2026-12-15 plus one check. They raise when the
 -- setting is off, so a page or an app version that still shows the section reports an error instead of "saved".
 -- portal_get_availability (the employee reading their own entries) is unchanged.
+--
+-- Apply BEFORE the website and the apps: they save and read the new column.
+-- Undo: update companies set employee_availability_enabled = true;  (everyone has the section again)
+
+-- Adding the column is instant, but it waits behind any open transaction on companies while every read waits behind it:
+-- give up instead of holding up punches. Run it again if it does.
+set lock_timeout = '5s';
 
 alter table public.companies
   add column if not exists employee_availability_enabled boolean not null default false;
@@ -88,4 +95,16 @@ BEGIN
 END;
 $function$;
 
+-- Stop here, and keep nothing, if a second version of either function exists (it would still be open to everyone).
+do $$
+declare f text;
+begin
+  foreach f in array array['portal_add_availability', 'portal_delete_availability'] loop
+    if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = f) <> 1 then
+      raise exception '% exists more than once', f;
+    end if;
+  end loop;
+end $$;
+
+reset lock_timeout;
 notify pgrst, 'reload schema';
