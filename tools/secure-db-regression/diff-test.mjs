@@ -84,9 +84,9 @@ sessions.tokImg = 'im1'; admins.im1 = { id: 'im1', parent_admin_id: null, role: 
 const PUB = 'https://fake.supabase.co/storage/v1/object/public';
 const tables = {
   punches: bigPunches,
-  employees: [{ id: 'e1', name: 'A', company_id: 'c1', site_id: 's1', pin: '1234' }, { id: 'e2', name: 'B', company_id: 'c1', site_id: 's2', pin: '2222' }],
+  employees: [{ id: 'e1', name: 'A', company_id: 'c1', site_id: 's1', pin: '1234', email: 'a@x.ca', send_report: true, later_column: 'x' }, { id: 'e2', name: 'B', company_id: 'c1', site_id: 's2', pin: '2222' }],
   shifts: [{ id: 'sh1', employee_id: 'e1', shift_date: '2026-10-19', start_time: '08:00:00', end_time: '16:00:00', label_id: null }],
-  visitors: [{ id: 'v1', site_id: 's1', checked_out_at: null }],
+  visitors: [{ id: 'v1', company_id: 'c1', site_id: 's1', full_name: 'V', company_name: 'Acme', phone: '514-555-0100', email: 'v@x.ca', checked_in_at: '2026-12-16T14:00:00Z', checked_out_at: null, later_column: 'x' }],
   companies: [{ id: 'c1', admin_id: 'a1', name: 'Co', punch_label_mode: 'off' }],
   admins: [{ id: 'a1', name: 'Owner', email: 'o@x.ca', password: 'HASH', role: 'admin', status: 'active' }],
   work_labels: [{ id: 'l1', company_id: 'c1', name: 'Counter', color: '#4f8ef7', active: true, sort_order: 0 }],
@@ -318,6 +318,11 @@ function makeFetch() {
     if ((t === 'employees' || t === 'companies') && method === 'GET' && (p.q.has('photo_url') || p.q.has('logo_url'))) return j([]);
     if (t === 'employees' && method === 'GET' && p.q.has('company_id') && p.q.get('select') === 'id') { const cs = (p.q.get('company_id') || '').replace(/^in\.\(|\)$/g, '').split(','); return j(cs.flatMap(c => (employeesOf[c] || []).map(id => ({ id })))); }
     if (t === 'work_labels' && method === 'GET' && p.q.get('select') === 'id') return j(p.q.has('id') ? (eq('id') === 'l1' ? [{ id: 'l1' }] : []) : [{ id: 'l1' }]);
+    if (t === 'audit_log' && method === 'GET' && p.q.get('event') === 'eq.kiosk_visitor_in') {
+      if (eq('table_name') === 'site:s2') return j(Array.from({ length: 201 }, (_, i) => ({ id: i })));
+      return j(Array.from({ length: upstream.filter(u => u.method === 'POST' && /kiosk_visitor_in/.test(u.body || '')).length }, (_, i) => ({ id: i })));
+    }
+    if (t === 'companies' && method === 'GET' && p.q.get('select') === 'visitor_checkin_enabled') return j([{ visitor_checkin_enabled: eq('id') !== 'c5' }]);
     if (method === 'POST' && t === 'audit_log') {
       // like the real table: a bigint id comes back when the caller asks for the representation
       if (init.headers && init.headers.Prefer === 'return=representation') return j([{ id: 4242 }], 201);
@@ -425,7 +430,7 @@ const cases = [
   R('kiosk', 'punch with foreign label', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', type: 'IN', site_id: S1, label_id: '00000000-0000-0000-0000-000000000001' } }),
   R('kiosk', 'punch for another site', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', type: 'IN', site_id: 's2' } }),
   R('kiosk', 'missed punch request', { table: 'missed_punch_requests', method: 'POST', kioskSiteId: S1, body: { site_id: S1, emp_id: 'e1' } }),
-  R('kiosk', 'visitor check-in', { table: 'visitors', method: 'POST', kioskSiteId: S1, body: { site_id: S1, name: 'V' } }),
+  R('kiosk', 'visitor check-in', { table: 'visitors', method: 'POST', kioskSiteId: S1, body: { site_id: S1, full_name: 'V' } }),
   R('kiosk', 'visitor check-out', { table: 'visitors', method: 'PATCH', kioskSiteId: S1, filter: `id=eq.v1&site_id=eq.${S1}`, body: { checked_out_at: '2026-10-19T20:00:00Z' } }),
   R('kiosk', 'kiosk writes employees (refused)', { table: 'employees', method: 'POST', kioskSiteId: S1, body: { name: 'x', site_id: S1 } }),
   R('kiosk', 'kiosk deletes punch (refused)', { table: 'punches', method: 'DELETE', kioskSiteId: S1, filter: 'id=eq.p1' }),
@@ -683,6 +688,25 @@ const cases = [
   R('hardening', 'kiosk punch with no employee at all', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { type: 'IN', site_id: S1 } }, r => r.status === 403 && !r.calls.some(c => /^POST .*punches/.test(c))),
   R('hardening', 'kiosk punch: company is filled in from the employee', { table: 'punches', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => (r.status === 201 || r.status === 200) && r.calls.some(c => /^POST .*punches.*"company_id":"c1"/.test(c))),
   R('hardening', 'kiosk missed punch for another company employee', { table: 'missed_punch_requests', method: 'POST', kioskSiteId: S1, body: { site_id: S1, emp_id: 'e9' } }, r => r.status === 403),
+  // ---- what a terminal may see and write (2026-12-17) ----
+  R('kiosk-narrow', 'visitors: named columns, only people still here, no phone or email', { table: 'visitors', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && r.obj.length > 0 && r.obj.every(v => Object.keys(v).sort().join() === 'checked_in_at,checked_out_at,company_name,full_name,id,site_id') && r.calls.some(c => /visitors\?site_id=eq\.s1&checked_out_at=is\.null&select=id,full_name,company_name,checked_in_at,checked_out_at,site_id&/.test(c))),
+  R('kiosk-narrow', 'visitors: asking for phone, email or past visits changes nothing', { table: 'visitors', method: 'GET', filter: 'select=id,phone,email&checked_out_at=not.is.null&phone=like.514*', kioskSiteId: S1 }, r => r.status === 200 && !/514|v@x/.test(r.body) && !r.calls.some(c => /phone|email|not\.is/.test(c))),
+  R('kiosk-narrow', 'visitor check-in: company from the site, unknown fields dropped, long text cut, no phone sent back', { table: 'visitors', method: 'POST', kioskSiteId: S1, body: { site_id: S1, company_id: 'c9', id: 'x', checked_in_at: '2020-01-01', checked_out_at: '2020-01-02', full_name: ' ' + 'N'.repeat(500), phone: '514-555-0100', email: 'v@x.ca', extra: 1 } },
+    r => { const b = r.calls.find(c => /^POST .*\/visitors/.test(c)) || ''; return r.status < 300 && /"company_id":"c1","site_id":"s1"/.test(b) && !/c9|2020|extra|N{201}/.test(b) && /"phone":"514-555-0100"/.test(b) && !/514|v@x/.test(r.body); }),
+  R('kiosk-narrow', 'visitor check-in without a name', { table: 'visitors', method: 'POST', kioskSiteId: S1, body: { site_id: S1, full_name: '  ' } }, r => r.status === 400 && !r.calls.some(c => /^POST .*\/visitors/.test(c))),
+  R('kiosk-narrow', 'visitor check-in: a list of rows is refused', { table: 'visitors', method: 'POST', kioskSiteId: S1, body: [{ site_id: S1, full_name: 'V' }] }, r => r.status === 401 && !r.calls.some(c => /^POST .*\/visitors/.test(c))),
+  R('kiosk-narrow', 'visitor check-in: the hourly cap', { table: 'visitors', method: 'POST', kioskSiteId: 's2', body: { site_id: 's2', full_name: 'V' } }, r => r.status === 429 && !r.calls.some(c => /^POST .*\/visitors/.test(c))),
+  R('kiosk-narrow', 'visitor check-in: each try is written down before it is counted', { table: 'visitors', method: 'POST', kioskSiteId: S1, body: { site_id: S1, full_name: 'V' } }, r => r.status === 201 && r.audit.findIndex(a => /^POST /.test(a)) === 0 && r.audit.findIndex(a => /^GET .*kiosk_visitor_in/.test(a)) === 1),
+  R('kiosk-narrow', 'visitor check-in: refused when the company has it switched off', { table: 'visitors', method: 'POST', kioskSiteId: 's5', body: { site_id: 's5', full_name: 'V' } }, r => r.status === 403 && !r.calls.some(c => /^POST .*\/visitors/.test(c))),
+  R('kiosk-narrow', 'visitor check-out: own filter, server time, no phone or email sent back', { table: 'visitors', method: 'PATCH', kioskSiteId: S1, filter: 'id=eq.v1&site_id=eq.s1&phone=like.514*', body: { checked_out_at: '2020-01-01T00:00:00Z' } },
+    r => r.status < 300 && r.calls.some(c => /^PATCH \/rest\/v1\/visitors\?id=eq\.v1&site_id=eq\.s1&checked_out_at=is\.null(\s|$)/.test(c)) && !r.calls.some(c => /phone|2020/.test(c)) && !/514|v@x/.test(r.body)),
+  R('kiosk-narrow', 'visitor check-out cannot reopen a visit', { table: 'visitors', method: 'PATCH', kioskSiteId: S1, filter: 'id=eq.v1&site_id=eq.s1', body: { checked_out_at: null } }, r => !r.calls.some(c => /^PATCH .*"checked_out_at":null/.test(c))),
+  R('kiosk-narrow', 'visitor check-out without a visit id (everyone at once)', { table: 'visitors', method: 'PATCH', kioskSiteId: S1, filter: 'site_id=eq.s1', body: { checked_out_at: '2026-12-16T15:00:00Z' } }, r => r.status === 400 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-narrow', 'visitor check-out at another site', { table: 'visitors', method: 'PATCH', kioskSiteId: S1, filter: 'id=eq.v1&site_id=eq.s2', body: { checked_out_at: '2026-12-16T15:00:00Z' } }, r => r.status === 401 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-narrow', 'employees: named columns only', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && r.obj.length > 0 && r.obj.every(e => Object.keys(e).every(k => ['id', 'name', 'dept', 'emp_code', 'company_id', 'site_id', 'active', 'photo_url', 'has_pin', 'has_email'].includes(k)))),
+  R('kiosk-narrow', 'an admin still gets the visitors with phone and email', { table: 'visitors', method: 'GET', filter: 'checked_out_at=is.null', ...own }, r => r.status === 200 && /514-555-0100/.test(r.body)),
+  R('kiosk-narrow', 'PIN: a try while locked is kept under another name and does not count', { action: 'kiosk_verify_pin', kioskSiteId: S1, body: { employee_id: E_LOCKED, pin: '1234' } }, r => r.status === 429 && r.audit.some(a => /^PATCH .*audit_log\?id=eq\.4242/.test(a))),
+  R('kiosk-narrow', 'PIN: a wrong try before the lock still counts', { action: 'kiosk_verify_pin', kioskSiteId: S1, body: { employee_id: E_OWN, pin: '0000' } }, r => r.status === 200 && !r.audit.some(a => /^(PATCH|DELETE) /.test(a))),
   // ---- kiosk PIN proof (2026-11-01) ----
   R('kiosk-pin', 'verify: right PIN returns a proof', { action: 'kiosk_verify_pin', kioskSiteId: S1, body: { employee_id: E_OWN, pin: '1234' } }, r => r.status === 200 && r.obj.ok === true && typeof r.obj.proof === 'string' && !JSON.stringify(r.obj).includes('1234')),
   R('kiosk-pin', 'verify: a right PIN removes its own attempt row, so successes never count against the limit', { action: 'kiosk_verify_pin', kioskSiteId: S1, body: { employee_id: E_OWN, pin: '1234' } }, r => r.status === 200 && r.obj.ok === true && r.audit.some(a => /^POST .*audit_log/.test(a)) && r.audit.some(a => /^DELETE .*audit_log\?id=eq\.4242/.test(a))),
@@ -703,7 +727,7 @@ const cases = [
   R('kiosk-pin', 'strict: punch with a valid proof', { table: 'punches', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => (r.status === 201 || r.status === 200) && r.calls.some(c => /^POST .*punches/.test(c))),
   R('kiosk-pin', 'strict: missed-punch request needs the proof too', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: S1, body: { site_id: S1, emp_id: 'e1' } }, r => r.status === 401),
   R('kiosk-pin', 'strict: missed-punch request with a proof', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { site_id: S1, emp_id: 'e1' } }, r => r.status === 201 || r.status === 200),
-  R('kiosk-pin', 'strict: visitor check-in needs no PIN', { table: 'visitors', method: 'POST', kioskV: 2, kioskSiteId: S1, body: { site_id: S1, name: 'V' } }, r => r.status === 201 || r.status === 200),
+  R('kiosk-pin', 'strict: visitor check-in needs no PIN', { table: 'visitors', method: 'POST', kioskV: 2, kioskSiteId: S1, body: { site_id: S1, full_name: 'V' } }, r => r.status === 201 || r.status === 200),
   R('kiosk-pin', 'strict: terminal employee list has no PIN and no email', { table: 'employees', method: 'GET', filter: '', kioskV: 2, kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('pin' in e) && !('email' in e) && e.has_pin === true)),
   R('kiosk-pin', 'after the changeover (2026-11-01) a terminal that never announced v2 gets no PIN and no email either', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('pin' in e) && !('email' in e) && 'has_pin' in e)),
   R('kiosk-pin', 'after the changeover a punch from a terminal that never announced v2 still needs the PIN proof', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => r.status === 401 && !r.calls.some(c => /^POST .*punches/.test(c))),

@@ -40,7 +40,7 @@ console.log('\n── terminal (kiosk) ──');
   const page=await ctx.newPage();
   const errs=[]; page.on('pageerror',e=>errs.push(e.message));
   const calls=[], imgReqs=[];
-  const boot={ok:true,site:{id:SITE,name:'Front desk',company_id:CO,lang:'en',geo_strict:false},
+  const boot={ok:true,site:{id:SITE,name:'Front desk',company_id:CO,require_device_token:false},
     company:{id:CO,name:'Acme',punch_label_mode:'off',logo_url:`${SIGNED}/logos/${CO}/logo-aaa.png?token=T1`},
     employees:[{id:E1,name:'Ann Lee',emp_code:'A1',site_id:SITE,company_id:CO,active:true,has_pin:true,has_email:false,photo_url:`${SIGNED}/avatars/${CO}/emp-1.png?token=T2`},
                {id:E2,name:'Bob Roy',emp_code:'A2',site_id:SITE,company_id:CO,active:true,has_pin:true,has_email:false,photo_url:null}]};
@@ -70,7 +70,7 @@ console.log('\n── terminal falls back when secure-db has no bootstrap action
   const page=await ctx.newPage();
   const calls=[];
   await page.route('**/rest/v1/rpc/**', async route=>{ const fn=route.request().url().split('/rpc/')[1]; calls.push(fn);
-    return json(route,fn==='get_kiosk_bootstrap_v2'?{ok:true,site:{id:SITE,name:'S',company_id:CO,lang:'en'},company:{id:CO,name:'Acme',punch_label_mode:'off'},employees:[{id:E1,name:'Ann Lee',site_id:SITE,company_id:CO,active:true,has_pin:true}]}:{}); });
+    return json(route,fn==='get_kiosk_bootstrap_v2'?{ok:true,site:{id:SITE,name:'S',company_id:CO,require_device_token:false},company:{id:CO,name:'Acme',punch_label_mode:'off'},employees:[{id:E1,name:'Ann Lee',site_id:SITE,company_id:CO,active:true,has_pin:true}]}:{}); });
   await page.route('**/functions/v1/secure-db', route=>{ const b=JSON.parse(route.request().postData()||'{}');
     if(b.action==='kiosk_bootstrap') return json(route,{error:'Unknown action'},400);
     if(b.table==='employees'&&b.method==='GET') return json(route,[{id:E1,name:'Ann Lee',site_id:SITE,company_id:CO,active:true,has_pin:true}]);

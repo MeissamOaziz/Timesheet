@@ -43,7 +43,7 @@ async function terminal({ visitors = false } = {}) {
   await page.route('**/rest/v1/rpc/**', async route => {
     const fn = route.request().url().split('/rpc/')[1];
     if (fn === 'get_kiosk_bootstrap_v2') {
-      return json(route, { ok: true, site: { id: SITE, name: 'Front desk', company_id: 'co1', lang: 'en', geo_strict: false },
+      return json(route, { ok: true, site: { id: SITE, name: 'Front desk', company_id: 'co1', require_device_token: false },
         company: { id: 'co1', name: 'Acme', punch_label_mode: 'off', track_lunch_breaks: false, visitor_checkin_enabled: visitors },
         employees: [EMP] });
     }

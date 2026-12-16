@@ -372,6 +372,10 @@ const COMPANY_SCOPED = new Set(['sites', 'employees', 'punches', 'missed_punch_r
 // Fields a kiosk (no admin session) may set when checking a visitor out. Nothing else — a kiosk
 // checking someone out must never be able to rewrite who they are, only that they've left.
 const VISITOR_CHECKOUT_FIELDS = new Set(['checked_out_at']);
+// Everything a clock-in tablet gets to see of a visitor and of an employee. A new column is hidden until it is added here.
+const KIOSK_VISITOR_COLS = ['id', 'full_name', 'company_name', 'checked_in_at', 'checked_out_at', 'site_id'];
+const KIOSK_EMPLOYEE_COLS = ['id', 'name', 'dept', 'emp_code', 'company_id', 'site_id', 'active', 'photo_url'];
+const KIOSK_VISITORS_PER_SITE_HOUR = 200;
 
 // Ownership constraint to AND onto a read/update/delete filter for `table`. '' = not scoped here.
 function tenantScopeFilter(table: string, caller: Caller, owned: string[]): string {
@@ -534,11 +538,13 @@ function kioskNarrowing(table: string, clientFilter: string): string {
         const m = /^(eq|gte|lte)\.(.+)$/.exec(val);
         if (m && DATE_RE.test(m[2])) keep.push(part);
       } else if (key === 'order' && val === 'shift_date.asc,start_time.asc') keep.push(part);
-    } else if (table === 'visitors') {
-      if (key === 'checked_out_at' && val === 'is.null') keep.push(part);
     }
   }
   return keep.join('&');
+}
+
+function pickCols(row: Record<string, unknown>, cols: string[]): Record<string, unknown> {
+  return Object.fromEntries(cols.filter(c => c in row).map(c => [c, row[c]]));
 }
 
 async function restJson(path: string): Promise<any[] | null> {
@@ -1078,6 +1084,8 @@ async function verifyPinProof(proof: unknown, empId: string, siteId: string): Pr
 // Every PIN attempt is written down BEFORE it is judged (so a burst of parallel guesses cannot all
 // slip under the limit) and removed again when the PIN turns out to be right, which leaves only wrong
 // guesses to count. The audit_log write is awaited here, unlike the usual fire-and-forget logging.
+// A try made while already locked is never judged, so it is kept for the record under another name and does not
+// count: otherwise every extra tap on the keypad would push the end of the lock further away.
 async function pinAttemptStart(siteId: string, empId: string): Promise<{ locked: boolean; id: string | null }> {
   let id: string | null = null;
   try {
@@ -1095,6 +1103,13 @@ async function pinAttemptStart(siteId: string, empId: string): Promise<{ locked:
   const perEmp = await restJson(`audit_log?event=eq.kiosk_pin_attempt&filter=eq.emp:${empId}&at=gte.${since}&select=id&limit=${PIN_ATTEMPTS_PER_EMPLOYEE + 1}`);
   const perSite = await restJson(`audit_log?event=eq.kiosk_pin_attempt&table_name=eq.site:${siteId}&at=gte.${since}&select=id&limit=${PIN_ATTEMPTS_PER_SITE + 1}`);
   const locked = (perEmp?.length ?? 0) > PIN_ATTEMPTS_PER_EMPLOYEE || (perSite?.length ?? 0) > PIN_ATTEMPTS_PER_SITE;
+  if (locked && id) {
+    await fetch(`${SUPABASE_URL}/rest/v1/audit_log?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: { 'apikey': SERVICE_KEY, 'Authorization': `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'kiosk_pin_locked' }),
+    }).catch(() => { /* left as it is, it only makes the lock slightly longer */ });
+  }
   return { locked, id };
 }
 async function pinAttemptClear(id: string | null): Promise<void> {
@@ -2839,7 +2854,7 @@ Deno.serve(async (req: Request) => {
     return jsonResp({ ok: true, proof: await mintPinProof(vEmp, kioskSiteId), ttl: PIN_PROOF_TTL_MS });
   }
 
-  // A terminal's one read of its site, company and employees. The database function returns whole rows; the
+  // A terminal's one read of its site, company and employees. The database function returns named columns; the
   // photo and logo urls in them are swapped for short-lived signed ones here, because the buckets are private.
   if (action === 'kiosk_bootstrap') {
     if (caller || !kioskSiteId || !UUID_RE.test(kioskSiteId)) return errResp('Unauthorized', 401);
@@ -3005,6 +3020,28 @@ Deno.serve(async (req: Request) => {
         // ...and the person at the terminal must have just proved that employee's PIN to the server.
         if ((kioskStrict || pinProof) && !(await verifyPinProof(pinProof, empId, kioskSiteId))) return errResp('PIN required', 401);
       }
+      // A visitor row is written by the server: the company comes from the site, the arrival time is now, and only the
+      // four things the form asks for are taken from the request. Only for a company that switched visitor check-in on.
+      // The hourly cap stops a flood of made-up visitors: each try is written down before it is counted, so a burst of
+      // parallel requests cannot all slip under it.
+      if (table === 'visitors') {
+        const vb = body as Record<string, unknown>;
+        const fullName = strOf(vb.full_name, 200);
+        if (!fullName) return errResp('Full name is required', 400);
+        const site = (await restJson(`sites?id=eq.${kioskSiteId}&select=company_id&limit=1`))?.[0];
+        const co = site?.company_id ? (await restJson(`companies?id=eq.${site.company_id}&select=visitor_checkin_enabled&limit=1`))?.[0] : null;
+        if (!co) return errResp('Could not check this visitor in', 502);
+        if (co.visitor_checkin_enabled !== true) return errResp('Visitor check-in is turned off', 403);
+        const mark = await markAudit('kiosk_visitor_in', `site:${kioskSiteId}`, '');
+        const since = new Date(Date.now() - 3600 * 1000).toISOString();
+        const tries = await restJson(`audit_log?event=eq.kiosk_visitor_in&table_name=eq.site:${kioskSiteId}&at=gte.${since}&select=id&limit=${KIOSK_VISITORS_PER_SITE_HOUR + 1}`);
+        if (!mark || !tries) return errResp('Could not check this visitor in', 502);
+        if (tries.length > KIOSK_VISITORS_PER_SITE_HOUR) return errResp('Too many visitors checked in this hour. Please try again later.', 429);
+        body = {
+          company_id: site.company_id, site_id: kioskSiteId, full_name: fullName,
+          company_name: strOf(vb.company_name, 200) || null, phone: strOf(vb.phone, 200) || null, email: strOf(vb.email, 200) || null,
+        };
+      }
 
     } else if (
       kioskSiteId &&
@@ -3014,12 +3051,13 @@ Deno.serve(async (req: Request) => {
       !!body && typeof body === 'object' &&
       Object.keys(body as Record<string, unknown>).every(k => VISITOR_CHECKOUT_FIELDS.has(k))
     ) {
-      // Kiosk visitor check-OUT. The filter must itself carry site_id=eq.<this kiosk's site> as
-      // one of its clauses — PostgREST ANDs it with whatever else is filtered on (id=eq.<visit>),
-      // so even a spoofed kioskSiteId can only ever match rows that are actually at that site;
-      // it can't move a checkout onto a different site's visit. The field allowlist above is the
-      // other half: this path may flip checked_out_at and nothing else about who the visitor is.
+      // Kiosk visitor check-OUT: one visit, at this site, still open, stamped with the server's time. The filter is
+      // rebuilt from the visit id alone, so it cannot carry other conditions, and a past visit cannot be reopened.
+      const visitId = filter.split('&').find(p => p.startsWith('id=eq.'))?.slice(6) ?? '';
+      if (!TOKEN_RE.test(visitId)) return errResp('Invalid visitor', 400);
       if (!(await verifySite(kioskSiteId))) return errResp('Unauthorized', 401);
+      filter = `id=eq.${visitId}&site_id=eq.${kioskSiteId}&checked_out_at=is.null`;
+      body = { checked_out_at: new Date().toISOString() };
 
     } else {
       return errResp('Unauthorized', 401);
@@ -3065,7 +3103,7 @@ Deno.serve(async (req: Request) => {
       // past the cut and the board showed people clocked in who had long since left. Newest
       // first guarantees every employee's latest punch is inside the window.
       if (table === 'punches') filter += '&order=punched_at.desc&limit=1000';
-      else if (table === 'visitors') filter += '&order=checked_in_at.desc&limit=500';
+      else if (table === 'visitors') filter += `&checked_out_at=is.null&select=${KIOSK_VISITOR_COLS.join(',')}&order=checked_in_at.desc&limit=500`;
       const narrowing = kioskNarrowing(table, clientFilter);
       if (narrowing) filter += '&' + narrowing;
 
@@ -3241,18 +3279,12 @@ Deno.serve(async (req: Request) => {
     }
     // A terminal learns who works at its site, never their PIN or email: it only needs to know whether
     // each of them has one (the PIN itself is checked by kiosk_verify_pin).
-    // The pay rule (fixed paid time per shift) is never a terminal's business, strict mode or not.
     if (table === 'employees' && kioskSiteId && !authedAdminId && Array.isArray(data)) {
-      data = data.map((e: any) => {
-        const { fixed_paid_minutes: _m, fixed_paid_from: _f, ...rest } = e;
-        return rest;
-      });
+      data = data.map((e: any) => ({ ...pickCols(e, KIOSK_EMPLOYEE_COLS), has_pin: !!e.pin, has_email: !!e.email }));
     }
-    if (table === 'employees' && kioskSiteId && !authedAdminId && kioskStrict && Array.isArray(data)) {
-      data = data.map((e: any) => {
-        const { pin, email, ...rest } = e;
-        return { ...rest, has_pin: !!pin, has_email: !!email };
-      });
+    // Also the row a check-in or check-out sends back: never the phone number or email a visitor left.
+    if (table === 'visitors' && kioskSiteId && !authedAdminId && Array.isArray(data)) {
+      data = data.map((v: any) => pickCols(v, KIOSK_VISITOR_COLS));
     }
     // A terminal has no other way to learn the company's "labels at clock-in" setting, so it rides
     // along on each label it is allowed to see.

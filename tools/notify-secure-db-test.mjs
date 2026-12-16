@@ -57,7 +57,7 @@ async function wire(page){
   });
   await page.route('**/rest/v1/rpc/**', async route=>{
     const fn=route.request().url().split('/rpc/')[1]; const body=JSON.parse(route.request().postData()||'{}'); rpcs.push({fn,body});
-    if(fn==='get_kiosk_bootstrap_v2') return json(route,{ok:true,site:{id:SITE,name:'Front desk',company_id:'co1',lang:'en'},company:{id:'co1',name:'Acme'},employees:[{id:E_ANN,name:'Ann Lee',emp_code:'A1',site_id:SITE,company_id:'co1',active:true,has_pin:true,has_email:true}]});
+    if(fn==='get_kiosk_bootstrap_v2') return json(route,{ok:true,site:{id:SITE,name:'Front desk',company_id:'co1',require_device_token:false},company:{id:'co1',name:'Acme'},employees:[{id:E_ANN,name:'Ann Lee',emp_code:'A1',site_id:SITE,company_id:'co1',active:true,has_pin:true,has_email:true}]});
     if(fn==='verify_admin_login') return json(route,[{id:'a1',name:'Owner',email:'o@x.ca',role:'admin',status:'active'}]);
     if(fn==='mint_admin_session') return json(route,{ok:true,session_token:'tok-minted'});
     if(fn==='submit_survey_response') return json(route,{ok:true,id:'r1',email:'cust@x.ca',company_name:'Cust Co'});

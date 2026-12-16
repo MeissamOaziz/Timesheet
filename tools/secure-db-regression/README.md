@@ -128,3 +128,6 @@ nothing is deployed without both of these.
    - `admin_watch_sessions` and `admin_punch_follows` are deliberately NOT in `APP_TABLES`; no new function is granted to anon.
 
 Needs Node 22 or newer (runs the TypeScript directly).
+
+**Clock-in tablets** (what they see and write): diff-test group `kiosk-narrow`, and `tools/kiosk-limits-test.mjs` (wrong PINs
+and visitor check-ins, one by one and in a burst, against a database that remembers).
