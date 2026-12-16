@@ -128,9 +128,37 @@ the previous 48 hours.
   up, or one of those two switches being off.
 - Phone apps (in the stores since 2026-12-15). YES, there are two, for iPhone and Android: **PunchClock Crew** for
   employees (clock in and out, hours, schedule, time off) and **PunchClock Crew Admin** for owners and managers (who
-  is in, requests, schedule, hours). Links that open the right store on any phone: www.punchclock.ca/app (employees)
+  is in, requests, schedule, hours, the employee list, tablet mode). Links that open the right store on any phone: www.punchclock.ca/app (employees)
   and www.punchclock.ca/app/admin (admins). Signed-in admins also find QR codes, a message to copy and a poster under
   the account menu, Get the apps.
+  **Where things are in the Admin app** (checked against punchclock-admin-app main a71fec5, 2026-12-16; screen names
+  as shown, English / French):
+  - Bottom tabs: **Today / Aujourd'hui**, **Requests / Demandes**, **Schedule / Horaire**, **Activity / Activité**,
+    **More / Plus**. There is NO "Employees" tab in the bar: the employee list is one tap further, inside More / Plus.
+  - **Employees: More / Plus > Tools / Outils > Team / Équipe** ("Employees, PINs and portal access" / "Employés, NIP
+    et accès au portail"). Tap a person to open their sheet: **Name / Nom**, **Employee code**, **Email**, **Site**,
+    **Remote clock-in**, then **Save / Enregistrer**. The same sheet has **Set a new PIN / Définir un nouveau NIP**,
+    **Invite to the employee app / Inviter à l'application employé**, **Revoke access**, **Deactivate / Désactiver**.
+    **Add employee / Ajouter un employé** is the person-plus button at the top of Team. This is the app's equivalent of
+    the website's Employees tab and Edit employee: answer "it is in the app" for all of these.
+  - Managers (Gestionnaire) have Team too, but see and edit only employees at their own sites; someone with no site or
+    at another site is not in their list (the owner or a co-admin edits them). Managers cannot delete employees or set
+    fixed paid time (website only, owner or co-admin).
+  - More / Plus also has **Hours report / Rapport d'heures**, **Use this device as a kiosk / Utiliser cet appareil comme
+    borne**, and, for owners and co-admins only, **Company and site settings / Paramètres de l'entreprise et des
+    sites** (hidden for managers).
+  - NOT in the app: the company's name, address, phone and logo. Those are on the website only: **Settings / Paramètres
+    > Company / Compagnie**, then **Save changes / Enregistrer les modifications**; owners and co-admins only. Fixed
+    paid time per shift is also website only.
+  - **Kiosk mode in the Admin app** ("Who is clocking in? / Qui pointe ?", a lock "Admin" at the bottom): the big text
+    at the top is the **company name** and the line under it is the **site name**, never a person. "The tablet shows a
+    strange word or something like a password at the top" = the company name was typed that way (often at sign-up):
+    the owner or a co-admin renames the company on the website (Settings > Company); a wrong second line is the site
+    (Sites, or the app's Company and site settings). The kiosk picks up the new name when it is reopened, or within
+    30 minutes. Do NOT send them to Edit employee for this. If they say it IS their password: it was typed (or
+    autofilled) into Company Name at sign-up, the field right after Password. Besides the rename, suggest an owner or
+    manager change their ADMIN password: punchclock.ca, Admin Login / Connexion Admin, Forgot password? / Mot de passe
+    oublié? (6-digit code by email). The employee portal reset (employee.html) is for employees, not for this.
   Plans (owner's decision, 2026-12-15, replaces "Growth and Business only"): both apps come with every PAID plan,
   Starter and up. Never Free, and not during the 14-day Free preview either (the browser employee portal does open
   during the preview). The admin app's Apple Watch app and punch notifications are Growth and up; the employee Apple
