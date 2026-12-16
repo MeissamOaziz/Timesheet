@@ -538,6 +538,8 @@ Owners and co-admins: menu under their name > **Leave a review** (also a dashboa
 - "Take my review down" / "stop using my name": they can do it themselves (Leave a review > **Withdraw my consent**,
   or **Delete my review**). It leaves the website at once. Material already posted elsewhere (social videos) is
   removed by hand and never reused: tell the owner which review it was.
+- Someone suspended or made a manager since can still withdraw or delete their own review, and a suspended account's
+  review leaves the website by itself. If a customer asks you to take one down, press Unpublish or Delete in Accounts.
 - Managers, the super admin and the demo cannot write one. Employees are asked only for an app-store rating, inside
   the apps.
 - Marketing: Accounts > Reviews and testimonials > **Export consented (CSV)** lists only reviews whose consent is in

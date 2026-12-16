@@ -94,7 +94,7 @@ select pg_temp.ok(public_testimonials('fr') = '[]'::jsonb, 'nothing public yet')
 select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,'Super simple pour notre équipe','Marie','Boulangerie Soleil',true,'v9','fr','web')->>'error')='consent_version', 'unknown wording version refused');
 select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,'Super simple pour notre équipe',null,'Boulangerie Soleil',true,'v1','fr','web')->>'error')='names', 'consent without a first name refused');
 select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,'Bien','Marie','Boulangerie Soleil',true,'v1','fr','web')->>'error')='comment_short', 'consent on an empty quote refused');
-select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,'Super simple pour notre équipe','Marie Claire Tremblay','Boulangerie Soleil',true,'v1','fr','web')->>'error')='first_name', 'three-word name refused');
+select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,'Super simple pour notre équipe','Marie Tremblay','Boulangerie Soleil',true,'v1','fr','web')->>'error')='first_name', 'first and last name refused');
 select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,'Super simple pour notre équipe','marie@x.ca','Boulangerie Soleil',true,'v1','fr','web')->>'error')='first_name', 'email as name refused');
 select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,E'Super simple pour notre équipe\nMerci!','Marie','Boulangerie Soleil',true,'v1','fr','web')->>'publish_consent')::boolean, 'consent given');
 reset role;
@@ -113,6 +113,18 @@ select pg_temp.ok((admin_set_review_status('tok_super_dddddddddddd',(admin_list_
 select pg_temp.ok(jsonb_array_length(public_testimonials('fr'))=1, 'public after publishing');
 select pg_temp.ok((select array_agg(k order by k) from jsonb_object_keys(public_testimonials('fr')->0) k) = array['comment','company','first_name','lang','rating'], 'public row has only the five agreed fields');
 select pg_temp.ok(public_testimonials('fr')::text !~ '(@|Tremblay|0000-0000)', 'no email, last name or id in public output');
+
+-- Saving again with the same names keeps the earlier consent: no new record, same date
+reset role;
+create temp table c0 as select consent_at from reviews;
+grant select on c0 to anon;
+set role anon;
+select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',5,E'Super simple pour notre équipe\nMerci!','Marie','Boulangerie Soleil',true,'v1','fr','web')->>'ok')::boolean, 'saved again unchanged');
+reset role;
+select pg_temp.ok((select count(*) from review_consent_log where action='granted')=1, 'no second consent record for an unchanged consent');
+select pg_temp.ok((select r.consent_at = c0.consent_at from reviews r, c0), 'consent date kept');
+set role anon;
+select pg_temp.ok((admin_set_review_status('tok_super_dddddddddddd',(admin_list_reviews('tok_super_dddddddddddd')->'reviews'->0->>'id')::uuid,'published')->>'ok')::boolean, 'published after the unchanged save');
 
 -- Editing takes it off until published again
 select pg_temp.ok((review_submit('tok_owner_aaaaaaaaaaaa',4,'Super simple pour notre équipe, encore mieux','Marie','Boulangerie Soleil',true,'v1','fr','web')->>'ok')::boolean, 'edited');
@@ -133,12 +145,43 @@ do $$ begin
   exception when check_violation then raise notice 'ok  table refuses published without consent'; end;
 end $$;
 
+-- Invisible characters that can hide or reverse text are dropped
+select pg_temp.ok((review_submit('tok_coadmin_bbbbbbbbbb',5,E'Great app\u200b for us','L'||E'\u202e'||'uc','Acme',true,'v1','en','web')->>'ok')::boolean, 'co-admin consents');
+reset role;
+select pg_temp.ok((select display_first_name='Luc' and comment='Great app for us' from reviews where admin_id='00000000-0000-0000-0000-00000000000b'), 'bidi and zero-width characters stripped');
+-- A consent given in English and withdrawn by unticking is recorded in English
+set role anon;
+select pg_temp.ok((review_submit('tok_coadmin_bbbbbbbbbb',5,'Great app for us',null,null,false,null,'fr','web')->>'ok')::boolean, 'co-admin unticks');
+reset role;
+select pg_temp.ok((select lang='en' from review_consent_log where admin_id='00000000-0000-0000-0000-00000000000b' and action='withdrawn'), 'withdrawal recorded in the consent language');
+
+-- Someone suspended since can still withdraw and delete, and a suspended author is never public
+set role anon;
+select pg_temp.ok((review_submit('tok_coadmin_bbbbbbbbbb',5,'Great app for us','Luc','Acme',true,'v1','en','web')->>'ok')::boolean, 'co-admin consents again');
+select pg_temp.ok((admin_set_review_status('tok_super_dddddddddddd',(select (x->>'id')::uuid from jsonb_array_elements(admin_list_reviews('tok_super_dddddddddddd')->'reviews') x where x->>'display_first_name'='Luc'),'published')->>'ok')::boolean, 'co-admin review published');
+select pg_temp.ok(public_testimonials('en')::text like '%Luc%', 'co-admin review public');
+reset role;
+update admins set status='suspended' where id='00000000-0000-0000-0000-00000000000b';
+set role anon;
+select pg_temp.ok(public_testimonials('en')::text not like '%Luc%', 'suspended author leaves the public list');
+select pg_temp.ok((review_submit('tok_coadmin_bbbbbbbbbb',5,'x',null,null,false,null,'en','web')->>'error')='not_allowed', 'suspended cannot write');
+select pg_temp.ok((review_withdraw_consent('tok_coadmin_bbbbbbbbbb')->>'changed')::boolean, 'suspended can still withdraw');
+select pg_temp.ok((review_delete_mine('tok_coadmin_bbbbbbbbbb')->>'ok')::boolean, 'suspended can still delete');
+reset role;
+update admins set status='active' where id='00000000-0000-0000-0000-00000000000b';
+delete from review_save_counts;
+set role anon;
+
 -- Rate limit: 20 saves a day
 set role anon;
 do $$ declare i int; r jsonb; begin
   for i in 1..25 loop r := review_submit('tok_coadmin_bbbbbbbbbb',5,'Great','Luc','Boulangerie Soleil',false,null,'en','admin_app'); end loop;
   if r->>'error' <> 'rate_limited' then raise exception 'FAIL: no rate limit (%)', r; end if;
   raise notice 'ok  rate limited after 20 saves';
+  perform review_delete_mine('tok_coadmin_bbbbbbbbbb');
+  r := review_submit('tok_coadmin_bbbbbbbbbb',5,'Great','Luc','Boulangerie Soleil',false,null,'en','admin_app');
+  if r->>'error' <> 'rate_limited' then raise exception 'FAIL: deleting reset the limit (%)', r; end if;
+  raise notice 'ok  deleting the review does not reset the limit';
 end $$;
 
 -- Deleting removes the review and its record
@@ -148,10 +191,11 @@ select pg_temp.ok((select count(*) from reviews where admin_id='00000000-0000-00
   and (select count(*) from review_consent_log where admin_id='00000000-0000-0000-0000-00000000000a')=0, 'review and consent record gone');
 
 -- Grants: anon touches no table and runs only the eight intended functions from this file.
-select pg_temp.ok(not has_table_privilege('anon','reviews','select') and not has_table_privilege('anon','review_consent_log','select'), 'anon cannot read the tables');
+select pg_temp.ok(not has_table_privilege('anon','reviews','select') and not has_table_privilege('anon','review_consent_log','select') and not has_table_privilege('anon','review_save_counts','select'), 'anon cannot read the tables');
 select pg_temp.ok(not has_function_privilege('anon','_review_consent_text(text,text)','execute')
   and not has_function_privilege('anon','_review_author(text)','execute')
-  and not has_function_privilege('anon','_review_clean(text,int,boolean)','execute'), 'helpers closed to anon');
+  and not has_function_privilege('anon','_review_clean(text,int,boolean)','execute')
+  and not has_function_privilege('anon','_review_session_admin(text)','execute'), 'helpers closed to anon');
 select pg_temp.ok((select count(*) from pg_proc p where p.pronamespace='public'::regnamespace
    and p.proname in ('review_get_mine','review_submit','review_withdraw_consent','review_delete_mine','admin_list_reviews',
                      'admin_set_review_status','admin_delete_review','public_testimonials')

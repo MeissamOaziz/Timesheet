@@ -7438,7 +7438,7 @@ async function submitFeedbackNote(reasonKey){
 // An owner or co-admin can leave a star rating and a comment. Sharing it is a second, separate choice: a box that is
 // never ticked for them, whose words are the consent itself. The server keeps its own copy of these words with the date
 // every time consent is given or withdrawn, so REVIEW_CONSENT must match _review_consent_text() in
-// supabase/migrations/20261219_reviews_testimonials.sql word for word (tools/reviews-test.mjs checks it). Changing the
+// supabase/migrations/20261219_reviews_testimonials.sql word for word (tools/reviews-consent-test.mjs checks it). Changing the
 // wording means a new version on both sides, never an edit of v1.
 const REVIEW_CONSENT_VERSION='v1';
 const REVIEW_CONSENT={
@@ -7582,7 +7582,7 @@ async function submitReview(){
   if(consent){
     if(!first||!company) return fail('rv.errNames');
     if(comment.length<10) return fail('rv.errShort');
-    if(/@/.test(first)||first.split(/\s+/).length>2) return fail('rv.errFirst');
+    if(/[@\s]/.test(first)) return fail('rv.errFirst');
   }
   if(btn) btn.disabled=true;
   let r=null;
@@ -7655,7 +7655,8 @@ function renderReviewAdminCard(x){
     ? `<span class="rv-badge ok">Consent given ${esc(_rvDate(x.consent_at))} (${esc(x.consent_version||'')}, ${esc(x.lang)})</span>`
     : (x.consent_withdrawn_at?`<span class="rv-badge bad">Consent withdrawn ${esc(_rvDate(x.consent_withdrawn_at))}</span>`:'<span class="rv-badge">Private: no consent</span>');
   const st={new:'New',published:'Published',hidden:'Hidden'}[x.status]||x.status;
-  const shown=x.publish_consent?`<div style="font-size:12.5px;margin-top:6px"><strong>Shown as:</strong> ${esc(x.display_first_name)}, ${esc(x.display_company)}</div>`:'';
+  const coDiffers=x.publish_consent&&x.account_company&&String(x.display_company||'').trim().toLowerCase()!==String(x.account_company).trim().toLowerCase();
+  const shown=x.publish_consent?`<div style="font-size:12.5px;margin-top:6px"><strong>Shown as:</strong> ${esc(x.display_first_name)}, ${esc(x.display_company)}${coDiffers?` <span class="rv-badge bad">Not the account's company name (${esc(x.account_company)}): check before publishing</span>`:''}</div>`:'';
   const log=(x.consent_log||[]).map(l=>`<li>${esc(_rvDate(l.at))} · ${esc(l.action)} · ${esc(l.version)} ${esc(l.lang)} · ${esc(l.source)}${l.first_name?` · ${esc(l.first_name)}, ${esc(l.company)}`:''}<div style="color:var(--text3)">${esc(l.text)}</div></li>`).join('');
   return `<div class="rv-admin-card">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -7687,14 +7688,16 @@ async function deleteReviewAdmin(id){
   if(!r||!r.ok){ showToast('Could not delete.','error'); return; }
   loadReviewsAdmin();
 }
-function copyReviewQuote(id){
-  const x=_rvAdminRows.find(v=>v.id===id); if(!x||!x.publish_consent) return;
+async function copyReviewQuote(id){
+  await loadReviewsAdmin(); // consent may have been withdrawn since the list was drawn
+  const x=_rvAdminRows.find(v=>v.id===id); if(!x||!x.publish_consent){ showToast('This review no longer has consent to publish.','error'); return; }
   const text=`“${x.comment}” — ${x.display_first_name}, ${x.display_company}`;
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>showToast('Quote copied.','success'),()=>uiAlert(text));
   else uiAlert(text);
 }
 // Marketing export: only reviews whose consent is in force today, with the date and version of that consent.
-function exportConsentedReviews(){
+async function exportConsentedReviews(){
+  await loadReviewsAdmin(); // never export from a list drawn before a withdrawal
   const rows=_rvAdminRows.filter(x=>x.publish_consent).map(x=>[x.display_first_name,x.display_company,x.rating,x.comment,x.lang,x.status,_rvDate(x.consent_at),x.consent_version]);
   if(!rows.length){ uiAlert('No review has a consent to publish yet.'); return; }
   const csv=csvOfRows(['First name','Company','Rating','Review','Language','Status','Consent date','Consent version'],rows);

@@ -89,7 +89,7 @@ for(const lang of ['en','fr']){
   ok('ticking shows the name fields', E(`document.getElementById('rvConsentFields').style.display`)==='');
   await E('submitReview()'); await tick();
   ok('consent with a one-word comment is stopped', E(`__rpc.filter(c=>c.fn==='review_submit').length`)===0);
-  E(`document.getElementById('rvComment').value='Our crew loves it'; document.getElementById('rvFirst').value='Marie Claire Tremblay'`);
+  E(`document.getElementById('rvComment').value='Our crew loves it'; document.getElementById('rvFirst').value='Marie Tremblay'`);
   await E('submitReview()'); await tick();
   ok('a full name is stopped', E(`__rpc.filter(c=>c.fn==='review_submit').length`)===0);
   E(`document.getElementById('rvFirst').value='Marie'; document.getElementById('rvCompany').value=''`);
