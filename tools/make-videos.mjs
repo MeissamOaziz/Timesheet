@@ -46,6 +46,12 @@ const FORMATS = {
   vertical: { viewport: { width: 432, height: 768 },  size: { width: 432, height: 768 }, out: { width: 1080, height: 1920 } },
 };
 
+// Changes the sample company for one video (demo memory only).
+const setCompany = (page, fields) => page.evaluate(f => {
+  C.companies.forEach(c => Object.assign(c, f));
+  const x = Ctx.get(); if (x && x.co) { Object.assign(x.co, f); Ctx.set(x); }
+}, fields);
+
 // ── Videos ────────────────────────────────────────────────────────────────────
 const VIDEOS = [
   {
@@ -282,6 +288,194 @@ const VIDEOS = [
     },
   },
   {
+    id: 'turn-features-on-or-off',
+    title: T('Turn features on or off', 'Activer ou désactiver des fonctions'),
+    sub: T('Your team only sees what you turn on', 'Votre équipe voit seulement ce que vous activez'),
+    end: T('You choose what your team sees', 'Vous choisissez ce que votre équipe voit'),
+    endSub: T('Some features depend on your plan. Free for up to 10 employees.', 'Certaines fonctions dépendent de votre forfait. Gratuit jusqu’à 10 employés.'),
+    async steps(v) {
+      await v.cap(1, T('Open Settings', 'Ouvrez Paramètres'));          await v.wait(700);
+      await v.nav('settings');
+      await v.cap(2, T('Press “See everything you can turn on or off”', 'Touchez « Voir tout ce que vous pouvez activer ou désactiver »')); await v.wait(900);
+      await v.tap('#setSwitchesLink', 1300);
+      await v.cap(3, T('Every feature is here, with what is on right now', 'Toutes les fonctions sont ici, avec ce qui est activé')); await v.wait(900);
+      await v.scrollModal('#helpBody', 420); await v.wait(900);
+      await v.scrollModal('#helpBody', 820); await v.wait(1100);
+      await v.cap(4, T('Press Show me to go straight to the switch', 'Touchez Montrez-moi pour aller droit au réglage')); await v.wait(900);
+      await v.tap('#helpArt-switches [data-show-me="visitors"]', 1900);
+      await v.cap(5, T('Flip it, then press Save', 'Basculez-le, puis touchez Enregistrer')); await v.wait(600);
+      await v.tap('#visitorCheckinToggle', 1000);
+      await v.tap('#settingsSaveBtn', 1800);
+      await v.cap(6, T('Done. You can change it back at any time', 'C’est fait. Vous pouvez changer d’idée en tout temps')); await v.wait(2400);
+    },
+  },
+  {
+    id: 'employee-availability',
+    title: T('Let employees set their availability, or not', 'Permettre ou non aux employés d’indiquer leurs disponibilités'),
+    sub: T('It is off until you turn it on', 'Désactivé tant que vous ne l’activez pas'),
+    end: T('Off for full-time teams, on for flexible ones', 'Désactivé pour le temps plein, activé pour les horaires variables'),
+    endSub: T('The employee portal comes with the Starter plan and up.', 'Le portail employé est inclus à partir du forfait Débutant.'),
+    // The employee's side is the real portal page, opened on its own with sample data and shown inside a phone.
+    async prep(page, lang) {
+      const shots = {};
+      for (const on of [false, true]) {
+        const ctx = await page.context().browser().newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2 });
+        const base = new URL('.', page.url()).href;
+        await ctx.route(u => !u.href.startsWith(base) && !/fonts\.(googleapis|gstatic)\.com/.test(u.href) && !u.href.startsWith('data:'), r => {
+          const fn = r.request().url().split('/rpc/')[1];
+          if (!fn) return r.abort();
+          return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fn === 'portal_availability_allowed' ? on : fn === 'portal_get_availability' ? [1, 3].map(d => ({ id: 'a' + d, avail_type: 'recurring', day_of_week: d })) : []) });
+        });
+        const p = await ctx.newPage();
+        await p.addInitScript(l => { localStorage.setItem('pc_emp_lang', l); localStorage.setItem('pc_theme', 'light'); }, lang);
+        await p.goto(base + 'employee.html', { waitUntil: 'networkidle' });
+        await p.evaluate(() => { _session = { token: 'sample', siteId: 's1', employeeId: 'e1', empName: 'Sofia Ricci' }; _employee = { remote_punch_enabled: false }; showPortal(); });
+        await sleep(500);
+        if (on) { await p.click('#tabAvail'); await sleep(500); } else { await p.click('#tabTimeOff'); await sleep(500); }
+        shots[on ? 'on' : 'off'] = 'data:image/png;base64,' + (await p.screenshot()).toString('base64');
+        await ctx.close();
+      }
+      await page.evaluate(sh => {
+        const d = document.createElement('div'); d.id = 'vPhone';
+        d.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:#e9eefb;display:none;align-items:flex-end;justify-content:center';
+        d.innerHTML = '<img alt="" style="height:calc(100vh - 110px);border:10px solid #141a33;border-bottom:none;border-radius:34px 34px 0 0;box-shadow:0 20px 50px rgba(20,26,51,.3)">';
+        document.body.append(d);
+        window.vPhone = k => { if (k) d.querySelector('img').src = sh[k]; d.style.display = k ? 'flex' : 'none'; };
+      }, shots);
+    },
+    async steps(v) {
+      await v.page.evaluate(() => vPhone('off'));
+      await v.cap(null, T('Off: employees ask for time off, and you approve it', 'Désactivé : l’employé demande un congé, et vous l’approuvez')); await v.wait(3400);
+      await v.page.evaluate(() => vPhone(null));
+      await v.cap(1, T('To change it, open Settings', 'Pour changer, ouvrez Paramètres')); await v.wait(700);
+      await v.nav('settings');
+      await v.cap(2, T('Open Managers and alerts', 'Ouvrez Gestionnaires et alertes')); await v.wait(500);
+      await v.tap('#setTab-mgr', 1000);
+      await v.cap(3, T('Flip “Employees can set their availability”', 'Basculez « Les employés peuvent indiquer leurs disponibilités »')); await v.wait(700);
+      await v.tap('#empAvailToggle', 1300);
+      await v.cap(4, T('Press Save', 'Touchez Enregistrer'));            await v.wait(400);
+      await v.tap('#settingsSaveBtn', 1500);
+      await v.page.evaluate(() => vPhone('on'));
+      await v.cap(5, T('On: they mark the days they cannot work. No approval needed.', 'Activé : ils indiquent les jours où ils ne peuvent pas travailler. Sans approbation.')); await v.wait(4000);
+    },
+  },
+  {
+    id: 'set-up-geofencing',
+    title: T('Set up geofencing for a site', 'Configurer le géorepérage d’un site'),
+    sub: T('Phones clock in only where they should', 'On pointe au bon endroit'),
+    end: T('Geofencing: Starter plan and up', 'Géorepérage : forfait Débutant et plus'),
+    endSub: T('Try it free for 14 days. No card needed.', 'Essayez-le gratuitement pendant 14 jours. Sans carte.'),
+    // The demo forgets a saved site: keep the change, as the real app does.
+    prep: page => page.evaluate(() => {
+      const orig = window._demoFetch, saved = {};
+      window._demoFetch = async (method, table, opts) => {
+        const id = table === 'sites' && (/id=eq\.([^&]+)/.exec((opts && opts.filter) || '') || [])[1];
+        if (method === 'PATCH' && id) saved[id] = { ...saved[id], ...opts.body };
+        const r = await orig(method, table, opts);
+        return table === 'sites' && Array.isArray(r) ? r.map(x => ({ ...x, ...saved[x.id] })) : r;
+      };
+    }),
+    map: true,   // needs the map library and street tiles, see record()
+    async steps(v) {
+      await v.cap(1, T('Open Sites', 'Ouvrez Sites'));                   await v.wait(700);
+      await v.nav('sites');
+      await v.cap(2, T('Press Edit on your site', 'Touchez Modifier sur votre site')); await v.wait(500);
+      await v.tap('#sitesGrid [onclick^="editSite("]', 1000);
+      await v.cap(3, T('Open Set Geofence', 'Ouvrez Définir le géorepérage')); await v.wait(400);
+      await v.tap('#geoToggleBtn', 1500);
+      await v.cap(4, T('Search for the address', 'Cherchez l’adresse')); await v.wait(300);
+      await v.type('#geoSearchInput', '4000 rue Saint-Denis');
+      await v.tap('#geoExpandedSection [onclick="searchGeoAddress()"]', 1200);
+      await v.tap('#geoSearchResults .geo-search-result', 600);
+      await v.glide('#geoMapContainer'); await v.wait(2600);
+      await v.cap(5, T('Choose how far from the site is still OK', 'Choisissez la distance permise')); await v.wait(500);
+      await v.glide('#geoRadiusSlider');
+      for (const m of [125, 150]) { await v.page.evaluate(m => { const r = document.getElementById('geoRadiusSlider'); r.value = m; r.dispatchEvent(new Event('input', { bubbles: true })); }, m); await v.wait(500); }
+      await v.wait(700);
+      await v.cap(6, T('Lenient notes the distance. Strict blocks the punch.', 'Tolérant note la distance. Strict bloque le pointage.')); await v.wait(600);
+      await v.tap('#geoModeStrict', 2200);
+      await v.cap(7, T('Save', 'Enregistrer'));                           await v.wait(300);
+      await v.tap('#addSiteModal .modal-footer .btn-primary', 1800);
+      await v.cap(8, T('To turn it off: same place, Remove Geofence, Save', 'Pour désactiver : même endroit, Supprimer le géorepérage, Enregistrer')); await v.wait(2800);
+    },
+  },
+  {
+    id: 'track-lunch-breaks',
+    title: T('Track lunch breaks', 'Suivre les pauses repas'),
+    sub: T('A Break button on the clock-in screen', 'Un bouton Pause sur l’écran de pointage'),
+    end: T('Lunch breaks: Growth plan and up', 'Pauses repas : forfait Croissance et plus'),
+    endSub: T('Paid or unpaid: you decide how many minutes are paid.', 'Payées ou non : vous décidez du nombre de minutes payées.'),
+    prep: page => setCompany(page, { track_lunch_breaks: false, lunch_break_paid_minutes: 0 }),
+    async steps(v) {
+      await v.cap(1, T('Open Settings, then Clocking', 'Ouvrez Paramètres, puis Pointage')); await v.wait(700);
+      await v.nav('settings'); await v.tap('#setTab-clock', 900);
+      await v.cap(2, T('Turn on lunch-break tracking', 'Activez le suivi des pauses')); await v.wait(500);
+      await v.tap('#lunchToggle', 1200);
+      await v.cap(3, T('Choose how many minutes are paid', 'Choisissez combien de minutes sont payées')); await v.wait(500);
+      await v.glide('#companyLunchPaidMinutes'); await v.wait(1200);
+      await v.cap(4, T('Press Save', 'Touchez Enregistrer'));            await v.wait(300);
+      await v.tap('#settingsSaveBtn', 1500);
+      await v.cap(5, T('At clock-in, employees now have a Start Break button', 'Au pointage, les employés ont maintenant un bouton de pause')); await v.wait(400);
+      await v.nav('punch'); await v.tap('#pickerSiteGrid .pick-card', 900);
+      const who = await v.page.evaluate(() => {
+        const site = (Ctx.get() || {}).site; const last = id => (C.punches.find(x => x.emp_id === id) || {}).type;
+        const e = C.employees.filter(e => e.active && (!site || e.site_id === site.id)).find(e => last(e.id) === 'IN');
+        return e && { id: e.id, pin: e.pin };
+      });
+      if (!who) throw new Error('nobody is clocked in at the first sample site');
+      await v.glide('#empSelect'); await v.page.selectOption('#empSelect', who.id); await v.wait(900);
+      await v.tap('#breakBtn', 800);
+      for (const d of String(who.pin)) await v.tap(`#pinModal .pin-key:text-is("${d}")`, 280, 150);
+      await v.wait(900);
+      await v.cap(6, T('One press to start the break, one to end it', 'Une touche au début de la pause, une à la fin')); await v.wait(2800);
+    },
+  },
+  {
+    id: 'visitor-check-in',
+    title: T('Let visitors sign in', 'Inscrire les visiteurs'),
+    sub: T('On the same tablet as your team', 'Sur la même tablette que votre équipe'),
+    end: T('Visitor check-in: Growth plan and up', 'Pointage visiteur : forfait Croissance et plus'),
+    endSub: T('Know who is in the building.', 'Sachez qui est dans l’immeuble.'),
+    prep: page => setCompany(page, { visitor_checkin_enabled: false }),
+    async steps(v) {
+      await v.cap(1, T('Open Settings, then Clocking', 'Ouvrez Paramètres, puis Pointage')); await v.wait(700);
+      await v.nav('settings'); await v.tap('#setTab-clock', 900);
+      await v.cap(2, T('Turn on visitor check-in, then Save', 'Activez le pointage visiteur, puis Enregistrer')); await v.wait(500);
+      await v.tap('#visitorCheckinToggle', 1100);
+      await v.tap('#settingsSaveBtn', 1500);
+      await v.cap(3, T('The clock-in screen has a new button', 'L’écran de pointage a un nouveau bouton')); await v.wait(400);
+      await v.nav('punch'); await v.tap('#pickerSiteGrid .pick-card', 900);
+      await v.tap('#visitorCheckInBtn', 1000);
+      await v.cap(4, T('The visitor types their name and company', 'Le visiteur tape son nom et son entreprise')); await v.wait(300);
+      await v.type('#visitorFullName', 'Nadia Fortin');
+      await v.type('#visitorCompanyName', 'Plomberie Exemple');
+      await v.tap('#visitorModal .modal-footer .btn-primary', 1500);
+      await v.cap(5, T('They stay on the list until they sign out', 'La personne reste sur la liste jusqu’à son départ')); await v.wait(3000);
+    },
+  },
+  {
+    id: 'manager-alerts',
+    title: T('Choose your alert emails', 'Choisir vos courriels d’alerte'),
+    sub: T('Know when someone forgets to clock out', 'Soyez avisé d’un oubli de pointage'),
+    end: T('Forgotten clock-out alerts on every plan', 'Alertes d’oubli de sortie dans tous les forfaits'),
+    endSub: T('Too many emails? Turn them off in the same place.', 'Trop de courriels? Désactivez-les au même endroit.'),
+    async steps(v) {
+      await v.cap(1, T('Open Settings, then Managers and alerts', 'Ouvrez Paramètres, puis Gestionnaires et alertes')); await v.wait(700);
+      await v.nav('settings'); await v.tap('#setTab-mgr', 900);
+      await v.cap(2, T('Tick “Receive manager alerts by email”', 'Cochez « Recevoir les alertes par courriel »')); await v.wait(500);
+      await v.page.evaluate(() => document.getElementById('companyAlertsEnabled').scrollIntoView({ block: 'center', behavior: 'smooth' })); await v.wait(600);
+      await v.tap('#companyAlertsEnabled', 1200);
+      if (!await v.page.isChecked('#companyAlertsEnabled')) throw new Error('the alerts box was not ticked');
+      await v.cap(3, T('Choose which alerts, and after how many hours', 'Choisissez lesquelles, et après combien d’heures')); await v.wait(500);
+      await v.scrollPage(300);
+      await v.glide('#companyForgotOutHours'); await v.page.selectOption('#companyForgotOutHours', '12').catch(() => {}); await v.wait(1200);
+      await v.glide('#companyAlertOvertime'); await v.wait(900);
+      await v.cap(4, T('Press Save', 'Touchez Enregistrer'));            await v.wait(300);
+      await v.tap('#settingsSaveBtn', 1800);
+      await v.cap(5, T('The alerts go to the account owner’s email', 'Les alertes vont au courriel du propriétaire du compte')); await v.wait(2600);
+    },
+  },
+  {
     // The product overview that software directories (GetApp, Software Advice) ask for. Plain captions, no numbers.
     id: 'product-overview',
     title: T('PunchClock Crew in one minute', 'PunchClock Crew en une minute'),
@@ -366,6 +560,13 @@ async function record(browser, base, video, lang, fmtName) {
   rmSync(raw, { recursive: true, force: true }); mkdirSync(raw, { recursive: true });
   const ctx = await browser.newContext({ viewport: fmt.viewport, recordVideo: { dir: raw, size: fmt.size }, hasTouch: false });
   await ctx.route(u => !u.href.startsWith(base) && !/fonts\.(googleapis|gstatic)\.com/.test(u.href) && !u.href.startsWith('data:'), r => r.abort());
+  // A video with a map: the map library and street tiles may load, and the address search gets a fixed answer.
+  if (video.map) {
+    await ctx.route(/^https:\/\/(cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet\/|tile\.openstreetmap\.org\/)/, r => r.continue({ headers: { ...r.request().headers(), referer: 'https://www.punchclock.ca/' } }));
+    await ctx.route(/^https:\/\/nominatim\.openstreetmap\.org\//, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify([{ lat: '45.5201', lon: '-73.5772', display_name: '4000, rue Saint-Denis, Le Plateau-Mont-Royal, Montréal, Québec, Canada' }]) }));
+    await ctx.addInitScript(() => { try { localStorage.setItem('pc_map_base', 'street'); } catch (e) {} });
+  }
   // Same time of day in every video, whenever it is recorded: 17:40 today, after the sample day's 14:00
   // clock-outs (an evening shift change; a morning time would put today's sample punches in the future).
   { const at = new Date(); at.setHours(17, 40, 0, 0); await ctx.clock.install({ time: at }); }

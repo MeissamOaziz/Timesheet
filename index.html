@@ -928,6 +928,27 @@ body.land-menu-open .land-sticky-cta{display:none;}
 .help-art.open .help-art-a{display:block;}
 .help-shot{display:block;width:100%;margin-top:11px;border:1px solid var(--border);border-radius:var(--r-sm);
   cursor:zoom-in;background:var(--surface2);}
+.help-vid{display:block;width:100%;aspect-ratio:16/9;margin-top:11px;border:1px solid var(--border);border-radius:var(--r-sm);background:#0f1430;}
+.help-show{display:inline-flex;align-items:center;gap:6px;margin-top:11px;padding:7px 14px;border:1px solid var(--accent);border-radius:var(--r-sm);
+  background:none;color:var(--accent);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
+.help-show:hover{background:rgba(79,142,247,.1);}
+.sw-list{margin-top:12px;border-top:1px solid var(--border);}
+.sw-row{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.sw-row>div:first-child{flex:1;min-width:0;}
+.sw-row b{display:block;font-size:13px;color:var(--text);}
+.sw-row p{margin:3px 0 0;font-size:12px;line-height:1.5;color:var(--text2);}
+.sw-side{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex-shrink:0;}
+.sw-side .help-show{margin:0;padding:5px 11px;font-size:12px;white-space:nowrap;}
+.sw-state{font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--surface2);color:var(--text2);border:1px solid var(--border);white-space:nowrap;}
+.sw-state.on{background:rgba(34,197,94,.13);color:var(--green);border-color:rgba(34,197,94,.4);}
+.sw-plan{display:inline-block;margin-top:5px;font-size:10.5px;font-weight:600;color:var(--text3);}
+.how-link{display:inline-block;margin-top:5px;padding:0;background:none;border:none;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--accent);cursor:pointer;pointer-events:auto;}
+.how-link:hover{text-decoration:underline;}
+.show-me{outline:3px solid var(--accent);outline-offset:3px;border-radius:var(--r-md);animation:showme 1.1s ease-in-out 4;}
+@media(max-width:600px){.sw-row{flex-wrap:wrap;}.sw-row>div:first-child{flex-basis:100%;}.sw-side{flex-direction:row;align-items:center;}}
+@keyframes showme{50%{outline-color:rgba(79,142,247,.25);}}
+.show-me-tip{margin:10px 0;padding:9px 13px;border-radius:var(--r-md);background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;}
+@media (prefers-reduced-motion:reduce){.show-me{animation:none;}}
 .help-empty{text-align:center;padding:26px 10px;color:var(--text2);font-size:13.5px;line-height:1.6;}
 @media(max-width:600px){
   .help-modal{max-height:92vh;}
@@ -2044,7 +2065,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <div class="card card-lg card-center">
           <div style="margin-bottom:14px;color:var(--accent)"><svg class="ic" style="width:36px;height:36px"><use href="#i-settings"/></svg></div>
           <div style="font-weight:700;font-size:15px;margin-bottom:9px" data-i18n="land.geoHow1Title">1. Admin Sets a Boundary</div>
-          <p style="font-size:13px;color:var(--text2);line-height:1.65;margin:0" data-i18n="land.geoHow1Desc">In the Sites settings, toggle Geofence ON, click "Use my current location" while standing at the site, and drag the radius slider. Default is 25m — ideal for a restaurant or retail store. Warehouses and large sites can go up to 500m. One map preview shows exactly what's covered.</p>
+          <p style="font-size:13px;color:var(--text2);line-height:1.65;margin:0" data-i18n="land.geoHow1Desc">Edit a site, open "Set Geofence", search for the address or press "Use My Current Location" while standing there, and drag the radius slider. 50 to 100 m suits most workplaces. Warehouses and large sites can go up to 500 m. One map preview shows exactly what's covered.</p>
         </div>
         <div class="card card-lg card-center">
           <div style="margin-bottom:14px;color:var(--accent)"><svg class="ic" style="width:36px;height:36px"><use href="#i-map-pin"/></svg></div>
@@ -2072,14 +2093,6 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         </div>
       </div>
 
-      <!-- Device token add-on callout -->
-      <div style="background:var(--surface);border:1.5px solid rgba(79,142,247,.3);border-radius:var(--r-lg);padding:26px 30px;max-width:780px;margin:0 auto;display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap">
-        <div style="flex-shrink:0;color:var(--accent)"><svg class="ic" style="width:32px;height:32px"><use href="#i-key"/></svg></div>
-        <div style="flex:1;min-width:220px">
-          <div style="font-weight:700;font-size:15px;margin-bottom:6px" data-i18n="land.geoDeviceTitle">Optional: Device Token — Double Lock</div>
-          <p style="font-size:13px;color:var(--text2);line-height:1.65;margin:0" data-i18n="land.geoDeviceDesc">Enable the Device Token option per site to add a second layer on top of geofencing. Only devices physically registered by a manager via the Kiosk Shortcut panel can punch — even if someone is standing in the right location on an unregistered phone, they're blocked. Geofencing + Device Token together is the strongest protection available.</p>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -3459,7 +3472,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 <div class="page" id="page-settings">
   <div class="set-wrap">
     <div class="set-head">
-      <div><h1 data-i18n="set.title">Settings</h1><p data-i18n="set.subtitle">Company, pay and clocking rules</p></div>
+      <div><h1 data-i18n="set.title">Settings</h1><p data-i18n="set.subtitle">Company, pay and clocking rules</p><button type="button" class="how-link" id="setSwitchesLink" onclick="openHelpArticle('switches')" data-i18n="help.sw.link">See everything you can turn on or off</button></div>
       <div class="set-co" id="settingsCoPick"><label for="settingsCompany" data-i18n="set.company">Company</label><select id="settingsCompany" onchange="settingsSwitchCompany(this.value)"></select></div>
     </div>
     <div class="set-tabs" id="setTabs" role="tablist">
@@ -4281,7 +4294,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div id="geoExpandedSection" style="display:none;margin-top:12px">
         <!-- Address search -->
         <div style="display:flex;gap:8px;margin-bottom:8px">
-          <input type="text" id="geoSearchInput" placeholder="Search address..."
+          <input type="text" id="geoSearchInput" placeholder="Search address..." data-i18n="geo.searchPh"
                  style="flex:1;padding:8px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:13px;outline:none;min-width:0"
                  onkeydown="if(event.key==='Enter'){event.preventDefault();searchGeoAddress();}">
           <button type="button" class="btn-secondary" onclick="searchGeoAddress()" style="padding:8px 14px;font-size:13px;white-space:nowrap" data-i18n="geo.search">Search</button>
@@ -5875,7 +5888,7 @@ function hideLegal(type) {
   document.getElementById(type==='tos'?'tosPage':'privacyPage').classList.remove('show');
 }
 
-const FAQ_SALES=[1,32,2,6,7,8,24,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
+const FAQ_SALES=[1,32,2,6,7,8,24,36,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
 
 function renderFAQ(){
   const acc=document.getElementById('faqAccordion');
@@ -7509,12 +7522,22 @@ function renderTour(){
 // the reader's language. `kw` carries the words people actually type — including the ones the
 // UI never uses ("tablet", "buddy punching", "timesheet") — since that's what they search for.
 const HELP_ARTICLES=[
+  // The list itself is drawn from FEATURE_SWITCHES, with the company's current state next to each one.
+  {id:'switches', tk:'help.swTitle', dk:'help.swDesc', cat:'setup', icon:'i-nav-building', pages:['settings','dashboard'], vid:'turn-features-on-or-off',
+   kw:{en:'turn on off switch toggle enable disable activate deactivate feature function option setting settings hide show employees',
+       fr:'activer désactiver interrupteur bouton fonction option réglage paramètre paramètres cacher afficher employés fermer ouvrir'}},
+  {id:'availability', tk:'help.availTitle', dk:'help.availDesc', cat:'team', icon:'i-calendar', pages:['settings','schedule'], vid:'employee-availability', go:'availability',
+   kw:{en:'availability unavailable days cannot work tab missing disappeared hide employees set own full time part time students schedule',
+       fr:'disponibilité disponibilités indisponible jours ne peut pas travailler onglet disparu manquant cacher employés temps plein temps partiel étudiants horaire'}},
+  {id:'arrivals', tk:'help.arrTitle', dk:'help.arrDesc', cat:'setup', icon:'i-bell', pages:['settings'], go:'arrivals',
+   kw:{en:'arrival departure reminder notification phone app arrives leaves site forgot clock in prompt location',
+       fr:'arrivée départ rappel notification application téléphone arrive quitte site oublié pointer localisation'}},
   // Sourced from the landing FAQ, which was the wrong place for them: these are questions an
   // existing customer asks, and they reuse the same faq.* keys rather than duplicating copy.
   {id:'kioskreset', tk:'faq.q21', dk:'faq.a21', cat:'fix', icon:'i-refresh', pages:['punch','sites'], shot:'14-reset-device',
    kw:{en:'device stuck kiosk reset clock page opens instead website locked out admin cannot log in tablet phone',
        fr:'appareil bloqué kiosque réinitialiser page pointage ouvre au lieu site verrouillé admin connecter tablette téléphone'}},
-  {id:'alerts', tk:'faq.q22', dk:'faq.a22', cat:'fix', icon:'i-bell', pages:['sites','dashboard'],
+  {id:'alerts', go:'alerts', vid:'manager-alerts', tk:'faq.q22', dk:'faq.a22', cat:'fix', icon:'i-bell', pages:['sites','dashboard'],
    kw:{en:'alert emails notifications clock out overtime turn off stop disable too many',
        fr:'alertes courriels notifications sortie heures supplémentaires désactiver arrêter trop'}},
   {id:'logoutclock', tk:'faq.q5', dk:'faq.a5', cat:'setup', icon:'i-monitor', pages:['punch'],
@@ -7530,49 +7553,47 @@ const HELP_ARTICLES=[
    kw:{en:'company account payroll week overtime setup register',fr:'entreprise compte paie semaine heures supplémentaires configuration'}},
   {id:'site', tk:'help.s2title', dk:'help.s2desc', cat:'setup', icon:'i-nav-sites', pages:['sites','dashboard'], shot:'01-add-site',
    kw:{en:'site location branch store add new place',fr:'site emplacement succursale magasin ajouter nouveau lieu'}},
-  {id:'employees', tk:'help.s3title', dk:'help.s3desc', cat:'setup', icon:'i-nav-admin', pages:['admin'], shot:'03-add-employee',
+  {id:'employees', vid:'add-an-employee', tk:'help.s3title', dk:'help.s3desc', cat:'setup', icon:'i-nav-admin', pages:['admin'], shot:'03-add-employee',
    kw:{en:'employee staff worker add team people hire',fr:'employé personnel travailleur ajouter équipe embaucher'}},
-  {id:'pin', tk:'help.pinTitle', dk:'help.pinDesc', cat:'setup', icon:'i-key', pages:['admin','punch'], shot:'05-find-pin',
+  {id:'pin', vid:'find-or-reset-a-pin', tk:'help.pinTitle', dk:'help.pinDesc', cat:'setup', icon:'i-key', pages:['admin','punch'], shot:'05-find-pin',
    kw:{en:'pin code forgot lost reveal show reset 4 digit password',fr:'nip code oublié perdu afficher voir réinitialiser 4 chiffres mot de passe'}},
-  {id:'kiosk', tk:'help.s5title', dk:'help.s5desc', cat:'setup', icon:'i-monitor', pages:['sites','punch'], shot:'07-kiosk-modal',
+  {id:'kiosk', vid:'set-up-the-tablet', tk:'help.s5title', dk:'help.s5desc', cat:'setup', icon:'i-monitor', pages:['sites','punch'], shot:'07-kiosk-modal',
    kw:{en:'kiosk tablet ipad shortcut terminal setup device screen qr',fr:'kiosque tablette ipad raccourci terminal configurer appareil écran qr'}},
   {id:'clock', tk:'help.s4title', dk:'help.s4desc', cat:'daily', icon:'i-nav-clock', pages:['punch'], shot:'08-punch-clock-in',
    kw:{en:'clock in out punch employees how to use terminal',fr:'pointer entrée sortie pointage employés utiliser terminal'}},
-  {id:'punching', tk:'help.punchTitle', dk:'help.punchDesc', cat:'daily', icon:'i-clock', pages:['punch'], shot:'09-pin-pad',
+  {id:'punching', vid:'clock-in-with-a-pin', tk:'help.punchTitle', dk:'help.punchDesc', cat:'daily', icon:'i-clock', pages:['punch'], shot:'09-pin-pad',
    kw:{en:'clock in employee pin pad keypad enter buddy punching',fr:'pointer employé nip clavier entrer'}},
-  {id:'fixpunch', tk:'help.fixTitle', dk:'help.fixDesc', cat:'daily', icon:'i-edit', pages:['activity'], shot:'11-fix-a-punch',
+  {id:'fixpunch', vid:'fix-a-missed-clock-out', tk:'help.fixTitle', dk:'help.fixDesc', cat:'daily', icon:'i-edit', pages:['activity'], shot:'11-fix-a-punch',
    kw:{en:'edit punch wrong time forgot clock out missed correct fix delete mistake',fr:'modifier pointage mauvaise heure oublié sortie manqué corriger supprimer erreur'}},
   {id:'audit', tk:'help.s10title', dk:'help.s10desc', cat:'daily', icon:'i-nav-activity', pages:['activity'],
    kw:{en:'audit log history who changed manual entry',fr:'journal audit historique qui modifié saisie manuelle'}},
-  {id:'reports', tk:'help.s8title', dk:'help.s8desc', cat:'payroll', icon:'i-nav-reports', pages:['reports'], shot:'13-export-report',
+  {id:'reports', vid:'export-payroll-hours', tk:'help.s8title', dk:'help.s8desc', cat:'payroll', icon:'i-nav-reports', pages:['reports'], shot:'13-export-report',
    kw:{en:'report payroll hours export excel csv pdf timesheet period',fr:'rapport paie heures exporter excel csv pdf feuille de temps période'}},
   {id:'autoemail', tk:'help.s9title', dk:'help.s9desc', cat:'payroll', icon:'i-mail', pages:['reports','admin'],
    kw:{en:'automatic email report period summary send employee',fr:'automatique courriel rapport sommaire période envoyer employé'}},
   {id:'missedreport', tk:'help.mpTitle', dk:'help.mpDesc', cat:'daily', icon:'i-edit', pages:['activity','punch','admin'],
    kw:{en:'missed punch forgot clock out forgot clock in report request employee correct own time approve two punches which one keep manager typed',
        fr:'pointage oublie oubli sortie arrivee signaler demande employe corriger approuver deux pointages lequel garder gestionnaire'}},
-  {id:'timeoff', tk:'help.toTitle', dk:'help.toDesc', cat:'payroll', icon:'i-calendar', pages:['timeoff'], shot:'15-time-off',
+  {id:'timeoff', vid:'approve-time-off', tk:'help.toTitle', dk:'help.toDesc', cat:'payroll', icon:'i-calendar', pages:['timeoff'], shot:'15-time-off',
    kw:{en:'time off vacation sick leave absence request approve deny holiday',fr:'congé vacances maladie absence demande approuver refuser férié'}},
   {id:'scheduling', tk:'help.schedTitle', dk:'help.schedDesc', cat:'payroll', icon:'i-nav-schedule', pages:['schedule'],
    kw:{en:'schedule shift roster week plan add-on rota',fr:'horaire quart semaine planifier module complémentaire'}},
-  {id:'geofence', tk:'help.s6title', dk:'help.s6desc', cat:'security', icon:'i-map-pin', pages:['sites'], shot:'12-geofence',
+  {id:'geofence', go:'geofence', vid:'set-up-geofencing', tk:'help.s6title', dk:'help.s6desc', cat:'security', icon:'i-map-pin', pages:['sites'], shot:'12-geofence',
    kw:{en:'geofence gps location radius block far away gps gps required gps off',fr:'géorepérage gps localisation rayon bloquer loin position'}},
-  {id:'devicetoken', tk:'help.s7title', dk:'help.s7desc', cat:'security', icon:'i-lock', pages:['sites'],
-   kw:{en:'device token register lock security only this tablet',fr:'jeton appareil enregistrer verrouiller sécurité tablette'}},
   {id:'coadmins', tk:'help.s11title', dk:'help.s11desc', cat:'team', icon:'i-nav-admins', pages:['admin'],
    kw:{en:'co-admin manager invite team access permission role',fr:'co-admin gestionnaire inviter équipe accès permission rôle'}},
   {id:'portal', tk:'help.portalTitle', dk:'help.portalDesc', cat:'team', icon:'i-link', pages:['admin'],
    kw:{en:'employee portal invite login self serve schedule own hours',fr:'portail employé invitation connexion horaire propres heures'}},
   {id:'billing', tk:'help.billTitle', dk:'help.billDesc', cat:'team', icon:'i-card', pages:[],
    kw:{en:'billing plan upgrade downgrade cancel invoice price subscription seats payment',fr:'facturation forfait améliorer annuler facture prix abonnement sièges paiement'}},
-  {id:'lunchbreaks', tk:'help.lunchTitle', dk:'help.lunchDesc', cat:'setup', icon:'i-pause', pages:['dashboard','punch'],
+  {id:'lunchbreaks', go:'lunch', vid:'track-lunch-breaks', tk:'help.lunchTitle', dk:'help.lunchDesc', cat:'setup', icon:'i-pause', pages:['dashboard','punch'],
    kw:{en:'lunch break tracking dedicated button separate clock out paid break minutes partial unpaid',fr:'pause repas dîner suivi bouton dédié séparé sortie minutes payées partielle non payée'}},
-  {id:'visitorcheckin', tk:'help.visitorTitle', dk:'help.visitorDesc', cat:'daily', icon:'i-users', pages:['punch'],
+  {id:'visitorcheckin', go:'visitors', vid:'visitor-check-in', tk:'help.visitorTitle', dk:'help.visitorDesc', cat:'daily', icon:'i-users', pages:['punch'],
    kw:{en:'visitor check in guest sign in front desk who is in the building emergency',fr:'visiteur pointage invité accueil qui est dans l\'immeuble urgence'}},
-  {id:'remotepunch', tk:'help.remoteTitle', dk:'help.remoteDesc', cat:'setup', icon:'i-clock', pages:['admin','dashboard'], shot:'16-phone-clock-in',
+  {id:'remotepunch', go:'remotepunch', vid:'set-up-phone-clock-in', tk:'help.remoteTitle', dk:'help.remoteDesc', cat:'setup', icon:'i-clock', pages:['admin','dashboard'], shot:'16-phone-clock-in',
    kw:{en:'remote clock in punch phone mobile no kiosk work from home field staff distributed team portal',
        fr:'pointage distance téléphone mobile aucun pointeau télétravail terrain équipe distribuée portail'}},
-  {id:'labels', tk:'help.labelsTitle', dk:'help.labelsDesc', cat:'payroll', icon:'i-star', pages:['schedule','punch','reports'],
+  {id:'labels', go:'labels', vid:'work-labels-at-clock-in', tk:'help.labelsTitle', dk:'help.labelsDesc', cat:'payroll', icon:'i-star', pages:['schedule','punch','reports'],
    kw:{en:'label labels task tasks job jobs project client tag category work type schedule filter department snow removal switch task clock in what are you working on',
        fr:'etiquette etiquettes tache taches chantier projet client categorie type de travail horaire filtrer departement deneigement changer de tache pointage sur quoi travaillez-vous'}},
   {id:'announcements', tk:'help.announceTitle', dk:'help.announceDesc', cat:'daily', icon:'i-bell', pages:[],
@@ -7584,12 +7605,109 @@ const HELP_ARTICLES=[
   {id:'twostep', tk:'faq.q34', dk:'faq.a34', cat:'security', icon:'i-key', pages:[],
    kw:{en:'two step 2fa mfa authenticator app passkey recovery codes second step security verification code lost phone windows hello face id touch id',
        fr:'deux etapes 2fa mfa application authentification cle d acces codes de recuperation deuxieme etape securite verification telephone perdu windows hello face id touch id'}},
-  {id:'fixedpay', tk:'faq.q35', dk:'faq.a35', cat:'payroll', icon:'i-clock', pages:['admin','reports','activity'],
+  {id:'fixedpay', go:'fixedpay', tk:'faq.q35', dk:'faq.a35', cat:'payroll', icon:'i-clock', pages:['admin','reports','activity'],
    kw:{en:'fixed paid time per shift flat rate run delivery driver one hour per trip pay per run piece fixed hours courier route',
        fr:'temps paye fixe par quart forfait tournee livraison chauffeur une heure par voyage paye par tournee heures fixes messager route'}},
 ];
 const HELP_CATS=[['fix','help.catFix'],['setup','help.catSetup'],['daily','help.catDaily'],['payroll','help.catPayroll'],
                  ['security','help.catSecurity'],['team','help.catTeam']];
+
+// ── Everything an owner can turn on or off ──────────────────────────────────
+// One list behind three things: the "turn on or off" article, the "Show me" buttons, and the "How it works" link
+// next to each switch. `sec` is a Settings tab and `el` the switch on it; without `sec` the setting belongs to a
+// site or an employee, so `page` opens and `el` is the first Edit button there. A new switch is one more line.
+const FEATURE_SWITCHES=[
+  {id:'remotepunch', tk:'modal.enableRemotePunch', dk:'modal.remotePunchDesc', plan:'paid', sec:'clock', el:'#remotePunchToggleRow', art:'remotepunch', on:co=>!!co.remote_punch_enabled},
+  {id:'geofence', tk:'help.sw.geo', dk:'help.sw.geoDesc', plan:'paid', page:'sites', el:'#sitesGrid [onclick^="editSite("]', art:'geofence',
+   count:co=>{ const l=C.sites.filter(x=>x.company_id===co.id); return [l.filter(x=>(x.geo_lat&&x.geo_lng)||x.geo_strict).length,'help.sw.nSites']; }},
+  {id:'availability', tk:'modal.empAvail', dk:'modal.empAvailDesc', plan:'paid', sec:'mgr', el:'#empAvailToggleRow', art:'availability', on:co=>!!co.employee_availability_enabled},
+  {id:'arrivals', tk:'modal.arrivalPrompts', dk:'help.sw.arrDesc', plan:'growth', sec:'clock', el:'#arrivalPromptsToggleRow', alt:'#remotePunchToggleRow', altTip:'help.sw.tipArr', art:'arrivals', on:co=>!!co.arrival_prompts_enabled},
+  {id:'lunch', tk:'modal.trackLunch', dk:'modal.lunchDesc', plan:'growth', sec:'clock', el:'#lunchToggleRow', art:'lunchbreaks', on:co=>!!co.track_lunch_breaks},
+  {id:'visitors', tk:'modal.enableVisitorCheckin', dk:'modal.visitorCheckinDesc', plan:'growth', sec:'clock', el:'#visitorCheckinToggleRow', art:'visitorcheckin', on:co=>!!co.visitor_checkin_enabled},
+  {id:'labels', tk:'modal.labelsAtPunch', dk:'help.sw.labelsDesc', plan:'sched', sec:'clock', el:'#punchLabelModeRow', art:'labels', on:co=>!!co.punch_label_mode&&co.punch_label_mode!=='off'},
+  {id:'mgrsites', tk:'modal.mgrAllSites', dk:'modal.mgrAllSitesDesc', plan:'sched', sec:'mgr', el:'#mgrAllSitesToggleRow', on:co=>!!co.managers_see_all_sites},
+  {id:'overtime', tk:'modal.trackOvertime', dk:'help.sw.otDesc', plan:'paid', sec:'pay', el:'#otToggleRow', on:co=>!!co.track_overtime},
+  {id:'evening', tk:'modal.eveningTrack', dk:'help.sw.evDesc', plan:'paid', sec:'pay', el:'#eveningToggleRow', on:co=>!!co.evening_start},
+  {id:'rounding', tk:'modal.punchRounding', dk:'modal.punchRoundingHint', sec:'pay', el:'#companyPunchRounding', on:co=>Number(co.punch_rounding)>0},
+  {id:'fixedpay', tk:'help.sw.fixed', dk:'help.sw.fixedDesc', plan:'growth', page:'admin', el:'#page-admin .icon-btn[onclick^="editEmployee("],#page-admin .btn-secondary[onclick^="editEmployee("]', art:'fixedpay',
+   count:co=>[C.employees.filter(e=>e.company_id===co.id&&Number(e.fixed_paid_minutes)>0).length,'help.sw.nEmps']},
+  {id:'alerts', tk:'modal.alertsEnabled', dk:'help.sw.alertsDesc', sec:'mgr', el:'#companyAlertsEnabled', art:'alerts', on:co=>co.alerts_enabled!==false},
+];
+const SWITCH_PLAN={paid:'land.starterBadge',growth:'modal.growthPlanBadge',sched:'help.sw.sched'};
+function _switchCompany(){
+  const id=currentPage==='settings'?_settingsCoId:((Ctx.get()||{}).co||{}).id;
+  return (C.companies||[]).find(c=>c.id===id)||(C.companies||[])[0]||null;
+}
+// Settings, sites and employee pay belong to owners and co-admins: a manager sees the list but has nothing to press.
+// Hiding the button is a courtesy; what may be changed is decided by the server.
+function canShowMe(){ return (isLoggedIn()||isDemo())&&!isManager()&&!!_switchCompany()&&!(isSuperAdmin()&&!Ctx.get()); }
+function _showMeBtn(id){ return canShowMe()?'<button type="button" class="help-show" data-show-me="'+id+'">'+t('help.sw.show')+'</button>':''; }
+function _switchList(){
+  const co=_switchCompany(); if(!co) return '';
+  return (isManager()?'<p>'+t('help.sw.mgrNote')+'</p>':'')+'<div class="sw-list">'+FEATURE_SWITCHES.map(x=>{
+    let on, label;
+    if(x.count){ const r=x.count(co); on=r[0]>0; label=on?t(r[1]).replace('{n}',r[0]):t('help.sw.off'); }
+    else{ on=x.on(co); label=t(on?'help.sw.on':'help.sw.off'); }
+    return '<div class="sw-row" data-switch="'+x.id+'"><div><b>'+t(x.tk)+'</b><p>'+t(x.dk)+'</p>'
+      +(x.plan?'<span class="sw-plan">'+t(SWITCH_PLAN[x.plan])+'</span>':'')+'</div>'
+      +'<div class="sw-side"><span class="sw-state'+(on?' on':'')+'">'+label+'</span>'+_showMeBtn(x.id)+'</div></div>';
+  }).join('')+'</div>';
+}
+let _showMeTimer=null;
+function clearShowMe(){
+  clearTimeout(_showMeTimer);
+  document.querySelectorAll('.show-me').forEach(e=>e.classList.remove('show-me'));
+  document.querySelectorAll('.show-me-tip').forEach(e=>e.remove());
+}
+// Opens the right screen and rings the control. It points, it never presses: the owner makes the change.
+function showMe(id){
+  const x=FEATURE_SWITCHES.find(f=>f.id===id);
+  if(!x||!canShowMe()) return;
+  const co=_switchCompany();
+  clearShowMe();
+  closeModal('helpModal');
+  const page=x.sec?'settings':x.page;
+  if(x.sec) openSettings(co.id,x.sec); else if(currentPage!==page) navigate(page);
+  if(currentPage!==page) return;   // the owner chose to stay on unsaved settings
+  const vis=q=>[...document.querySelectorAll(q)].find(e=>e.offsetParent!==null);
+  let tries=0;
+  (function find(){
+    if(currentPage!==page) return;
+    let el=vis(x.el), tip=x.sec?'help.sw.tip':(x.page==='sites'?'help.sw.tipSite':'help.sw.tipEmp');
+    if(!el&&++tries<20){ _showMeTimer=setTimeout(find,150); return; }   // lists are drawn after their data arrives
+    if(!el&&x.alt){ el=vis(x.alt); tip=x.altTip; }
+    if(!el){ showToast(t('help.sw.notHere'),'info'); return; }
+    if(/^(INPUT|SELECT)$/.test(el.tagName)) el=el.closest('label,.form-group')||el;
+    el.classList.add('show-me');
+    const note=document.createElement('div');
+    note.className='show-me-tip'; note.setAttribute('role','status'); note.textContent=t(tip);
+    const host=x.sec?el:(el.closest('#sitesGrid,.mobile-card-row,table')||el);
+    host.insertAdjacentElement('beforebegin',note);
+    el.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+    _showMeTimer=setTimeout(clearShowMe,15000);
+  })();
+}
+function openHelpArticle(id){
+  showHelpModal(currentPage);
+  const el=document.getElementById('helpArt-'+id); if(!el) return;
+  if(!el.classList.contains('open')) toggleHelpArt(id);
+  el.scrollIntoView({block:'start'});
+}
+// "How it works" next to each switch. Its own listener, because the row around it flips the switch when pressed.
+function _addHowLinks(){
+  FEATURE_SWITCHES.forEach(x=>{
+    if(!x.sec||!x.art) return;
+    const el=document.querySelector(x.el); if(!el) return;
+    const b=document.createElement('button');
+    b.type='button'; b.className='how-link'; b.setAttribute('data-i18n','help.sw.how'); b.textContent=t('help.sw.how');
+    b.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); openHelpArticle(x.art); });
+    if(el.tagName==='INPUT') el.closest('label').insertAdjacentElement('beforebegin',b);
+    else if(x.id==='labels') el.appendChild(b);
+    else el.firstElementChild.appendChild(b);
+  });
+}
+document.addEventListener('DOMContentLoaded',_addHowLinks);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') clearShowMe(); });
 
 // Accent- and case-insensitive so "employe"/"employé" and "georepérage"/"geofence" all land.
 function _helpNorm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
@@ -7803,11 +7921,14 @@ function _helpArt(a, hot){
     +   '<span class="help-art-ic"><svg><use href="#'+a.icon+'"/></svg></span>'
     +   '<span>'+t(a.tk)+'</span><svg class="help-art-chev"><use href="#i-nav-chevron"/></svg>'
     + '</button>'
-    + '<div class="help-art-a">'+t(a.dk)+shot+'</div>'
+    + '<div class="help-art-a">'+t(a.dk)+(a.id==='switches'?_switchList():'')+(a.go?'<div>'+_showMeBtn(a.go)+'</div>':'')
+    +   (a.vid?'<div data-help-vid="'+a.vid+'-'+lang+'"></div>':shot)+'</div>'
   + '</div>';
 }
 
 document.addEventListener('click', function(e){
+  const show=e.target.closest('[data-show-me]');
+  if(show){ showMe(show.getAttribute('data-show-me')); return; }
   const art=e.target.closest('[data-help-art]');
   if(art){ toggleHelpArt(art.getAttribute('data-help-art')); return; }
   const zoom=e.target.closest('[data-help-zoom]');
@@ -7822,6 +7943,14 @@ function toggleHelpArt(id){
   const open=el.classList.toggle('open');
   const btn=el.querySelector('.help-art-q');
   if(btn) btn.setAttribute('aria-expanded', open?'true':'false');
+  // The video (and its picture) is only fetched once its article is opened.
+  const box=el.querySelector('[data-help-vid]');
+  if(open&&box&&!box.firstChild){
+    const v=document.createElement('video'), src='assets/videos/howto/'+box.getAttribute('data-help-vid');
+    v.className='help-vid'; v.controls=true; v.preload='none'; v.playsInline=true; v.poster=src+'.jpg'; v.src=src+'.mp4';
+    box.appendChild(v);
+  }
+  if(!open&&box&&box.firstChild) box.firstChild.pause();
 }
 
 // ═══════════════════════════════════════════════════
@@ -14298,6 +14427,7 @@ async function saveSite(){
       return;
     }
     renderSitesAdmin();populateEmpSiteFilter();
+    if(currentPage==='sites')loadSitesPage();   // the cards on the Sites page kept the old name and geofence
   }catch(e){showMsg('siteModalMsg',e.message,'error');}
 }
 
@@ -20358,7 +20488,7 @@ en:{
 'editPunch.noSite':'No Site',
 'editPunch.needDateTime':'Date and time are required.',
 'editPunch.timeFormat':'Time must be HH:MM or HH:MM:SS format.',
-'geo.none':'No geofence',
+'geo.none':'No geofence','geo.searchPh':'Search address...',
 'geo.noneSet':'No geofence set',
 'geo.activeTitle':'Geofence active — {m}m radius',
 'geo.noResults':'No results found',
@@ -21104,6 +21234,37 @@ en:{
 'land.faqSearchPh':'Search the questions…',
 'land.faqNoResults':'No question matches that. Try another word, or use the contact form below.',
 'help.title':'Help centre',
+'help.swTitle':"Turn features on or off",
+'help.swDesc':"Your team only sees the features you turn on. Most of them are in <strong>Settings</strong>, under three tabs: <strong>Pay and hours</strong>, <strong>Clocking</strong> and <strong>Managers and alerts</strong>. Geofencing is set for each site, and fixed paid time for each employee. <strong>To change one:</strong> press <em>Show me</em>, flip the switch, then press <strong>Save</strong>. Owners and co-admins can do this. Here is everything, with what is on right now.",
+'help.availTitle':"Let employees set their availability, or not",
+'help.availDesc':"<strong>Off when you start.</strong> Employees do not see the Availability section at all. When they need a day off, they send a time-off request and you approve or deny it. This suits most full-time teams.<br><br><strong>Turn it on</strong> if your staff work around classes or a second job. They can then mark the days they cannot work, every week or on a given date, in the employee portal and the phone app. <strong>This needs no approval from you</strong>: you see it when you build the schedule.<br><br><strong>To change it:</strong><ol><li>Open <strong>Settings</strong>, then the <strong>Managers and alerts</strong> tab.</li><li>Under <strong>Schedule</strong>, flip <strong>Employees can set their availability</strong>.</li><li>Press <strong>Save</strong>. Employees see the change the next time they open their schedule.</li></ol>Turning it off deletes nothing. Days already marked stay visible to you, and you can still add or remove them for an employee: <strong>Employees</strong>, <strong>Edit</strong>, then <strong>Availability</strong>. Employees need portal access (Starter plan and above).",
+'help.arrTitle':"Remind employees to clock in when they arrive",
+'help.arrDesc':"Available on the <strong>Growth plan and above</strong>, in the PunchClock Crew phone app. When an employee arrives at a site or leaves it, their phone asks if they want to clock in or out. One tap records it. <strong>Nothing is punched automatically.</strong><br><br><strong>To turn it on:</strong><ol><li>Open <strong>Settings</strong>, then the <strong>Clocking</strong> tab. <strong>Allow Remote Clock-In</strong> must be on.</li><li>Flip <strong>Arrival and departure reminders</strong> and press <strong>Save</strong>.</li><li>Choose who gets them: open the employee under <strong>Employees</strong> and turn on the reminders there.</li></ol>The site needs an address on the map (see Geofencing), and the employee must allow location and notifications for the app on their phone.",
+'help.sw.link':"See everything you can turn on or off",
+'help.sw.how':"How it works",
+'help.sw.show':"Show me",
+'help.sw.on':"On",
+'help.sw.off':"Off",
+'help.sw.nSites':"On: {n} site(s)",
+'help.sw.nEmps':"On: {n} employee(s)",
+'help.sw.sched':"WITH SCHEDULING",
+'help.sw.mgrNote':"Only the account owner or a co-admin can change these.",
+'help.sw.tip':"Here it is. Make your change, then press Save at the bottom.",
+'help.sw.tipSite':"Press Edit on a site, then open Set Geofence.",
+'help.sw.tipEmp':"Press Edit on an employee, then turn on Fixed paid time per shift.",
+'help.sw.tipArr':"Turn this on first. The arrival and departure reminders then appear just below.",
+'help.sw.notHere':"This setting is not on your screen. It may need a site, an employee or another plan first.",
+'help.sw.geo':"Geofencing",
+'help.sw.geoDesc':"Checks where the phone is when an employee clocks in or out. Set for each site: Lenient records the distance, Strict blocks the punch.",
+'help.sw.arrDesc':"The phone app asks employees to clock in when they arrive and out when they leave. Nothing is punched automatically.",
+'help.sw.labelsDesc':"Employees choose what they are working on when they clock in: a job, a task or a client.",
+'help.sw.otDesc':"Shows daily and weekly overtime in reports, past the hours you choose.",
+'help.sw.evDesc':"Adds a column with the hours worked in the evening, for premiums. It does not change the totals.",
+'help.sw.fixed':"Fixed paid time per shift",
+'help.sw.fixedDesc':"Pays the same time for every shift of an employee, such as one hour per delivery run. Set for each employee.",
+'help.sw.alertsDesc':"Emails the owner when someone forgets to clock out or reaches daily overtime.",
+'faq.q36':"Can I choose which features my team sees?",
+'faq.a36':"Yes. Phone clock-in, geofencing, lunch breaks, visitor check-in, arrival reminders, work labels, overtime tracking and manager alerts each have their own setting, and you can change it at any time. For example, employees can set the days they are available only if you turn that on. If you leave it off, they send a time-off request and you approve it. In the app, <strong>Help</strong> lists every feature you can turn on or off, shows which ones are on, and takes you to the right setting. Some features depend on your plan.",
 'help.close':'Got it',
 'help.searchPh':'Describe your problem — e.g. tablet, PIN, payroll',
 'help.results':'{n} matching article(s)',
@@ -21148,9 +21309,7 @@ en:{
 'help.s5title':'Save a Kiosk Shortcut (Recommended)',
 'help.s5desc':'In <strong>Admin → Sites</strong>, click <strong>Kiosk Shortcut</strong> on any site card. You can: (1) <strong>Install the PunchClock app</strong> as a desktop/home screen icon — employees tap it and land directly on that site\'s punch page; (2) <strong>Copy the kiosk URL</strong> and bookmark it or save it as a desktop shortcut; (3) <strong>Scan the QR code</strong> with a tablet or phone. The shortcut works without any admin login — employees just tap and punch. Set it up once, and you never have to log back in just to restore the punch page.',
 'help.s6title':'Set Up Geofencing (Optional)',
-'help.s6desc':'Geofencing prevents employees from clocking in/out when they are not physically at the site. To enable it: (1) Go to <strong>Admin → Sites</strong> and click <strong>Edit</strong> on a site. (2) Scroll to the <strong>Geofence</strong> section and toggle it ON. (3) Click <strong>"Use my current location"</strong> while standing at the site — this sets the GPS centre point. (4) Adjust the <strong>radius slider</strong> (50–100m suits most workplaces, because phones are often 10–30m off indoors; 100–200m for a warehouse). (5) Save. From that moment, every punch attempt checks GPS silently. Employees outside the boundary see a clear error showing how far away they are. In Strict mode their phone also offers to send their real time with a reason (for someone who forgot to clock out before leaving): you approve or deny it under Missed Punch Requests in Activity, and the request shows how far they were. Punches inside go through instantly. Each punch record stores the GPS coordinates for your audit trail.',
-'help.s7title':'Device Token — Extra Security Layer (Optional)',
-'help.s7desc':'If you want the strongest protection, enable <strong>"Require registered device token"</strong> in the Geofence settings for a site. Then open the <strong>Kiosk Shortcut</strong> modal for that site on each authorised kiosk device and click <strong>"Register This Device"</strong>. After that, punches only work on devices that have been explicitly registered — even someone standing at the right location on an unregistered phone will be blocked. To remove a device, open the Kiosk Shortcut modal and click <strong>"Revoke"</strong>.',
+'help.s6desc':'Geofencing prevents employees from clocking in/out when they are not physically at the site. To enable it: (1) Go to <strong>Admin → Sites</strong> and click <strong>Edit</strong> on a site. (2) Press <strong>Set Geofence</strong> to open the map. (3) Search for the address, or press <strong>Use My Current Location</strong> while standing at the site: this sets the centre point. (4) Adjust the <strong>radius slider</strong> (50–100m suits most workplaces, because phones are often 10–30m off indoors; 100–200m for a warehouse). (5) Choose what happens when an employee clocks in from their own phone outside the radius: <strong>Lenient</strong> records the distance and lets it through, <strong>Strict</strong> blocks it. Then Save. To turn it off, open the same section and press <strong>Remove Geofence</strong>, then Save. From that moment, every punch checks the location silently. A tablet set up with Kiosk Shortcut stays at the site and is not checked. A clock-in screen opened any other way is refused outside the radius in both modes. In Strict mode, employees outside the boundary see how far away they are and cannot clock in. Their phone also offers to send their real time with a reason (for someone who forgot to clock out before leaving): you approve or deny it under Missed Punch Requests in Activity, and the request shows how far they were. Punches inside go through instantly. Each punch record stores the GPS coordinates for your audit trail.',
 'help.s8title':'Generate Reports',
 'help.s8desc':'Go to the <strong>Reports</strong> tab (admin login required). Filter by company, site, date range, or employee. Export to Excel, CSV, or PDF. Excel and CSV exports require a paid plan.',
 'help.s9title':'Automated Email Reports',
@@ -21282,7 +21441,7 @@ en:{
 'land.geoTitle':'Employees can only punch where they work.',
 'land.geoSub':'Geofencing draws an invisible GPS boundary around each of your locations. Clock in/out only works inside that boundary — whether an employee is on a shared terminal or using a saved shortcut link on their phone.',
 'land.geoHow1Title':'1. Admin Sets a Boundary',
-'land.geoHow1Desc':'In the Sites settings, toggle Geofence ON, click "Use my current location" while standing at the site, and drag the radius slider. Default is 25m — ideal for a restaurant or retail store. Warehouses and large sites can go up to 500m. A live map preview shows exactly what\'s covered.',
+'land.geoHow1Desc':'Edit a site, open "Set Geofence", search for the address or press "Use My Current Location" while standing there, and drag the radius slider. 50 to 100 m suits most workplaces. Warehouses and large sites can go up to 500 m. A live map preview shows exactly what\'s covered.',
 'land.geoHow2Title':'2. Every Punch is Verified',
 'land.geoHow2Desc':'When an employee taps IN or OUT, their device\'s GPS is checked silently in the background. If they\'re inside the boundary, the punch goes through instantly. If they\'re outside — at home, in a car, or at another location — the punch is blocked with a clear message showing exactly how far away they are.',
 'land.geoHow3Title':'3. Every Location is Logged',
@@ -21291,8 +21450,6 @@ en:{
 'land.geoStrictDesc':'If GPS is unavailable or denied, the punch is blocked entirely. Best for sites where location accuracy is critical and you want zero exceptions.',
 'land.geoLenientTitle':'Lenient Mode (Default)',
 'land.geoLenientDesc':'If GPS is unavailable, employees see a warning but the punch still goes through. Ideal for sites with poor indoor GPS signal, or businesses that want a softer rollout.',
-'land.geoDeviceTitle':'Optional: Device Token — Double Lock',
-'land.geoDeviceDesc':'Enable the Device Token option per site to add a second layer on top of geofencing. Only devices physically registered by a manager via the Kiosk Shortcut panel can punch — even if someone is standing in the right location on an unregistered phone, they\'re blocked. Geofencing + Device Token together is the strongest protection available.',
 'land.howA7Title':'Set Up Geofencing',
 'land.howA7Desc':'In Admin → Sites, edit any site, toggle Geofence ON, tap "Use my current location," set the radius, and save. Punches from outside that boundary are blocked automatically — no extra setup needed on each device.',
 'land.howA8Title':'Create Kiosk Shortcuts',
@@ -21530,7 +21687,7 @@ fr:{
 'editPunch.noSite':'Aucun site',
 'editPunch.needDateTime':'La date et l\'heure sont requises.',
 'editPunch.timeFormat':'L\'heure doit être au format HH:MM ou HH:MM:SS.',
-'geo.none':'Aucun géorepérage',
+'geo.none':'Aucun géorepérage','geo.searchPh':'Chercher une adresse...',
 'geo.noneSet':'Aucun géorepérage défini',
 'geo.activeTitle':'Géorepérage actif — rayon de {m} m',
 'geo.noResults':'Aucun résultat',
@@ -22274,6 +22431,37 @@ fr:{
 'land.faqSearchPh':'Rechercher dans les questions…',
 'land.faqNoResults':'Aucune question ne correspond. Essayez un autre mot, ou utilisez le formulaire de contact ci-dessous.',
 'help.title':'Centre d\'aide',
+'help.swTitle':"Activer ou désactiver des fonctions",
+'help.swDesc':"Votre équipe voit seulement les fonctions que vous activez. La plupart se trouvent dans <strong>Paramètres</strong>, sous trois onglets : <strong>Paie et heures</strong>, <strong>Pointage</strong> et <strong>Gestionnaires et alertes</strong>. Le géorepérage se règle pour chaque site, et le temps payé fixe pour chaque employé. <strong>Pour en changer une :</strong> touchez <em>Montrez-moi</em>, basculez l’interrupteur, puis touchez <strong>Enregistrer</strong>. Les propriétaires et les co-admins peuvent le faire. Voici la liste complète, avec ce qui est activé en ce moment.",
+'help.availTitle':"Permettre ou non aux employés d’indiquer leurs disponibilités",
+'help.availDesc':"<strong>Désactivé au départ.</strong> Les employés ne voient pas du tout la section Disponibilités. S’ils ont besoin d’un congé, ils envoient une demande que vous approuvez ou refusez. Cela convient à la plupart des équipes à temps plein.<br><br><strong>Activez-le</strong> si votre personnel travaille selon ses cours ou un deuxième emploi. Les employés peuvent alors indiquer les jours où ils ne peuvent pas travailler, chaque semaine ou à une date précise, dans le portail employé et l’application. <strong>Aucune approbation n’est demandée</strong> : vous le voyez en préparant l’horaire.<br><br><strong>Pour changer ce réglage :</strong><ol><li>Ouvrez <strong>Paramètres</strong>, puis l’onglet <strong>Gestionnaires et alertes</strong>.</li><li>Sous <strong>Horaire</strong>, basculez <strong>Les employés peuvent indiquer leurs disponibilités</strong>.</li><li>Touchez <strong>Enregistrer</strong>. Les employés voient le changement la prochaine fois qu’ils ouvrent leur horaire.</li></ol>Désactiver cette fonction n’efface rien. Les jours déjà indiqués restent visibles pour vous, et vous pouvez toujours en ajouter ou en retirer pour un employé : <strong>Employés</strong>, <strong>Modifier</strong>, puis <strong>Disponibilité</strong>. Les employés doivent avoir accès au portail (forfait Débutant et plus).",
+'help.arrTitle':"Rappeler aux employés de pointer à leur arrivée",
+'help.arrDesc':"Disponible à partir du <strong>forfait Croissance</strong>, dans l’application PunchClock Crew. Quand un employé arrive sur un site ou le quitte, son téléphone lui demande s’il veut pointer son entrée ou sa sortie. Un toucher suffit. <strong>Rien n’est pointé automatiquement.</strong><br><br><strong>Pour l’activer :</strong><ol><li>Ouvrez <strong>Paramètres</strong>, puis l’onglet <strong>Pointage</strong>. <strong>Permettre le pointage à distance</strong> doit être activé.</li><li>Basculez <strong>Rappels d’arrivée et de départ</strong> et touchez <strong>Enregistrer</strong>.</li><li>Choisissez qui les reçoit : ouvrez l’employé sous <strong>Employés</strong> et activez-y les rappels.</li></ol>Le site doit avoir une adresse sur la carte (voir Géorepérage), et l’employé doit permettre la localisation et les notifications pour l’application sur son téléphone.",
+'help.sw.link':"Voir tout ce que vous pouvez activer ou désactiver",
+'help.sw.how':"Comment ça marche",
+'help.sw.show':"Montrez-moi",
+'help.sw.on':"Activé",
+'help.sw.off':"Désactivé",
+'help.sw.nSites':"Activé : {n} site(s)",
+'help.sw.nEmps':"Activé : {n} employé(s)",
+'help.sw.sched':"AVEC LA PLANIFICATION",
+'help.sw.mgrNote':"Seul le propriétaire du compte ou un co-admin peut changer ces réglages.",
+'help.sw.tip':"C’est ici. Faites votre changement, puis touchez Enregistrer en bas.",
+'help.sw.tipSite':"Touchez Modifier sur un site, puis ouvrez Définir le géorepérage.",
+'help.sw.tipEmp':"Touchez Modifier sur un employé, puis activez Temps payé fixe par quart.",
+'help.sw.tipArr':"Activez d’abord ceci. Les rappels d’arrivée et de départ apparaissent ensuite juste en dessous.",
+'help.sw.notHere':"Ce réglage n’est pas affiché. Il faut peut-être d’abord un site, un employé ou un autre forfait.",
+'help.sw.geo':"Géorepérage",
+'help.sw.geoDesc':"Vérifie où se trouve le téléphone quand un employé pointe. Se règle pour chaque site : le mode tolérant note la distance, le mode strict bloque le pointage.",
+'help.sw.arrDesc':"L’application demande aux employés de pointer en arrivant et en partant. Rien n’est pointé automatiquement.",
+'help.sw.labelsDesc':"Les employés choisissent sur quoi ils travaillent en pointant : un chantier, une tâche ou un client.",
+'help.sw.otDesc':"Affiche les heures supplémentaires du jour et de la semaine dans les rapports, à partir des seuils que vous choisissez.",
+'help.sw.evDesc':"Ajoute une colonne avec les heures travaillées le soir, pour les primes. Les totaux ne changent pas.",
+'help.sw.fixed':"Temps payé fixe par quart",
+'help.sw.fixedDesc':"Paie le même temps pour chaque quart d’un employé, par exemple une heure par tournée de livraison. Se règle pour chaque employé.",
+'help.sw.alertsDesc':"Envoie un courriel au propriétaire quand quelqu’un oublie de pointer sa sortie ou atteint les heures supplémentaires du jour.",
+'faq.q36':"Puis-je choisir les fonctions que mon équipe voit?",
+'faq.a36':"Oui. Le pointage par téléphone, le géorepérage, les pauses repas, le pointage visiteur, les rappels d’arrivée, les étiquettes de travail, le suivi des heures supplémentaires et les alertes ont chacun leur réglage, que vous pouvez changer en tout temps. Par exemple, les employés peuvent indiquer leurs disponibilités seulement si vous l’activez. Sinon, ils envoient une demande de congé que vous approuvez. Dans l’application, l’<strong>Aide</strong> présente toutes les fonctions que vous pouvez activer ou désactiver, indique lesquelles sont activées et vous mène au bon réglage. Certaines fonctions dépendent de votre forfait.",
 'help.close':'Compris',
 'help.searchPh':'Décrivez votre problème — p. ex. tablette, NIP, paie',
 'help.results':'{n} article(s) correspondant(s)',
@@ -22318,9 +22506,7 @@ fr:{
 'help.s5title':'Enregistrer un raccourci kiosque (recommandé)',
 'help.s5desc':'Dans <strong>Admin → Sites</strong>, cliquez sur <strong>Raccourci kiosque</strong> sur la fiche d\'un site. Vous pouvez : (1) <strong>Installer l\'app PunchClock</strong> comme icône sur le bureau/écran d\'accueil ; (2) <strong>Copier l\'URL kiosque</strong> et la sauvegarder en favori ou raccourci bureau ; (3) <strong>Scanner le code QR</strong> avec une tablette ou un téléphone. Le raccourci fonctionne sans connexion admin. Configurez une seule fois, et vous n\'aurez plus jamais besoin de vous reconnecter pour restaurer la page de pointage.',
 'help.s6title':'Configurer le géorepérage (optionnel)',
-'help.s6desc':'Le géorepérage empêche les employés de pointer lorsqu\'ils ne sont pas physiquement sur le site. Pour l\'activer : (1) Allez dans <strong>Admin → Sites</strong> et cliquez <strong>Modifier</strong>. (2) Activez la section <strong>Géorepérage</strong>. (3) Cliquez <strong>«Utiliser ma position actuelle»</strong> en étant sur place. (4) Ajustez le rayon (50–100m convient à la plupart des lieux, car un téléphone se trompe souvent de 10–30m à l\'intérieur ; 100–200m pour un entrepôt). (5) Sauvegardez. Chaque pointage vérifie le GPS silencieusement. Les employés hors zone voient leur distance exacte. En mode strict, leur téléphone leur propose aussi d’envoyer leur heure réelle avec une raison (pour qui a oublié de pointer avant de partir) : vous l’approuvez ou la refusez sous Demandes de pointage manqué, dans Activité, et la demande indique à quelle distance l’employé se trouvait. Les coordonnées GPS sont enregistrées dans chaque pointage pour l\'audit.',
-'help.s7title':'Jeton d\'appareil — sécurité supplémentaire (optionnel)',
-'help.s7desc':'Activez <strong>«Exiger un jeton d\'appareil»</strong> dans les paramètres du géorepérage d\'un site. Ouvrez ensuite <strong>Raccourci kiosque</strong> sur chaque appareil autorisé et cliquez <strong>«Enregistrer cet appareil»</strong>. Seuls les appareils enregistrés peuvent pointer — même quelqu\'un au bon endroit sur un téléphone non enregistré est bloqué. Pour supprimer un appareil, cliquez <strong>«Révoquer»</strong> dans le raccourci kiosque.',
+'help.s6desc':'Le géorepérage empêche les employés de pointer lorsqu\'ils ne sont pas physiquement sur le site. Pour l\'activer : (1) Allez dans <strong>Admin → Sites</strong> et cliquez <strong>Modifier</strong>. (2) Touchez <strong>Définir le géorepérage</strong> pour ouvrir la carte. (3) Cherchez l\'adresse, ou touchez <strong>Utiliser ma position actuelle</strong> en étant sur place : c\'est le centre de la zone. (4) Ajustez le rayon (50–100m convient à la plupart des lieux, car un téléphone se trompe souvent de 10–30m à l\'intérieur ; 100–200m pour un entrepôt). (5) Choisissez ce qui arrive quand un employé pointe avec son propre téléphone hors du rayon : <strong>Tolérant</strong> note la distance et laisse passer, <strong>Strict</strong> bloque. Puis enregistrez. Pour le désactiver, ouvrez la même section, touchez <strong>Supprimer le géorepérage</strong>, puis enregistrez. Chaque pointage vérifie la position silencieusement. Une tablette configurée avec le raccourci kiosque reste sur place et n\'est pas vérifiée. Un écran de pointage ouvert autrement est refusé hors du rayon dans les deux modes. En mode strict, les employés hors zone voient à quelle distance ils sont et ne peuvent pas pointer. Leur téléphone leur propose aussi d’envoyer leur heure réelle avec une raison (pour qui a oublié de pointer avant de partir) : vous l’approuvez ou la refusez sous Demandes de pointage manqué, dans Activité, et la demande indique à quelle distance l’employé se trouvait. Les coordonnées GPS sont enregistrées dans chaque pointage pour l\'audit.',
 'help.s8title':'Générer des rapports',
 'help.s8desc':'Allez dans l\'onglet <strong>Rapports</strong> (connexion admin requise). Filtrez par compagnie, site, période ou employé. Exportez en Excel, CSV ou PDF. Les exports Excel et CSV exigent un forfait payant.',
 'help.s9title':'Rapports par courriel automatiques',
@@ -22456,7 +22642,7 @@ fr:{
 'land.geoTitle':'Les employés ne peuvent pointer que là où ils travaillent.',
 'land.geoSub':'Le géorepérage trace une frontière GPS invisible autour de chacun de vos emplacements. Le pointage ne fonctionne qu\'à l\'intérieur de cette frontière — que l\'employé soit sur un terminal partagé ou utilise un lien raccourci depuis son téléphone.',
 'land.geoHow1Title':'1. L\'admin définit une zone',
-'land.geoHow1Desc':'Dans les paramètres des sites, activez le géorepérage, cliquez sur «Utiliser ma position actuelle» en étant sur place, et ajustez le curseur de rayon. Par défaut : 25m — idéal pour un restaurant ou un commerce. Les grands sites peuvent aller jusqu\'à 500m. Un aperçu cartographique montre exactement la zone couverte.',
+'land.geoHow1Desc':'Modifiez un site, ouvrez «Définir le géorepérage», cherchez l\'adresse ou touchez «Utiliser ma position actuelle» en étant sur place, puis ajustez le curseur de rayon. De 50 à 100 m convient à la plupart des lieux. Les grands sites peuvent aller jusqu\'à 500 m. Un aperçu cartographique montre exactement la zone couverte.',
 'land.geoHow2Title':'2. Chaque pointage est vérifié',
 'land.geoHow2Desc':'Quand un employé appuie sur ENTRÉE ou SORTIE, le GPS de son appareil est vérifié silencieusement en arrière-plan. Dans la zone : le pointage passe instantanément. Hors zone — à la maison, dans la voiture, ailleurs — le pointage est bloqué avec un message clair indiquant la distance exacte.',
 'land.geoHow3Title':'3. Chaque emplacement est enregistré',
@@ -22465,8 +22651,6 @@ fr:{
 'land.geoStrictDesc':'Si le GPS est indisponible ou refusé, le pointage est bloqué. Idéal pour les sites où la précision de localisation est critique.',
 'land.geoLenientTitle':'Mode tolérant (par défaut)',
 'land.geoLenientDesc':'Si le GPS est indisponible, les employés voient un avertissement mais le pointage passe quand même. Idéal pour les sites avec un mauvais signal GPS intérieur.',
-'land.geoDeviceTitle':'Optionnel : Jeton d\'appareil — Double verrou',
-'land.geoDeviceDesc':'Activez l\'option Jeton d\'appareil par site pour ajouter une couche au-dessus du géorepérage. Seuls les appareils explicitement enregistrés par le gestionnaire via le raccourci kiosque peuvent pointer — même quelqu\'un au bon endroit sur un téléphone non enregistré est bloqué. Géorepérage + Jeton d\'appareil = protection maximale.',
 'land.howA7Title':'Configurer le géorepérage',
 'land.howA7Desc':'Dans Admin → Sites, modifiez un site, activez le géorepérage, utilisez votre position, réglez le rayon et sauvegardez. Les pointages hors zone sont bloqués automatiquement — sans configuration supplémentaire sur chaque appareil.',
 'land.howA8Title':'Créer des raccourcis kiosque',

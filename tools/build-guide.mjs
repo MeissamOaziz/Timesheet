@@ -3,21 +3,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const DATE = '2026-12-10';
+const DATE = '2026-12-15';
+// Upload day of the videos added after the first nine (search engines read it).
+const ADDED = { 'turn-features-on-or-off': DATE, 'employee-availability': DATE, 'set-up-geofencing': DATE, 'track-lunch-breaks': DATE, 'visitor-check-in': DATE, 'manager-alerts': DATE };
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const L = {
   en: {
     path: '/en/guide/', other: '/fr/guide/', otherName: 'Français', lang: 'en-CA', html: 'en',
     title: 'How-to guide: PunchClock Crew in short videos',
-    desc: 'Short videos with written steps: set up the clock-in tablet, add employees, clock in with a PIN, phone clock-in, fix a forgotten clock-out and get your payroll hours.',
-    tag: 'Help and how-to', h1: 'How-to guide', lead: 'Short videos, under 40 seconds each, with the steps written out below them. They are filmed in the live demo, with a sample café and made-up names.',
+    desc: 'Short videos with written steps: set up the clock-in tablet, add employees, clock in with a PIN, phone clock-in, geofencing, turning features on or off, and your payroll hours.',
+    tag: 'Help and how-to', h1: 'How-to guide', lead: 'Short videos, under a minute each, with the steps written out below them. They are filmed in the live demo, with a sample café and made-up names.',
     home: 'Home', pricing: 'Pricing', pricingHref: '/en/pricing/',
     demo: 'Try the live demo', start: 'Start free',
     stepsLabel: 'Steps', plan: (p) => p,
     groups: [
       { h: 'Getting started', items: ['set-up-the-tablet', 'add-an-employee', 'set-up-phone-clock-in'] },
       { h: 'Every day', items: ['clock-in-with-a-pin', 'fix-a-missed-clock-out', 'find-or-reset-a-pin', 'approve-time-off', 'work-labels-at-clock-in'] },
+      { h: 'Features you can turn on or off', items: ['turn-features-on-or-off', 'employee-availability', 'set-up-geofencing', 'track-lunch-breaks', 'visitor-check-in', 'manager-alerts'] },
       { h: 'Payroll', items: ['export-payroll-hours'] },
     ],
     v: {
@@ -39,6 +42,18 @@ const L = {
         steps: ['On the tablet, pick your name.', 'Tap <b>IN</b> and enter your PIN.', 'Choose what you are working on.', 'In <b>Reports</b>, press <b>Generate</b>: the hours are added up by label.'] },
       'export-payroll-hours': { t: 'Get your payroll hours', plan: 'PDF on every plan; Excel and CSV: Starter plan and up', note: '',
         steps: ['Open <b>Reports</b>.', 'Choose the pay period.', 'Press <b>Generate</b> to see the total hours for each person.', 'Download it as a PDF, or as Excel or CSV (Starter plan and up).'] },
+      'turn-features-on-or-off': { t: 'Turn features on or off', plan: 'Every plan (some features depend on your plan)', note: 'Owners and co-admins can change these. Your team only sees what is on.',
+        steps: ['Open <b>Settings</b>.', 'Press <b>See everything you can turn on or off</b>. Each feature shows if it is on right now.', 'Press <b>Show me</b> next to the one you want.', 'Flip the switch, then press <b>Save changes</b>.'] },
+      'employee-availability': { t: 'Let employees set their availability, or not', plan: 'Starter plan and up (needs the employee portal)', note: 'Off until you turn it on. When it is off, employees do not see the Availability section: they send a time-off request and you approve it. When it is on, they mark the days they cannot work, without your approval. Turning it off deletes nothing.',
+        steps: ['Open <b>Settings</b>, then <b>Managers and alerts</b>.', 'Flip <b>Employees can set their availability</b>.', 'Press <b>Save changes</b>. Employees see the change the next time they open their schedule.'] },
+      'set-up-geofencing': { t: 'Set up geofencing for a site', plan: 'Starter plan and up', note: 'This is about employees who clock in from their own phone. Lenient records how far away they were; Strict blocks the punch. A tablet set up as a kiosk stays at the site and is not checked. 50 to 100 m suits most workplaces.',
+        steps: ['Open <b>Sites</b> and press <b>Edit</b> on your site.', 'Open <b>Set Geofence</b>.', 'Search for the address, or press <b>Use My Current Location</b> while you are there.', 'Choose the radius, then <b>Lenient</b> or <b>Strict</b>.', 'Press <b>Save</b>. To turn it off: same place, <b>Remove Geofence</b>, then <b>Save</b>.'] },
+      'track-lunch-breaks': { t: 'Track lunch breaks', plan: 'Growth plan and up', note: '0 paid minutes means the break is unpaid.',
+        steps: ['Open <b>Settings</b>, then <b>Clocking</b>.', 'Turn on <b>Track Lunch Breaks</b>.', 'Choose how many minutes of the break are paid, then press <b>Save changes</b>.', 'On the clock-in screen, employees press <b>Start Break</b>, then <b>End Break</b>, with their PIN.'] },
+      'visitor-check-in': { t: 'Let visitors sign in', plan: 'Growth plan and up', note: '',
+        steps: ['Open <b>Settings</b>, then <b>Clocking</b>.', 'Turn on <b>Enable Visitor Check-In</b>, then press <b>Save changes</b>.', 'On the clock-in screen, the visitor presses <b>Visitor Check In</b> and types their name and company.', 'They stay on the list until someone presses <b>Check Out</b>.'] },
+      'manager-alerts': { t: 'Choose your alert emails', plan: 'Forgotten clock-out: every plan. Overtime: Starter plan and up', note: 'The emails go to the account owner. Too many? Turn them off in the same place.',
+        steps: ['Open <b>Settings</b>, then <b>Managers and alerts</b>.', 'Tick <b>Receive manager alerts by email</b>.', 'Choose the alerts, and after how many hours you want to know.', 'Press <b>Save changes</b>.'] },
     },
     more: 'More help', moreText: 'Once you are signed in, the Help centre inside the app has an article for every screen. Questions:',
     footer: 'Updated',
@@ -46,14 +61,15 @@ const L = {
   fr: {
     path: '/fr/guide/', other: '/en/guide/', otherName: 'English', lang: 'fr-CA', html: 'fr',
     title: 'Guide pratique : PunchClock Crew en courtes vidéos',
-    desc: 'De courtes vidéos avec les étapes écrites : configurer la tablette de pointage, ajouter des employés, pointer avec un NIP, pointage par téléphone, corriger un oubli de sortie et obtenir les heures de paie.',
-    tag: 'Aide et tutoriels', h1: 'Guide pratique', lead: 'De courtes vidéos, moins de 40 secondes chacune, avec les étapes écrites en dessous. Elles sont filmées dans la démo en direct, avec un café fictif et des noms inventés.',
+    desc: 'De courtes vidéos avec les étapes écrites : configurer la tablette de pointage, ajouter des employés, pointer avec un NIP, pointage par téléphone, géorepérage, fonctions à activer ou désactiver, et heures de paie.',
+    tag: 'Aide et tutoriels', h1: 'Guide pratique', lead: 'De courtes vidéos, moins d’une minute chacune, avec les étapes écrites en dessous. Elles sont filmées dans la démo en direct, avec un café fictif et des noms inventés.',
     home: 'Accueil', pricing: 'Tarifs', pricingHref: '/fr/tarifs/',
     demo: 'Essayer la démo', start: 'Commencer gratuitement',
     stepsLabel: 'Étapes', plan: (p) => p,
     groups: [
       { h: 'Pour commencer', items: ['set-up-the-tablet', 'add-an-employee', 'set-up-phone-clock-in'] },
       { h: 'Au quotidien', items: ['clock-in-with-a-pin', 'fix-a-missed-clock-out', 'find-or-reset-a-pin', 'approve-time-off', 'work-labels-at-clock-in'] },
+      { h: 'Fonctions à activer ou désactiver', items: ['turn-features-on-or-off', 'employee-availability', 'set-up-geofencing', 'track-lunch-breaks', 'visitor-check-in', 'manager-alerts'] },
       { h: 'La paie', items: ['export-payroll-hours'] },
     ],
     v: {
@@ -75,6 +91,18 @@ const L = {
         steps: ['Sur la tablette, choisissez votre nom.', 'Touchez <b>ENTRÉE</b> et entrez votre NIP.', 'Choisissez sur quoi vous travaillez.', 'Dans <b>Rapports</b>, touchez <b>Générer</b> : les heures sont additionnées par étiquette.'] },
       'export-payroll-hours': { t: 'Obtenir les heures de paie', plan: 'PDF dans tous les forfaits; Excel et CSV : forfait Débutant et plus', note: '',
         steps: ['Ouvrez <b>Rapports</b>.', 'Choisissez la période de paie.', 'Touchez <b>Générer</b> pour voir les heures totales de chacun.', 'Téléchargez-le en PDF, ou en Excel ou CSV (forfait Débutant et plus).'] },
+      'turn-features-on-or-off': { t: 'Activer ou désactiver des fonctions', plan: 'Tous les forfaits (certaines fonctions dépendent du forfait)', note: 'Les propriétaires et les co-admins peuvent changer ces réglages. Votre équipe voit seulement ce qui est activé.',
+        steps: ['Ouvrez <b>Paramètres</b>.', 'Touchez <b>Voir tout ce que vous pouvez activer ou désactiver</b>. Chaque fonction indique si elle est activée.', 'Touchez <b>Montrez-moi</b> à côté de celle que vous voulez.', 'Basculez l’interrupteur, puis touchez <b>Enregistrer les modifications</b>.'] },
+      'employee-availability': { t: 'Permettre ou non aux employés d’indiquer leurs disponibilités', plan: 'Forfait Débutant et plus (avec le portail employé)', note: 'Désactivé tant que vous ne l’activez pas. Désactivé : les employés ne voient pas la section Disponibilités; ils envoient une demande de congé que vous approuvez. Activé : ils indiquent les jours où ils ne peuvent pas travailler, sans votre approbation. Désactiver cette fonction n’efface rien.',
+        steps: ['Ouvrez <b>Paramètres</b>, puis <b>Gestionnaires et alertes</b>.', 'Basculez <b>Les employés peuvent indiquer leurs disponibilités</b>.', 'Touchez <b>Enregistrer les modifications</b>. Les employés voient le changement la prochaine fois qu’ils ouvrent leur horaire.'] },
+      'set-up-geofencing': { t: 'Configurer le géorepérage d’un site', plan: 'Forfait Débutant et plus', note: 'Ceci concerne les employés qui pointent avec leur propre téléphone. Tolérant note à quelle distance ils étaient; Strict bloque le pointage. Une tablette configurée en kiosque reste sur place et n’est pas vérifiée. De 50 à 100 m convient à la plupart des lieux.',
+        steps: ['Ouvrez <b>Sites</b> et touchez <b>Modifier</b> sur votre site.', 'Ouvrez <b>Définir le géorepérage</b>.', 'Cherchez l’adresse, ou touchez <b>Utiliser ma position actuelle</b> si vous êtes sur place.', 'Choisissez le rayon, puis <b>Tolérant</b> ou <b>Strict</b>.', 'Touchez <b>Enregistrer</b>. Pour désactiver : même endroit, <b>Supprimer le géorepérage</b>, puis <b>Enregistrer</b>.'] },
+      'track-lunch-breaks': { t: 'Suivre les pauses repas', plan: 'Forfait Croissance et plus', note: '0 minute payée veut dire que la pause n’est pas payée.',
+        steps: ['Ouvrez <b>Paramètres</b>, puis <b>Pointage</b>.', 'Activez <b>Suivi des pauses repas</b>.', 'Choisissez combien de minutes de pause sont payées, puis touchez <b>Enregistrer les modifications</b>.', 'Sur l’écran de pointage, les employés touchent <b>Débuter la pause</b>, puis <b>Terminer la pause</b>, avec leur NIP.'] },
+      'visitor-check-in': { t: 'Inscrire les visiteurs', plan: 'Forfait Croissance et plus', note: '',
+        steps: ['Ouvrez <b>Paramètres</b>, puis <b>Pointage</b>.', 'Activez <b>Activer le pointage visiteur</b>, puis touchez <b>Enregistrer les modifications</b>.', 'Sur l’écran de pointage, le visiteur touche <b>Pointage visiteur</b> et tape son nom et son entreprise.', 'La personne reste sur la liste jusqu’à ce que quelqu’un touche <b>Sortie</b>.'] },
+      'manager-alerts': { t: 'Choisir vos courriels d’alerte', plan: 'Oubli de sortie : tous les forfaits. Heures supplémentaires : forfait Débutant et plus', note: 'Les courriels vont au propriétaire du compte. Trop nombreux? Désactivez-les au même endroit.',
+        steps: ['Ouvrez <b>Paramètres</b>, puis <b>Gestionnaires et alertes</b>.', 'Cochez <b>Recevoir les alertes par courriel</b>.', 'Choisissez les alertes, et après combien d’heures vous voulez être avisé.', 'Touchez <b>Enregistrer les modifications</b>.'] },
     },
     more: 'Plus d’aide', moreText: 'Une fois connecté, le centre d’aide de l’application a un article pour chaque écran. Des questions :',
     footer: 'Mis à jour',
@@ -89,7 +117,7 @@ for (const [lc, t] of Object.entries(L)) {
   const ld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: t.title, description: t.desc, url: `https://www.punchclock.ca${t.path}`, inLanguage: t.lang, dateModified: DATE,
     isPartOf: { '@type': 'WebSite', name: 'PunchClock Crew', url: 'https://www.punchclock.ca' } }]
     .concat(ids.map((id) => ({ '@context': 'https://schema.org', '@type': 'VideoObject', name: t.v[id].t, description: t.v[id].steps.map((s) => s.replace(/<[^>]+>/g, '')).join(' '),
-      thumbnailUrl: `https://www.punchclock.ca/assets/videos/howto/${id}-${lc}.jpg`, contentUrl: `https://www.punchclock.ca/assets/videos/howto/${id}-${lc}.mp4`, uploadDate: DATE, inLanguage: t.lang })));
+      thumbnailUrl: `https://www.punchclock.ca/assets/videos/howto/${id}-${lc}.jpg`, contentUrl: `https://www.punchclock.ca/assets/videos/howto/${id}-${lc}.mp4`, uploadDate: ADDED[id] || '2026-12-10', inLanguage: t.lang })));
   const body = t.groups.map((g) => `<h2>${esc(g.h)}</h2>\n` + g.items.map((id) => {
     const v = t.v[id];
     return `<section class="how" id="${id}">

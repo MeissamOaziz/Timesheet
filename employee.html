@@ -2474,6 +2474,8 @@ async function init() {
   // Language
   try { _empLang = localStorage.getItem('pc_emp_lang') || ((navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'); } catch(e) {}
   applyTranslations();
+  document.getElementById('empHtmlRoot').lang = _empLang;
+  document.querySelectorAll('.lang-sw button').forEach(b => b.classList.toggle('active', b.dataset.lang === _empLang));
 
   // Check invite token in URL first
   const hadToken = await checkInviteToken();

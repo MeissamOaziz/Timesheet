@@ -153,6 +153,22 @@ the previous 48 hours.
   be used in one account. (Recruiting-agency prospect, 2026-11-16: three kiosk-only replies in a row missed
   what they were really asking.)
 
+## "How do I turn X on or off?" (since 2026-12-15)
+
+- One place lists everything: **Help** (the ? at the top), article **Turn features on or off**. It shows each feature, whether it is
+  on right now, the plan it needs, and a **Show me** button that opens the right screen and rings the switch. Same list from
+  **Settings**, link "See everything you can turn on or off". Each switch in Settings also has a "How it works" link.
+- Only owners and co-admins can change them; a manager sees the list without the buttons. "Show me" changes nothing by itself:
+  they flip the switch and press Save.
+- Where each one lives: Settings > Pay and hours (overtime, evening hours, punch rounding); Settings > Clocking (phone clock-in,
+  arrival and departure reminders, work labels, lunch breaks, visitor check-in); Settings > Managers and alerts (managers
+  schedule all sites, employee availability, alert emails); Sites > Edit > Set Geofence; Employees > Edit > Fixed paid time.
+- Videos to send (EN https://www.punchclock.ca/en/guide/, FR https://www.punchclock.ca/fr/guide/), add #id for one:
+  turn-features-on-or-off, employee-availability, set-up-geofencing, set-up-phone-clock-in, track-lunch-breaks,
+  visitor-check-in, work-labels-at-clock-in, manager-alerts.
+- The old website text about a "Device Token" / "registered device" option is gone: there is no such switch in the app. If a
+  customer asks for it, say it is not available and log the request.
+
 ## Employee availability is a switch, off by default (since 2026-12-15)
 
 - Employees used to be able to mark days they cannot work in the portal and the app, without approval. Now they see
