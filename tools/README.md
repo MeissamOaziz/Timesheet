@@ -21,6 +21,8 @@ node check.mjs kiosk portal      # only test files whose name contains "kiosk" o
 - `walkthrough-test.mjs` opens every sidebar page in demo mode, in English and French, on a desktop and a phone,
   and fails on a script error, a translation key or "undefined" shown as text, an English label on a French page,
   or a page that scrolls sideways. A new page is covered without touching the test.
+- `reviews-sql-test.sh` checks the reviews migration against a throwaway local Postgres (`PGHOST=... tools/reviews-sql-test.sh`);
+  it is not part of this run because CI has no database.
 - `secure-db-regression/` is not part of this run: its scripts take arguments and some need a live project (see its README).
 
 # Screenshot tooling

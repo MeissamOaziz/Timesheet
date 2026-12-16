@@ -1089,6 +1089,29 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 .land-section{padding:70px 24px;max-width:1080px;margin:0 auto;}
 .land-section h2{text-align:center;font-size:32px;font-weight:700;margin-bottom:10px;}
 .land-section .sub{text-align:center;color:var(--text2);margin-bottom:50px;font-size:16px;}
+/* Reviews and testimonials */
+.tm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;}
+.tm-card{margin:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 22px;display:flex;flex-direction:column;gap:10px;}
+.tm-card blockquote{margin:0;font-size:14.5px;line-height:1.6;color:var(--text);white-space:pre-line;}
+.tm-card figcaption{font-size:13px;color:var(--text2);font-weight:600;}
+.tm-stars{color:var(--amber);letter-spacing:2px;font-size:15px;}
+.rv-stars{display:flex;gap:4px;}
+.rv-star{background:none;border:none;font-size:30px;line-height:1;cursor:pointer;color:var(--border);padding:2px;}
+.rv-star.on{color:var(--amber);}
+.rv-star:focus-visible{outline:2px solid var(--accent);border-radius:6px;}
+.rv-share{border:1px solid var(--border);border-radius:var(--r-md);padding:13px 14px;background:var(--surface2);}
+.rv-share-head{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;}
+.rv-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--text);cursor:pointer;}
+.rv-check input{margin-top:3px;flex:0 0 auto;width:18px;height:18px;}
+.rv-names{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media(max-width:520px){.rv-names{grid-template-columns:1fr;}}
+.rv-hint{font-size:12px;color:var(--text3);margin:8px 0 0;line-height:1.5;}
+.rv-link{background:none;border:none;color:var(--red);font-size:12.5px;cursor:pointer;padding:0;margin-top:10px;text-decoration:underline;}
+.rv-status{font-size:12.5px;background:rgba(79,142,247,.10);color:var(--accent);border-radius:var(--r-sm);padding:8px 11px;margin-bottom:12px;}
+.rv-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+.rv-badge.ok{color:var(--green);border-color:rgba(34,197,94,.35);}
+.rv-badge.bad{color:var(--red);border-color:rgba(239,68,68,.35);}
+.rv-admin-card{border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;margin-bottom:10px;background:var(--surface);}
 .faq-item{border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:10px;overflow:hidden;}
 .faq-q{width:100%;background:var(--surface);border:none;padding:16px 20px;text-align:left;font-family:inherit;font-size:14px;font-weight:600;color:var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;transition:background .15s;}
 .faq-q:hover{background:var(--surface2);}
@@ -2187,6 +2210,13 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
   </div>
 
+  <!-- TESTIMONIALS: only reviews whose authors agreed to publish them and that were published from Accounts; hidden when there are none -->
+  <div class="land-section" id="landingTestimonials" style="display:none">
+    <h2 data-i18n="land.tmTitle">What our customers say</h2>
+    <p class="sub" data-i18n="land.tmSub">Small teams that track their hours with PunchClock Crew.</p>
+    <div class="tm-grid" id="landingTestimonialsGrid"></div>
+  </div>
+
   <!-- FAQ -->
   <div class="land-section" id="landingFAQ">
     <h2 data-i18n="land.faqTitle">Frequently Asked Questions</h2>
@@ -2535,6 +2565,10 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <button class="user-dd-item" onclick="closeUserMenu();showSupportModal()">
           <div class="dd-icon" style="background:var(--surface2)"><svg style="width:16px;height:16px;color:var(--text2)"><use href="#i-nav-headset"/></svg></div>
           <div><div data-i18n="nav.dd.support">Support</div></div>
+        </button>
+        <button class="user-dd-item" id="ddReviewBtn" onclick="closeUserMenu();openReviewModal()" style="display:none">
+          <div class="dd-icon" style="background:rgba(245,158,11,.12)"><span style="color:var(--amber);font-size:15px;line-height:1">★</span></div>
+          <div><div data-i18n="rv.menu">Leave a review</div></div>
         </button>
         <hr class="user-dd-sep">
         <!-- Logout -->
@@ -2944,6 +2978,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
   <div id="setupChecklist" style="display:none"></div>
   <div id="payrollPrompt" style="display:none"></div>
   <div id="feedbackPrompt" style="display:none"></div>
+  <div id="reviewPrompt" style="display:none"></div>
   <div id="dashboardContent"></div>
 </div>
 
@@ -3175,6 +3210,14 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     <div class="modal-footer" style="margin-top:18px">
       <button class="btn-primary" style="width:auto;padding:9px 18px" onclick="closeModal('managerWelcomeModal')" id="managerWelcomeBtn" data-i18n="mgrWelcome.btn">Get started</button>
     </div>
+  </div>
+</div>
+
+<!-- REVIEW MODAL (owners and co-admins) -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <h3 id="reviewModalTitle" data-i18n="rv.title">Leave a review</h3>
+    <div id="reviewModalBody"></div>
   </div>
 </div>
 
@@ -3553,6 +3596,19 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px" onclick="loadSurveyFeedback()">↻ Refresh</button>
       </div>
       <div id="surveyFeedbackList"><div class="empty" style="padding:20px;color:var(--text3);font-size:13px">Click Refresh to load feedback.</div></div>
+    </div>
+
+    <!-- Reviews and testimonials: publish only what the customer consented to -->
+    <div id="reviewsAdminSection" style="margin-top:30px;border-top:1px solid var(--border);padding-top:22px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <h3 style="font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px"><span style="color:var(--amber)">★</span>Reviews and testimonials <span id="reviewsAdminCount" style="font-size:11px;color:var(--text3);font-weight:400"></span></h3>
+        <div style="display:flex;gap:6px">
+          <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px" onclick="exportConsentedReviews()">Export consented (CSV)</button>
+          <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px" onclick="loadReviewsAdmin()">↻ Refresh</button>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--text3);margin:0 0 10px">Publish shows a review on punchclock.ca with the first name and company the customer typed. Only reviews with consent in force can be published or exported; a withdrawal or an edit takes it off the site at once.</p>
+      <div id="reviewsAdminList"><div class="empty" style="padding:20px;color:var(--text3);font-size:13px">Click Refresh to load reviews.</div></div>
     </div>
   </div>
 </div>
@@ -6001,6 +6057,7 @@ function showLanding() {
   if(typeof applyAllTranslations==='function') applyAllTranslations();
   renderFAQ();
   renderReferralBanners();
+  loadLandingTestimonials();
 }
 // The homepage menu (see .land-menu): opens from the header button, closes on a choice, outside click or Escape.
 function toggleLandMenu(){
@@ -6062,7 +6119,7 @@ function hideLegal(type) {
   document.getElementById(type==='tos'?'tosPage':'privacyPage').classList.remove('show');
 }
 
-const FAQ_SALES=[1,32,2,6,7,8,24,36,37,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
+const FAQ_SALES=[1,32,2,6,7,8,24,36,37,38,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
 
 function renderFAQ(){
   const acc=document.getElementById('faqAccordion');
@@ -7376,6 +7433,278 @@ async function submitFeedbackNote(reasonKey){
 }
 
 // ═══════════════════════════════════════════════════
+// REVIEWS AND TESTIMONIALS
+// ═══════════════════════════════════════════════════
+// An owner or co-admin can leave a star rating and a comment. Sharing it is a second, separate choice: a box that is
+// never ticked for them, whose words are the consent itself. The server keeps its own copy of these words with the date
+// every time consent is given or withdrawn, so REVIEW_CONSENT must match _review_consent_text() in
+// supabase/migrations/20261219_reviews_testimonials.sql word for word (tools/reviews-test.mjs checks it). Changing the
+// wording means a new version on both sides, never an edit of v1.
+const REVIEW_CONSENT_VERSION='v1';
+const REVIEW_CONSENT={
+  en:'I agree that PunchClock Crew may publish this review with my first name and my company name (never my last name) on punchclock.ca, in its marketing and advertising, and in social media posts and videos. I can withdraw this consent at any time; PunchClock Crew will then remove it from its website and stop using it in anything new.',
+  fr:'J’accepte que PunchClock Crew publie cet avis avec mon prénom et le nom de mon entreprise (jamais mon nom de famille) sur punchclock.ca, dans son marketing et sa publicité, et dans des publications et vidéos sur les réseaux sociaux. Je peux retirer ce consentement en tout temps; PunchClock Crew le retirera alors de son site et cessera de l’utiliser dans tout nouveau contenu.'
+};
+// Asked again at most every 120 days after "Not now", never before 21 days of use on this browser, never once they wrote one.
+const REVIEW_PROMPT_FIRST_DAYS=21, REVIEW_PROMPT_AGAIN_DAYS=120;
+
+function canWriteReview(){
+  const s=Sess.get();
+  return !!(s&&s.token&&s.role==='admin'&&!isSuperAdmin()&&!isDemo());
+}
+function _rvLang(){ return _appLang==='fr'?'fr':'en'; }
+function _rvGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
+function _rvSet(k,v){ try{ localStorage.setItem(k,v); }catch(_){} }
+
+function hideReviewPrompt(){ const el=document.getElementById('reviewPrompt'); if(el){ el.style.display='none'; el.innerHTML=''; } }
+function reviewPromptLater(){ _rvSet('pc_review_asked_at',String(Date.now())); hideReviewPrompt(); }
+
+async function renderReviewPrompt(){
+  const host=document.getElementById('reviewPrompt');
+  if(!host) return;
+  hideReviewPrompt();
+  if(!canWriteReview()||_rvGet('pc_review_done')==='1') return;
+  const now=Date.now();
+  let first=Number(_rvGet('pc_review_first_seen')||0);
+  if(!first){ _rvSet('pc_review_first_seen',String(now)); return; }
+  if(now-first<REVIEW_PROMPT_FIRST_DAYS*86400000) return;
+  const asked=Number(_rvGet('pc_review_asked_at')||0);
+  if(asked&&now-asked<REVIEW_PROMPT_AGAIN_DAYS*86400000) return;
+  // Never stack prompts: the checklist, the payroll nudge and the welcome-back question come first.
+  for(const id of ['setupChecklist','payrollPrompt']){
+    const el=document.getElementById(id);
+    if(el && el.style.display!=='none') return;
+  }
+  const fb=document.getElementById('feedbackPrompt');
+  if(fb && fb.style.display!=='none' && fb.innerHTML.trim()) return;
+  // One read, only when everything above says it is time: someone who already wrote one is never asked.
+  let r=null;
+  try{ r=await DB.rpc('review_get_mine',{p_session:Sess.get()?.token||''}); }catch(_){ return; }
+  if(!r||!r.ok) return;
+  if(r.review){ _rvSet('pc_review_done','1'); return; }
+  if(currentPage!=='dashboard') return;
+  host.style.display='';
+  host.innerHTML=`<div style="background:var(--surface);border:1px solid var(--accent);border-radius:var(--r-md);padding:16px 19px;margin-bottom:20px">
+    <div style="display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:14.5px;font-weight:600">${esc(t('rv.pTitle'))}</div>
+        <div style="font-size:12.5px;color:var(--text2);margin-top:3px">${esc(t('rv.pBody'))}</div>
+      </div>
+      <div style="display:flex;gap:7px;align-items:center">
+        <button class="btn-primary" style="width:auto;padding:7px 15px;font-size:12.5px" onclick="openReviewModal()">${esc(t('rv.pBtn'))}</button>
+        <button onclick="reviewPromptLater()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer">${esc(t('rv.pLater'))}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+let _rv={rating:0,review:null,suggest:{}};
+async function openReviewModal(){
+  if(!canWriteReview()) return;
+  _rvSet('pc_review_asked_at',String(Date.now()));
+  hideReviewPrompt();
+  const body=document.getElementById('reviewModalBody');
+  body.innerHTML=`<div style="padding:18px 0;color:var(--text3);font-size:13px">${esc(t('rv.loading'))}</div>`;
+  openModal('reviewModal');
+  let r=null;
+  try{ r=await DB.rpc('review_get_mine',{p_session:Sess.get()?.token||''}); }catch(_){}
+  if(!r||!r.ok){ body.innerHTML=`<div class="msg error">${esc(t('rv.loadFail'))}</div>`; return; }
+  _rv={rating:r.review?.rating||0, review:r.review||null, suggest:r.suggest||{}};
+  if(r.review) _rvSet('pc_review_done','1');
+  renderReviewForm();
+}
+
+function _rvStatusLine(rv){
+  if(!rv) return '';
+  const key=rv.published?'rv.stPublished':(rv.publish_consent?'rv.stConsent':'rv.stPrivate');
+  return `<div class="rv-status">${esc(t(key))}</div>`;
+}
+
+function renderReviewForm(){
+  const body=document.getElementById('reviewModalBody'); if(!body) return;
+  const rv=_rv.review, sg=_rv.suggest||{};
+  const consent=!!rv?.publish_consent;
+  const first=rv?.display_first_name||sg.first_name||'';
+  const co=rv?.display_company||sg.company||'';
+  body.innerHTML=`
+    <p style="font-size:13px;color:var(--text2);line-height:1.55;margin:0 0 14px">${esc(t('rv.intro'))}</p>
+    ${_rvStatusLine(rv)}
+    <div class="form-group">
+      <label id="rvStarsLbl">${esc(t('rv.rating'))}</label>
+      <div class="rv-stars" role="radiogroup" aria-labelledby="rvStarsLbl">${[1,2,3,4,5].map(n=>
+        `<button type="button" class="rv-star${n<=_rv.rating?' on':''}" role="radio" aria-checked="${n===_rv.rating}" aria-label="${esc(t('rv.starsN').replace('{n}',n))}" onclick="setReviewRating(${n})">★</button>`).join('')}</div>
+    </div>
+    <div class="form-group">
+      <label for="rvComment">${esc(t('rv.comment'))}</label>
+      <textarea id="rvComment" rows="4" maxlength="2000" placeholder="${esc(t('rv.commentPh'))}">${esc(rv?.comment||'')}</textarea>
+    </div>
+    <div class="rv-share">
+      <div class="rv-share-head">${esc(t('rv.shareHead'))}</div>
+      <label class="rv-check"><input type="checkbox" id="rvConsent" ${consent?'checked':''} onchange="toggleReviewConsent()"><span id="rvConsentText">${esc(REVIEW_CONSENT[_rvLang()])}</span></label>
+      <div id="rvConsentFields" style="display:${consent?'':'none'};margin-top:12px">
+        <div class="rv-names">
+          <div class="form-group" style="margin:0"><label for="rvFirst">${esc(t('rv.first'))}</label><input id="rvFirst" maxlength="40" autocomplete="given-name" value="${esc(first)}"></div>
+          <div class="form-group" style="margin:0"><label for="rvCompany">${esc(t('rv.company'))}</label><input id="rvCompany" maxlength="80" autocomplete="organization" value="${esc(co)}"></div>
+        </div>
+        <p class="rv-hint">${esc(t('rv.namesHint'))}</p>
+      </div>
+      ${consent?`<button type="button" class="rv-link" onclick="withdrawReviewConsent()">${esc(t('rv.withdraw'))}</button>`:''}
+    </div>
+    ${(rv&&(rv.published||consent))?`<p class="rv-hint" style="margin-top:10px">${esc(t('rv.editNote'))}</p>`:''}
+    <div id="rvMsg" style="margin-top:12px"></div>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      ${rv?`<button class="btn-secondary" style="width:auto;padding:9px 14px;margin-right:auto;color:var(--red)" onclick="deleteMyReview()">${esc(t('rv.delete'))}</button>`:''}
+      <button class="btn-secondary" style="width:auto;padding:9px 16px" onclick="closeModal('reviewModal')">${esc(t('rv.cancel'))}</button>
+      <button class="btn-primary" style="width:auto;padding:9px 20px" id="rvSendBtn" onclick="submitReview()">${esc(t(rv?'rv.update':'rv.send'))}</button>
+    </div>`;
+}
+
+function setReviewRating(n){
+  _rv.rating=n;
+  document.querySelectorAll('#reviewModalBody .rv-star').forEach((b,i)=>{
+    b.classList.toggle('on',i<n); b.setAttribute('aria-checked',String(i+1===n));
+  });
+}
+function toggleReviewConsent(){
+  const on=!!document.getElementById('rvConsent')?.checked;
+  const f=document.getElementById('rvConsentFields'); if(f) f.style.display=on?'':'none';
+}
+
+const _RV_ERR={rating:'rv.errRating',names:'rv.errNames',comment_short:'rv.errShort',first_name:'rv.errFirst',rate_limited:'rv.errLimit'};
+async function submitReview(){
+  const btn=document.getElementById('rvSendBtn');
+  const comment=(document.getElementById('rvComment')?.value||'').trim();
+  const consent=!!document.getElementById('rvConsent')?.checked;
+  const first=consent?(document.getElementById('rvFirst')?.value||'').trim():'';
+  const company=consent?(document.getElementById('rvCompany')?.value||'').trim():'';
+  const fail=k=>showMsg('rvMsg',esc(t(k)),'error');
+  if(!(_rv.rating>=1&&_rv.rating<=5)) return fail('rv.errRating');
+  if(consent){
+    if(!first||!company) return fail('rv.errNames');
+    if(comment.length<10) return fail('rv.errShort');
+    if(/@/.test(first)||first.split(/\s+/).length>2) return fail('rv.errFirst');
+  }
+  if(btn) btn.disabled=true;
+  let r=null;
+  try{
+    r=await DB.rpc('review_submit',{p_session:Sess.get()?.token||'',p_rating:_rv.rating,p_comment:comment,
+      p_first_name:first||null,p_company:company||null,p_consent:consent,
+      p_consent_version:consent?REVIEW_CONSENT_VERSION:null,p_lang:_rvLang(),p_source:'web'});
+  }catch(_){}
+  if(btn) btn.disabled=false;
+  if(!r||!r.ok) return fail(_RV_ERR[r&&r.error]||'rv.errGeneric');
+  _rvSet('pc_review_done','1');
+  closeModal('reviewModal');
+  showToast(t('rv.thanks'),'success');
+}
+
+async function withdrawReviewConsent(){
+  if(!(await uiConfirm(t('rv.withdrawQ')))) return;
+  let r=null;
+  try{ r=await DB.rpc('review_withdraw_consent',{p_session:Sess.get()?.token||'',p_source:'web'}); }catch(_){}
+  if(!r||!r.ok){ showMsg('rvMsg',esc(t('rv.errGeneric')),'error'); return; }
+  showToast(t('rv.withdrawn'),'success');
+  openReviewModal();
+}
+
+async function deleteMyReview(){
+  if(!(await uiConfirm(t('rv.deleteQ')))) return;
+  let r=null;
+  try{ r=await DB.rpc('review_delete_mine',{p_session:Sess.get()?.token||''}); }catch(_){}
+  if(!r||!r.ok){ showMsg('rvMsg',esc(t('rv.errGeneric')),'error'); return; }
+  closeModal('reviewModal');
+  showToast(t('rv.deleted'),'success');
+}
+
+// ── Landing page: published testimonials only. Read once per page load, and only when the homepage is shown. ──
+let _tmLoaded=false;
+function _starsText(n){ n=Math.max(0,Math.min(5,Number(n)||0)); return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n); }
+async function loadLandingTestimonials(){
+  const sec=document.getElementById('landingTestimonials'), grid=document.getElementById('landingTestimonialsGrid');
+  if(!sec||!grid) return;
+  if(_tmLoaded) return;
+  _tmLoaded=true;
+  let rows=[];
+  try{ rows=await DB.rpc('public_testimonials',{p_lang:_rvLang()})||[]; }catch(_){ rows=[]; }
+  if(!Array.isArray(rows)||!rows.length){ sec.style.display='none'; return; }
+  grid.innerHTML=rows.slice(0,6).map(x=>`<figure class="tm-card">
+      <div class="tm-stars" aria-label="${esc(t('rv.starsN').replace('{n}',x.rating))}">${_starsText(x.rating)}</div>
+      <blockquote>${esc(x.comment)}</blockquote>
+      <figcaption>${esc(x.first_name)}, ${esc(x.company)}</figcaption>
+    </figure>`).join('');
+  sec.style.display='';
+}
+
+// ── Super admin (Accounts): every review, its consent record, and the publish switch. ──
+let _rvAdminRows=[];
+async function loadReviewsAdmin(){
+  const wrap=document.getElementById('reviewsAdminList'), cnt=document.getElementById('reviewsAdminCount');
+  if(!wrap) return;
+  wrap.innerHTML='<div class="empty" style="padding:18px;color:var(--text3);font-size:13px">Loading…</div>';
+  let r=null;
+  try{ r=await DB.rpc('admin_list_reviews',{p_token:Sess.get()?.token||''}); }catch(_){}
+  if(!r||!r.ok){ wrap.innerHTML='<div class="empty" style="padding:18px;color:var(--text3);font-size:13px">Could not load reviews.</div>'; return; }
+  _rvAdminRows=r.reviews||[];
+  const pub=_rvAdminRows.filter(x=>x.status==='published').length, waiting=_rvAdminRows.filter(x=>x.status==='new').length;
+  if(cnt) cnt.textContent=`(${_rvAdminRows.length} · ${waiting} new · ${pub} published)`;
+  wrap.innerHTML=_rvAdminRows.length?_rvAdminRows.map(renderReviewAdminCard).join(''):'<div class="empty" style="padding:18px;color:var(--text3);font-size:13px">No reviews yet.</div>';
+}
+function _rvDate(s){ return s?new Date(s).toLocaleDateString(_appLang==='fr'?'fr-CA':'en-CA',{year:'numeric',month:'short',day:'numeric'}):''; }
+function renderReviewAdminCard(x){
+  const consent=x.publish_consent
+    ? `<span class="rv-badge ok">Consent given ${esc(_rvDate(x.consent_at))} (${esc(x.consent_version||'')}, ${esc(x.lang)})</span>`
+    : (x.consent_withdrawn_at?`<span class="rv-badge bad">Consent withdrawn ${esc(_rvDate(x.consent_withdrawn_at))}</span>`:'<span class="rv-badge">Private: no consent</span>');
+  const st={new:'New',published:'Published',hidden:'Hidden'}[x.status]||x.status;
+  const shown=x.publish_consent?`<div style="font-size:12.5px;margin-top:6px"><strong>Shown as:</strong> ${esc(x.display_first_name)}, ${esc(x.display_company)}</div>`:'';
+  const log=(x.consent_log||[]).map(l=>`<li>${esc(_rvDate(l.at))} · ${esc(l.action)} · ${esc(l.version)} ${esc(l.lang)} · ${esc(l.source)}${l.first_name?` · ${esc(l.first_name)}, ${esc(l.company)}`:''}<div style="color:var(--text3)">${esc(l.text)}</div></li>`).join('');
+  return `<div class="rv-admin-card">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><span class="tm-stars">${_starsText(x.rating)}</span> <span class="rv-badge">${esc(st)}</span> ${consent}</div>
+      <div style="font-size:11.5px;color:var(--text3)">${esc(x.account_email||'')} · ${esc(x.account_company||'')} · ${esc(x.plan||'')} · ${esc(x.source)} · ${esc(_rvDate(x.updated_at))}</div>
+    </div>
+    <div style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(x.comment||'')}</div>
+    ${shown}
+    ${log?`<details style="margin-top:6px;font-size:12px"><summary>Consent record</summary><ul style="margin:6px 0 0 16px;padding:0">${log}</ul></details>`:''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+      ${x.status!=='published'?`<button class="btn-primary" style="width:auto;padding:5px 12px;font-size:12px" ${x.publish_consent?'':'disabled title="No consent to publish"'} onclick="setReviewStatusAdmin('${jsq(x.id)}','published')">Publish</button>`:''}
+      ${x.status!=='hidden'?`<button class="btn-secondary" style="width:auto;padding:5px 12px;font-size:12px" onclick="setReviewStatusAdmin('${jsq(x.id)}','hidden')">${x.status==='published'?'Unpublish':'Hide'}</button>`:''}
+      ${x.publish_consent?`<button class="btn-secondary" style="width:auto;padding:5px 12px;font-size:12px" onclick="copyReviewQuote('${jsq(x.id)}')">Copy quote</button>`:''}
+      <button class="btn-secondary" style="width:auto;padding:5px 12px;font-size:12px;color:var(--red)" onclick="deleteReviewAdmin('${jsq(x.id)}')">Delete</button>
+    </div>
+  </div>`;
+}
+async function setReviewStatusAdmin(id,status){
+  if(status==='published'&&!(await uiConfirm('Publish this review on punchclock.ca? It shows the first name and company name the customer agreed to.'))) return;
+  let r=null;
+  try{ r=await DB.rpc('admin_set_review_status',{p_token:Sess.get()?.token||'',p_id:id,p_status:status}); }catch(_){}
+  if(!r||!r.ok){ showToast(r&&r.error==='no_consent'?'This review has no consent to publish.':'Could not update.','error'); return; }
+  loadReviewsAdmin();
+}
+async function deleteReviewAdmin(id){
+  if(!(await uiConfirm('Delete this review and its consent record permanently?'))) return;
+  let r=null;
+  try{ r=await DB.rpc('admin_delete_review',{p_token:Sess.get()?.token||'',p_id:id}); }catch(_){}
+  if(!r||!r.ok){ showToast('Could not delete.','error'); return; }
+  loadReviewsAdmin();
+}
+function copyReviewQuote(id){
+  const x=_rvAdminRows.find(v=>v.id===id); if(!x||!x.publish_consent) return;
+  const text=`“${x.comment}” — ${x.display_first_name}, ${x.display_company}`;
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>showToast('Quote copied.','success'),()=>uiAlert(text));
+  else uiAlert(text);
+}
+// Marketing export: only reviews whose consent is in force today, with the date and version of that consent.
+function exportConsentedReviews(){
+  const rows=_rvAdminRows.filter(x=>x.publish_consent).map(x=>[x.display_first_name,x.display_company,x.rating,x.comment,x.lang,x.status,_rvDate(x.consent_at),x.consent_version]);
+  if(!rows.length){ uiAlert('No review has a consent to publish yet.'); return; }
+  const csv=csvOfRows(['First name','Company','Rating','Review','Language','Status','Consent date','Consent version'],rows);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));
+  a.download=`punchclock-testimonials-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ═══════════════════════════════════════════════════
 // DASHBOARD (stats landing) — computed from the local cache
 // ═══════════════════════════════════════════════════
 // Free accounts see what the preview covers and when it ends; anyone else sees nothing.
@@ -7396,6 +7725,7 @@ function renderDashboard(){
   renderSetupChecklist();
   renderPayrollPrompt();
   renderFeedbackPrompt();
+  renderReviewPrompt();
   renderReferralBanners();
   // The tour used to auto-open here, 400ms after the checklist rendered, and land a modal
   // squarely on top of it — two onboarding systems competing on the same screen, with the
@@ -7763,6 +8093,8 @@ const HELP_ARTICLES=[
        fr:'gestionnaire permission limiter restreindre empecher desactiver entree sortie ajouter pointage modifier supprimer pointages approuver oublie ce que les gestionnaires peuvent faire droits acces'}},
   {id:'portal', tk:'help.portalTitle', dk:'help.portalDesc', cat:'team', icon:'i-link', pages:['admin'],
    kw:{en:'employee portal invite login self serve schedule own hours',fr:'portail employé invitation connexion horaire propres heures'}},
+  {id:'review', tk:'help.reviewTitle', dk:'help.reviewDesc', cat:'team', icon:'i-mail', pages:['dashboard'],
+   kw:{en:'review testimonial rating stars feedback comment share publish consent withdraw delete',fr:'avis témoignage note étoiles commentaire partager publier consentement retirer supprimer'}},
   {id:'billing', tk:'help.billTitle', dk:'help.billDesc', cat:'team', icon:'i-card', pages:[],
    kw:{en:'billing plan upgrade downgrade cancel invoice price subscription seats payment',fr:'facturation forfait améliorer annuler facture prix abonnement sièges paiement'}},
   {id:'lunchbreaks', go:'lunch', vid:'track-lunch-breaks', tk:'help.lunchTitle', dk:'help.lunchDesc', cat:'setup', icon:'i-pause', pages:['dashboard','punch'],
@@ -8282,6 +8614,8 @@ function updateNav(){
       // Company Info — visible to role='admin' only (primary + co-admin), not super admin or managers
       const ddCoInfo=document.getElementById('ddCompanyInfoBtn');
       if(ddCoInfo) ddCoInfo.style.display=(a.role==='admin'&&!isSuperAdmin())?'':'none';
+      const ddReview=document.getElementById('ddReviewBtn');
+      if(ddReview) ddReview.style.display=canWriteReview()?'':'none';
       ['snSettings','mobileNavSettings'].forEach(id=>{const el=document.getElementById(id); if(el) el.style.display=isSuperAdmin()?'none':'';});
       // AI apps: owners, co-admins and managers (never the super admin, never the demo), while the preview is on
       const ddGa=document.getElementById('ddGetAppsBtn');
@@ -13301,6 +13635,7 @@ async function renderAdmins(){
   // company alone, so there is nothing correct to draw here (navigate() reloads before showing it).
   if(C.scopedTo) return;
   loadSurveyFeedback();
+  loadReviewsAdmin();
 
   const tbody=document.getElementById('adminsTableBody');
   const statsGrid=document.getElementById('adminStatsGrid');
@@ -20826,6 +21161,8 @@ en:{
 'ai.confirmOnTitle':'Allow AI apps?','ai.confirmOn':'Employee names, punches, hours, time off and schedules can then be read by Claude or ChatGPT for the people on this account who connect them, and are handled by Anthropic or OpenAI. You can switch this off at any time.','ai.allowBtn':'Allow',
 'ai.confirmOffTitle':'Switch AI apps off?','ai.confirmOff':'Nobody on this account will be able to connect an AI app.','ai.confirmOffN':'This disconnects every AI app on this account at once ({n} connected).','ai.turnOff':'Switch off',
 'ai.nowOn':'AI apps are allowed','ai.nowOff':'AI apps are switched off','ai.error':'Could not load. Please try again.','ai.saveError':'Could not save. Please try again.','ai.superNo':'Not available for this account.',
+"rv.menu":"Leave a review","rv.title":"Leave a review","rv.loading":"Loading…","rv.loadFail":"Could not open your review. Please try again.","rv.intro":"Tell us how PunchClock Crew works for your team. Only the PunchClock team reads it, unless you choose below to let us share it.","rv.rating":"Your rating","rv.starsN":"{n} out of 5 stars","rv.comment":"Your comments","rv.commentPh":"What do you like? What would make it better?","rv.shareHead":"Optional: let us share it","rv.first":"First name to show","rv.company":"Company name to show","rv.namesHint":"We show your first name and company name only, never your last name or email.","rv.send":"Send","rv.update":"Save changes","rv.cancel":"Cancel","rv.delete":"Delete my review","rv.deleteQ":"Delete your review and its consent record?","rv.withdraw":"Withdraw my consent","rv.withdrawQ":"Withdraw your consent? We will take your review off our website and stop using it in anything new. It stays as private feedback.","rv.withdrawn":"Consent withdrawn. Your review is private now.","rv.stPublished":"Your review is shown on punchclock.ca. Thank you!","rv.stConsent":"You agreed that we may share your review. It is not public yet.","rv.stPrivate":"Private feedback: only the PunchClock team reads it.","rv.editNote":"If you save a change, we take your review off our website until we read it again.","rv.errRating":"Choose a rating from 1 to 5 stars.","rv.errNames":"To share your review, add the first name and the company name to show.","rv.errShort":"To share your review, write at least one sentence.","rv.errFirst":"Please enter your first name only.","rv.errLimit":"Too many changes today. Please try again tomorrow.","rv.errGeneric":"Could not save your review. Please try again.","rv.thanks":"Thank you for your review!","rv.deleted":"Your review is deleted.","rv.pTitle":"How is PunchClock Crew working for your team?","rv.pBody":"A star rating and a few words help us improve, and help other small teams decide.","rv.pBtn":"Leave a review","rv.pLater":"Not now","land.tmTitle":"What our customers say","land.tmSub":"Small teams that track their hours with PunchClock Crew.",
+"faq.q38":"Do you publish customer reviews?","faq.a38":"Only with permission. Account owners and co-admins can leave a review from the menu under their name (<strong>Leave a review</strong>). It stays private unless they tick the separate box that lets us publish it, and then we show only their first name and company name, never their last name or email. They can withdraw that permission or delete the review at any time, and we take it off our website.","help.reviewTitle":"Leave a review, or let us share it","help.reviewDesc":"Open the menu under your name and choose <strong>Leave a review</strong>. Pick a star rating and write a few words. Only the PunchClock team reads it, unless you tick the separate box that lets us publish it on punchclock.ca, in our marketing and in social media posts and videos. With that box ticked, we show your first name and company name only. To change your mind, open <strong>Leave a review</strong> again: <strong>Withdraw my consent</strong> takes it off our website and out of anything new, and <strong>Delete my review</strong> removes it entirely.",
 'fb.title':'Welcome back — can we ask one question?','fb.body':'It has been {n} days. What got in the way?',
 'fb.thanks':'Thank you — that helps.','fb.more':'Anything you want to add? (optional)','fb.placeholder':'Optional',
 'fb.send':'Send','fb.noThanks':'No thanks','fb.sent':'Thanks — we read every one of these.',
@@ -22060,6 +22397,8 @@ fr:{
 'ai.confirmOnTitle':'Autoriser les applications IA?','ai.confirmOn':'Les noms des employés, les pointages, les heures, les congés et les horaires pourront alors être lus par Claude ou ChatGPT pour les personnes de ce compte qui les connectent, et seront traités par Anthropic ou OpenAI. Vous pouvez désactiver ce réglage en tout temps.','ai.allowBtn':'Autoriser',
 'ai.confirmOffTitle':'Désactiver les applications IA?','ai.confirmOff':'Personne sur ce compte ne pourra connecter une application IA.','ai.confirmOffN':'Toutes les applications IA de ce compte seront déconnectées d’un coup ({n} connectées).','ai.turnOff':'Désactiver',
 'ai.nowOn':'Les applications IA sont autorisées','ai.nowOff':'Les applications IA sont désactivées','ai.error':'Chargement impossible. Veuillez réessayer.','ai.saveError':'Enregistrement impossible. Veuillez réessayer.','ai.superNo':'Non disponible pour ce compte.',
+"rv.menu":"Laisser un avis","rv.title":"Laisser un avis","rv.loading":"Chargement…","rv.loadFail":"Impossible d’ouvrir votre avis. Veuillez réessayer.","rv.intro":"Dites-nous comment PunchClock Crew fonctionne pour votre équipe. Seule l’équipe PunchClock le lit, sauf si vous choisissez plus bas de nous laisser le partager.","rv.rating":"Votre note","rv.starsN":"{n} étoiles sur 5","rv.comment":"Vos commentaires","rv.commentPh":"Qu’est-ce que vous aimez? Qu’est-ce qui le rendrait meilleur?","rv.shareHead":"Facultatif : nous laisser le partager","rv.first":"Prénom à afficher","rv.company":"Nom d’entreprise à afficher","rv.namesHint":"Nous affichons seulement votre prénom et le nom de votre entreprise, jamais votre nom de famille ni votre courriel.","rv.send":"Envoyer","rv.update":"Enregistrer","rv.cancel":"Annuler","rv.delete":"Supprimer mon avis","rv.deleteQ":"Supprimer votre avis et l’historique de votre consentement?","rv.withdraw":"Retirer mon consentement","rv.withdrawQ":"Retirer votre consentement? Nous retirerons votre avis de notre site et cesserons de l’utiliser dans tout nouveau contenu. Il reste un commentaire privé.","rv.withdrawn":"Consentement retiré. Votre avis est maintenant privé.","rv.stPublished":"Votre avis est affiché sur punchclock.ca. Merci!","rv.stConsent":"Vous avez accepté que nous partagions votre avis. Il n’est pas encore public.","rv.stPrivate":"Commentaire privé : seule l’équipe PunchClock le lit.","rv.editNote":"Si vous enregistrez un changement, nous retirons votre avis de notre site jusqu’à ce que nous le relisions.","rv.errRating":"Choisissez une note de 1 à 5 étoiles.","rv.errNames":"Pour partager votre avis, ajoutez le prénom et le nom d’entreprise à afficher.","rv.errShort":"Pour partager votre avis, écrivez au moins une phrase.","rv.errFirst":"Veuillez inscrire seulement votre prénom.","rv.errLimit":"Trop de changements aujourd’hui. Veuillez réessayer demain.","rv.errGeneric":"Impossible d’enregistrer votre avis. Veuillez réessayer.","rv.thanks":"Merci pour votre avis!","rv.deleted":"Votre avis est supprimé.","rv.pTitle":"Comment PunchClock Crew fonctionne-t-il pour votre équipe?","rv.pBody":"Une note et quelques mots nous aident à nous améliorer et aident d’autres petites équipes à choisir.","rv.pBtn":"Laisser un avis","rv.pLater":"Pas maintenant","land.tmTitle":"Ce que disent nos clients","land.tmSub":"De petites équipes qui comptent leurs heures avec PunchClock Crew.",
+"faq.q38":"Publiez-vous les avis de vos clients?","faq.a38":"Seulement avec leur permission. Les propriétaires de compte et les coadministrateurs peuvent laisser un avis depuis le menu sous leur nom (<strong>Laisser un avis</strong>). Il reste privé, sauf s’ils cochent la case séparée qui nous permet de le publier, et nous affichons alors seulement leur prénom et le nom de leur entreprise, jamais leur nom de famille ni leur courriel. Ils peuvent retirer cette permission ou supprimer l’avis en tout temps, et nous le retirons de notre site.","help.reviewTitle":"Laisser un avis, ou nous permettre de le partager","help.reviewDesc":"Ouvrez le menu sous votre nom et choisissez <strong>Laisser un avis</strong>. Choisissez une note et écrivez quelques mots. Seule l’équipe PunchClock le lit, sauf si vous cochez la case séparée qui nous permet de le publier sur punchclock.ca, dans notre marketing et dans des publications et vidéos sur les réseaux sociaux. Avec cette case cochée, nous affichons seulement votre prénom et le nom de votre entreprise. Pour changer d’idée, ouvrez de nouveau <strong>Laisser un avis</strong> : <strong>Retirer mon consentement</strong> le retire de notre site et de tout nouveau contenu, et <strong>Supprimer mon avis</strong> l’efface complètement.",
 'fb.title':'Content de vous revoir — une seule question?','fb.body':'Ça fait {n} jours. Qu’est-ce qui vous a bloqué?',
 'fb.thanks':'Merci — c’est utile.','fb.more':'Souhaitez-vous ajouter quelque chose? (optionnel)','fb.placeholder':'Optionnel',
 'fb.send':'Envoyer','fb.noThanks':'Non merci','fb.sent':'Merci — nous lisons chacun de ces messages.',

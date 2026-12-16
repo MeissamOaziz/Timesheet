@@ -13,6 +13,10 @@
 # admin_app_allowed (20261216_apps_paid_plans_only.sql) takes the session token and answers ok, plan or unauthorized: nothing else.
 # The admin mobile app (20261105_admin_push_tokens.sql) calls admin_register_push_token / admin_unregister_push_token
 # the same way, authenticating with the admin session token (58 functions in total).
+# Reviews and testimonials (20261219_reviews_testimonials.sql): review_get_mine, review_submit, review_withdraw_consent and
+# review_delete_mine take the admin session token (owners and co-admins only); admin_list_reviews, admin_set_review_status
+# and admin_delete_review take the super admin's token; public_testimonials has no session and returns only reviews whose
+# authors consented and that the super admin published (first name, company, rating, comment, language).
 accept_invitation
 activate_employee_portal
 activate_invited_admin
@@ -76,3 +80,11 @@ verify_admin_login
 verify_code_and_register
 verify_code_and_reset
 portal_issue_watch_session
+review_get_mine
+review_submit
+review_withdraw_consent
+review_delete_mine
+admin_list_reviews
+admin_set_review_status
+admin_delete_review
+public_testimonials

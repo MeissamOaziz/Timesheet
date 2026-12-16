@@ -525,6 +525,24 @@ default: **Managers can use Clock In/Out**, **Managers can add punches**, **Mana
 - "Can I stop my managers from clocking people in / adding punches?": yes, send them that path. Before 2026-12-16
   the answer was no (first asked by a Business customer that day).
 
+## Reviews and testimonials (since 2026-12-19)
+
+Owners and co-admins: menu under their name > **Leave a review** (also a dashboard card, at most every 120 days, from
+21 days of use, never once they wrote one). Star rating and comments, private by default.
+
+- Sharing is a separate box, never ticked for them. Its words are the consent (EN and FR, version v1) and the server
+  stores those exact words, the date, the language and the first name and company shown, each time it is given or
+  withdrawn. Only the first name and the company name they typed are ever shown, never a last name or email.
+- Nothing is public until the super admin presses **Publish** in Accounts > Reviews and testimonials. Publishing is
+  refused without consent in force. Editing a review takes it off the site until it is published again.
+- "Take my review down" / "stop using my name": they can do it themselves (Leave a review > **Withdraw my consent**,
+  or **Delete my review**). It leaves the website at once. Material already posted elsewhere (social videos) is
+  removed by hand and never reused: tell the owner which review it was.
+- Managers, the super admin and the demo cannot write one. Employees are asked only for an app-store rating, inside
+  the apps.
+- Marketing: Accounts > Reviews and testimonials > **Export consented (CSV)** lists only reviews whose consent is in
+  force today. Check the list again before each new campaign or video; never reuse an old export.
+
 ## Co-admin invitation says "you don't have permission" (Business customer, 2026-12-16)
 
 Symptom: the account owner (or a co-admin) opens Admins, "+ Invite Admin or Manager", keeps **Co-Admin**, types an
