@@ -1451,6 +1451,61 @@ async function managerScopeViolation(
   return null;
 }
 
+// ── Manager punch switches (Settings > Managers and alerts) ─────────────────────────────────────
+// The owner or a co-admin can stop managers from clocking people in and out from their own sign-in, from adding punches
+// (+ Add Punch, approving a missed punch request) and from editing or deleting punches. All three are on by default
+// (companies.managers_can_clock / _add_punches / _edit_punches). Kiosk tablets never come through here: they have no session.
+const MGR_PUNCH_SWITCHES = 'id,managers_can_clock,managers_can_add_punches,managers_can_edit_punches';
+const LIVE_PUNCH_DAY_MS = 86_400_000;
+// A punch from the Clock In/Out page: no instant of its own (the database stamps now), not marked as entered by hand,
+// and dated within a day and a half of now (the browser writes its own local date). Anything else is an added punch.
+export function isLivePunchRow(r: Record<string, unknown>, now = Date.now()): boolean {
+  if (r.is_manual === true || r.punched_at !== undefined) return false;
+  if (r.source !== undefined && r.source !== null) return false;
+  const d = typeof r.punch_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.punch_date) ? Date.parse(`${r.punch_date}T12:00:00Z`) : NaN;
+  return Number.isFinite(d) && Math.abs(d - now) <= 1.5 * LIVE_PUNCH_DAY_MS;
+}
+export function punchSwitchRefusal(
+  method: string, rows: Record<string, unknown>[], companies: Record<string, unknown>[], targetCompanyIds: string[], now = Date.now(),
+): string | null {
+  const co = new Map(companies.map(c => [String(c.id), c]));
+  if (method === 'PATCH' || method === 'DELETE') {
+    for (const id of targetCompanyIds) {
+      if (co.get(id)?.managers_can_edit_punches === false) return 'Forbidden: the account owner has turned off editing punches for managers';
+    }
+    return null;
+  }
+  if (method === 'POST') {
+    for (const r of rows) {
+      const c = co.get(String(r.company_id ?? ''));
+      if (!c) continue;   // not this account's company: the scope check refuses it
+      if (isLivePunchRow(r, now)) {
+        if (c.managers_can_clock === false) return 'Forbidden: the account owner has turned off Clock In/Out for managers';
+      } else if (c.managers_can_add_punches === false) {
+        return 'Forbidden: the account owner has turned off adding punches for managers';
+      }
+    }
+  }
+  return null;
+}
+async function managerPunchSwitchViolation(
+  method: string, rows: Record<string, unknown>[], filter: string, caller: Caller,
+): Promise<string | null> {
+  let ids: string[] = [];
+  if (method === 'POST') {
+    ids = rows.map(r => r.company_id).filter((v): v is string => typeof v === 'string' && UUID_RE.test(v));
+  } else if (method === 'PATCH' || method === 'DELETE') {
+    const targets = await restJson(`punches?${targetFilter(filter)}&select=company_id&limit=${MANAGER_ROW_CAP + 1}`);
+    if (targets === null) return 'Forbidden';
+    ids = targets.map((t: { company_id: unknown }) => t.company_id).filter((v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v));
+  }
+  const uniq = [...new Set(ids)];
+  if (!uniq.length) return null;
+  const cos = await restJson(`companies?id=in.(${uniq.join(',')})&admin_id=eq.${caller.primaryAdminId}&select=${MGR_PUNCH_SWITCHES}`);
+  if (cos === null) return 'Forbidden: could not check what managers may do, please try again';
+  return punchSwitchRefusal(method, rows, cos, uniq);
+}
+
 // ── Manager read scope ────────────────────────────────────────────────────────────────────────
 // The write rules above keep a manager's changes on their own sites; this keeps their READS there too. Until now the
 // server handed a manager every row of the company and left the narrowing to the website and the phone app, so a
@@ -1717,7 +1772,11 @@ async function roleViolation(
       }
       return null;
     }
-    case 'punches':
+    case 'punches': {
+      if (!isMgr) return null;
+      const off = await managerPunchSwitchViolation(method, rows, filter, caller);
+      return off ?? await managerScopeViolation(table, method, rows, filter, caller);
+    }
     case 'time_off':
     case 'missed_punch_requests':
     case 'shifts':

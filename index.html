@@ -378,6 +378,8 @@ body.nav-sidebar.nav-authed #manageBar{margin-left:216px;}
 body.is-super #sideNav [data-plat]{display:flex;}
 body.is-super:not(.plat-mode) #snCustLabel{display:block;overflow-wrap:anywhere;}
 body.is-super #sideNav [data-nav="admins"]{display:none;}
+/* A manager whose account owner turned off Clock In/Out (Settings > Managers and alerts). Class set in _syncSideNav. */
+body.mgr-no-clock [data-nav="punch"]{display:none !important;}
 body.is-super.plat-mode #sideNav > :not([data-plat]){display:none;}
 /* Same on a phone: in platform mode the hamburger menu lists only the platform pages (customer pages need a customer). */
 body.is-super.plat-mode #mobileMenu > .mobile-nav-btn:not([data-plat]){display:none !important;}
@@ -2566,7 +2568,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 <div class="mobile-menu" id="mobileMenu">
   <button class="mobile-nav-btn" data-plat onclick="mobileNav('platform')" id="mobileNavPlatform" style="display:none"><svg><use href="#i-nav-reports"/></svg><span>Performance</span></button>
   <button class="mobile-nav-btn" data-plat onclick="mobileNav('accounts')" id="mobileNavAccounts" style="display:none"><svg><use href="#i-nav-admins"/></svg><span>Accounts</span></button>
-  <button class="mobile-nav-btn" onclick="mobileNav('punch')"><svg><use href="#i-nav-clock"/></svg><span data-i18n="nav.clockInOut">Clock In/Out</span></button>
+  <button class="mobile-nav-btn" data-nav="punch" onclick="mobileNav('punch')"><svg><use href="#i-nav-clock"/></svg><span data-i18n="nav.clockInOut">Clock In/Out</span></button>
   <button class="mobile-nav-btn" onclick="mobileNav('dashboard')" id="mobileNavDashboard" style="display:none"><svg><use href="#i-nav-dashboard"/></svg><span data-i18n="nav.dashboard">Dashboard</span></button>
   <button class="mobile-nav-btn" onclick="mobileNav('activity')" id="mobileNavActivity" style="display:none"><svg><use href="#i-nav-activity"/></svg><span data-i18n="nav.activity">Activity</span></button>
   <button class="mobile-nav-btn" onclick="mobileNav('admin')" id="mobileNavAdmin" style="display:none"><svg><use href="#i-nav-admin"/></svg><span data-i18n="nav.admin">Admin</span><span id="joinReqBadgeMobile" style="display:none;background:#ef4444;color:#fff;border-radius:var(--r-sm);font-size:10px;font-weight:700;padding:0 5px;min-width:17px;height:17px;line-height:17px;text-align:center;margin-left:8px;vertical-align:middle"></span><span id="missedPunchBadgeMobile" style="display:none;background:#f59e0b;color:#fff;border-radius:var(--r-sm);font-size:10px;font-weight:700;padding:0 5px;min-width:17px;height:17px;line-height:17px;text-align:center;margin-left:4px;vertical-align:middle"></span></button>
@@ -4662,6 +4664,36 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       </div>
     </div>
     <hr class="divider" style="margin:14px 0">
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" data-i18n="modal.mgrPerms">What managers can do</p>
+    <p style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="modal.mgrPermsHint">For managers only. You and your co-admins can always do all of this.</p>
+    <div id="mgrClockToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleMgrPerm('Clock')">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-nav-clock"/></svg><span data-i18n="modal.mgrClock">Managers can use Clock In/Out</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="modal.mgrClockDesc">Off: managers do not see the Clock In/Out page, on the website or in the Admin app. Tablets set up with the kiosk link or the app's kiosk mode keep working, and employees still clock in with their own PIN or phone.</div>
+      </div>
+      <div id="mgrClockToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
+        <div id="mgrClockThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+      </div>
+    </div>
+    <div id="mgrAddToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-top:8px" onclick="toggleMgrPerm('Add')">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-plus"/></svg><span data-i18n="modal.mgrAdd">Managers can add punches</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="modal.mgrAddDesc">Off: managers do not see + Add Punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.</div>
+      </div>
+      <div id="mgrAddToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
+        <div id="mgrAddThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+      </div>
+    </div>
+    <div id="mgrEditToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-top:8px" onclick="toggleMgrPerm('Edit')">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-edit"/></svg><span data-i18n="modal.mgrEdit">Managers can edit or delete punches</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="modal.mgrEditDesc">Off: managers still see every punch at their sites, but cannot change, move or delete one.</div>
+      </div>
+      <div id="mgrEditToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
+        <div id="mgrEditThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+      </div>
+    </div>
+    <hr class="divider" style="margin:14px 0">
     <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" data-i18n="modal.alertSettings">Manager Alerts</p>
     <p style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="modal.alertSettingsHint">Email the account owner when something needs attention. Turn any of these off anytime.</p>
     <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-bottom:8px">
@@ -5753,6 +5785,7 @@ function guardedExport(fmt) {
 }
 
 function guardedAddPunch() {
+  if(!mgrCan('add')){showToast(t('mgr.addOff'),'info');return;}
   if(!isCurrentCompanyPaid()){
     showPlanGate(t('gate.addPunch')||'Manual punch editing is available on paid plans.','activity-upgrade-hint');
     return;
@@ -6560,6 +6593,7 @@ function navigate(page){
   const adminPages=['dashboard','admin','reports','sites','activity','schedule','timeoff','platform','accounts','settings'];
   if(adminPages.includes(page)&&!isLoggedIn()&&!isDemo()){navigate('login');return;}
   if(page==='settings'&&isManager()){navigate('dashboard');return;}   // owners and co-admins only, like the window it replaces
+  if(page==='punch'&&isLoggedIn()&&!mgrCan('clock')){showToast(t('mgr.clockOff'),'info');navigate('dashboard');return;}
   // Super admin has two modes. Platform (Performance, Accounts): no customer selected, so opening
   // one of these pages leaves whichever customer was being managed. Customer: entered with "Manage"
   // on an account, which sets the context first. With no customer there is no customer page to show.
@@ -6638,6 +6672,7 @@ function _syncSideNav(page){
   const sup=isSuperAdmin(), cx=sup?Ctx.get():null;
   document.body.classList.toggle('is-super', sup);
   document.body.classList.toggle('plat-mode', sup&&!cx);
+  document.body.classList.toggle('mgr-no-clock', isLoggedIn()&&!mgrCan('clock'));
   const cl=document.getElementById('snCustLabel');
   if(cl) cl.textContent=cx&&cx.co?('Managing · '+cx.co.name):'';
   // The bar that says whose data is on screen, on every customer page, with the way out.
@@ -7766,6 +7801,9 @@ const FEATURE_SWITCHES=[
   {id:'lunch', tk:'modal.trackLunch', dk:'modal.lunchDesc', plan:'growth', sec:'clock', el:'#lunchToggleRow', art:'lunchbreaks', on:co=>!!co.track_lunch_breaks},
   {id:'visitors', tk:'modal.enableVisitorCheckin', dk:'modal.visitorCheckinDesc', plan:'growth', sec:'clock', el:'#visitorCheckinToggleRow', art:'visitorcheckin', on:co=>!!co.visitor_checkin_enabled},
   {id:'labels', tk:'modal.labelsAtPunch', dk:'help.sw.labelsDesc', plan:'sched', sec:'clock', el:'#punchLabelModeRow', art:'labels', on:co=>!!co.punch_label_mode&&co.punch_label_mode!=='off'},
+  {id:'mgrclock', tk:'modal.mgrClock', dk:'modal.mgrClockDesc', sec:'mgr', el:'#mgrClockToggleRow', on:co=>co.managers_can_clock!==false},
+  {id:'mgradd', tk:'modal.mgrAdd', dk:'modal.mgrAddDesc', sec:'mgr', el:'#mgrAddToggleRow', on:co=>co.managers_can_add_punches!==false},
+  {id:'mgredit', tk:'modal.mgrEdit', dk:'modal.mgrEditDesc', sec:'mgr', el:'#mgrEditToggleRow', on:co=>co.managers_can_edit_punches!==false},
   {id:'mgrsites', tk:'modal.mgrAllSites', dk:'modal.mgrAllSitesDesc', plan:'sched', sec:'mgr', el:'#mgrAllSitesToggleRow', on:co=>!!co.managers_see_all_sites},
   {id:'overtime', tk:'modal.trackOvertime', dk:'help.sw.otDesc', plan:'paid', sec:'pay', el:'#otToggleRow', on:co=>!!co.track_overtime},
   {id:'evening', tk:'modal.eveningTrack', dk:'help.sw.evDesc', plan:'paid', sec:'pay', el:'#eveningToggleRow', on:co=>!!co.evening_start},
@@ -13564,6 +13602,7 @@ async function renderMissedPunchRequests(){
       return;
     }
     sections.forEach(s=>s.style.display='');
+    const _mprCan=mgrCan('add');   // approving adds a punch; deny stays available
     const rowsHtml=visible.map(r=>{
       const typePill=r.type==='IN'
         ?'<span class="pill in" style="font-size:10px">'+t('punch.inShort')+'</span>'
@@ -13578,8 +13617,8 @@ async function renderMissedPunchRequests(){
         <td style="font-size:12px;color:var(--text2);max-width:160px">${reason||'<span style="color:var(--text3)">—</span>'}${refusedEvidence(r)}</td>
         <td>
           <div class="mpr-actions" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-            <button class="btn-primary" style="width:auto;padding:4px 11px;font-size:11px" onclick="approveMissedPunch('${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-check"/></svg>${t('common.approve')}</button>
-            <button class="btn-secondary" style="width:auto;padding:4px 11px;font-size:11px;color:var(--amber);border-color:var(--amber)" onclick="toggleEditMissedPunch(this)"><svg class="ic" style="margin-right:4px"><use href="#i-edit"/></svg>${t('missed.editApprove')}</button>
+            ${_mprCan?`<button class="btn-primary" style="width:auto;padding:4px 11px;font-size:11px" onclick="approveMissedPunch('${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-check"/></svg>${t('common.approve')}</button>`:''}
+            ${_mprCan?`<button class="btn-secondary" style="width:auto;padding:4px 11px;font-size:11px;color:var(--amber);border-color:var(--amber)" onclick="toggleEditMissedPunch(this)"><svg class="ic" style="margin-right:4px"><use href="#i-edit"/></svg>${t('missed.editApprove')}</button>`:''}
             <button class="btn-danger" style="padding:4px 11px;font-size:11px" onclick="denyMissedPunch('${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-x"/></svg>${t('common.deny')}</button>
           </div>
           <div class="mpr-edit" style="display:none;margin-top:6px">
@@ -13606,8 +13645,8 @@ async function renderMissedPunchRequests(){
         ${reason?`<div class="mc-row"><span>${t('missed.reason')}</span><span style="font-size:12px">${reason}</span></div>`:''}
         ${r.origin==='geofence_refused'?`<div class="mc-row" style="display:block">${refusedEvidence(r)}</div>`:''}
         <div class="mc-actions mpr-actions">
-          <button class="btn-primary" style="font-size:12px" onclick="approveMissedPunch('${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-check"/></svg>${t('common.approve')}</button>
-          <button class="btn-secondary" style="font-size:12px;color:var(--amber);border-color:var(--amber)" onclick="toggleEditMissedPunch(this)"><svg class="ic" style="margin-right:4px"><use href="#i-edit"/></svg>${t('common.edit')}</button>
+          ${_mprCan?`<button class="btn-primary" style="font-size:12px" onclick="approveMissedPunch('${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-check"/></svg>${t('common.approve')}</button>`:''}
+          ${_mprCan?`<button class="btn-secondary" style="font-size:12px;color:var(--amber);border-color:var(--amber)" onclick="toggleEditMissedPunch(this)"><svg class="ic" style="margin-right:4px"><use href="#i-edit"/></svg>${t('common.edit')}</button>`:''}
           <button class="btn-danger" style="font-size:12px" onclick="denyMissedPunch('${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-x"/></svg>${t('common.deny')}</button>
         </div>
         <div class="mpr-edit" style="display:none;padding:4px 0">
@@ -13683,6 +13722,7 @@ async function approveMissedPunchEdited(btn,id){
 }
 
 async function _doApproveMissedPunch(req,punch_date,punch_time_raw){
+  if(!mgrCan('add',req.company_id)){showToast(t('mgr.addOff'),'info');return;}
   const sess=Sess.get();
   const punch_time=(punch_time_raw||'').slice(0,5);
   const fullTime=punch_time+':00';
@@ -13708,6 +13748,8 @@ async function _doApproveMissedPunch(req,punch_date,punch_time_raw){
        options:[{label:t('missed.twinUse').replace('{time}',punch_time),value:'request',primary:true},{label:t('missed.twinKeep').replace('{time}',oldTime),value:'keep'}]});
     if(!pick) return;
     const sess=Sess.get();
+    // Using the request replaces the punch already there, which is an edit.
+    if(pick!=='keep'&&!mgrCan('edit',req.company_id)){showToast(t('mgr.editOff'),'info');return;}
     if(pick==='keep'){
       try{
         await DB.update('missed_punch_requests',`id=eq.${req.id}`,{status:'denied',reviewed_by:sess?.id||null,reviewed_at:new Date().toISOString()});
@@ -14728,6 +14770,7 @@ function openAddCompanyModal(){
   setArrivalPromptsToggle(false);
   setMgrAllSitesToggle(false);
   setEmpAvailToggle(false);
+  setMgrPermsFrom(null);
   document.getElementById('punchLabelModeRow').style.display=hasSchedulingAddon()?'':'none';
   document.getElementById('companyPunchLabelMode').value='off';
   setEveningFields(null);
@@ -14776,6 +14819,7 @@ function _fillCompanyForm(co){
   { const r=document.getElementById('remotePunchSetupRow'); if(r) r.style.display=featureEntitled('paid',co)&&!isManager()?'':'none'; }
   setMgrAllSitesToggle(!!co.managers_see_all_sites);
   setEmpAvailToggle(!!co.employee_availability_enabled);
+  setMgrPermsFrom(co);
   document.getElementById('punchLabelModeRow').style.display=hasSchedulingAddon()?'':'none';
   document.getElementById('companyPunchLabelMode').value=co.punch_label_mode||'off';
   setEveningFields(co);
@@ -14813,7 +14857,7 @@ function _coShowMsg(msg,type,sec){
 function _settingsSnap(){
   const f=document.getElementById('companyFormBody'); if(!f) return '';
   const v=[...f.querySelectorAll('input,select,textarea')].filter(e=>e.type!=='file').map(e=>(e.id||(e.className+e.value))+'='+(e.type==='checkbox'?(e.checked?1:0):e.value));
-  const tg=['overtimeThumb','lunchThumb','visitorCheckinThumb','remotePunchThumb','arrivalPromptsThumb','mgrAllSitesThumb','empAvailThumb'].map(id=>{const e=document.getElementById(id);return e?e.style.left:'';});
+  const tg=['overtimeThumb','lunchThumb','visitorCheckinThumb','remotePunchThumb','arrivalPromptsThumb','mgrAllSitesThumb','empAvailThumb','mgrClockThumb','mgrAddThumb','mgrEditThumb'].map(id=>{const e=document.getElementById(id);return e?e.style.left:'';});
   const lf=document.getElementById('logoFileInput');
   return v.join('|')+'#'+tg.join(',')+(lf&&lf.files&&lf.files.length?'#file':'');
 }
@@ -15016,6 +15060,34 @@ function setEmpAvailToggle(on){
   document.getElementById('empAvailToggle').style.background=on?'var(--accent)':'var(--border)';
   document.getElementById('empAvailThumb').style.left=on?'20px':'2px';
 }
+// What managers may do with punches: Clock, Add, Edit (companies.managers_can_clock / _add_punches / _edit_punches).
+const MGR_PERM_COL={Clock:'managers_can_clock',Add:'managers_can_add_punches',Edit:'managers_can_edit_punches'};
+function toggleMgrPerm(k){ setMgrPerm(k,document.getElementById('mgr'+k+'Thumb').style.left!=='20px'); }
+function setMgrPerm(k,on){
+  const tg=document.getElementById('mgr'+k+'Toggle'), th=document.getElementById('mgr'+k+'Thumb');
+  if(tg) tg.style.background=on?'var(--accent)':'var(--border)';
+  if(th) th.style.left=on?'20px':'2px';
+}
+function setMgrPermsFrom(co){ Object.keys(MGR_PERM_COL).forEach(k=>setMgrPerm(k,!co||co[MGR_PERM_COL[k]]!==false)); }
+// Only the switches changed here are sent, so a page left open does not undo what someone else changed.
+function mgrPermChanges(stored){
+  const out={};
+  Object.keys(MGR_PERM_COL).forEach(k=>{
+    const th=document.getElementById('mgr'+k+'Thumb'); if(!th) return;
+    const on=th.style.left==='20px', col=MGR_PERM_COL[k];
+    if(on!==(!stored||stored[col]!==false)) out[col]=on;
+  });
+  return out;
+}
+// Can the signed-in person do this with punches? Owners and co-admins always can. For a manager, the account
+// owner's switches decide (Settings > Managers and alerts). Hiding is a courtesy: secure-db refuses what is off.
+function mgrCan(what,coId){
+  if(!isManager()) return true;
+  const col=MGR_PERM_COL[{clock:'Clock',add:'Add',edit:'Edit'}[what]];
+  const id=coId||((Ctx.get()||{}).co||{}).id;
+  const co=(C.companies||[]).find(c=>c.id===id)||(C.companies||[])[0];
+  return !co||!col||co[col]!==false;
+}
 function setRemotePunchToggle(on){
   document.getElementById('remotePunchToggle').style.background=on?'var(--accent)':'var(--border)';
   document.getElementById('remotePunchThumb').style.left=on?'20px':'2px';
@@ -15085,6 +15157,7 @@ async function saveCompany(){
   const managers_see_all_sites=document.getElementById('mgrAllSitesThumb').style.left==='20px';
   const employee_availability_enabled=document.getElementById('empAvailThumb').style.left==='20px';
   // Sent only when it was changed here, so a page left open does not turn back on what someone else turned off.
+  const _mgrChange=mgrPermChanges(_storedCo);
   const _availChange=employee_availability_enabled!==!!(_storedCo&&_storedCo.employee_availability_enabled)?{employee_availability_enabled}:{};
   // Declared before first use: reading it below while it was still unset threw for every account without
   // the Scheduling add-on, so their company settings silently never saved.
@@ -15120,8 +15193,9 @@ async function saveCompany(){
     if(_newLogoFile) logo_url = null;
 
     if(editId){
-      await DB.update('companies',`id=eq.${editId}`,{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,..._availChange,punch_label_mode,evening_start,evening_end,evening_days,logo_url});
+      await DB.update('companies',`id=eq.${editId}`,{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,..._availChange,..._mgrChange,punch_label_mode,evening_start,evening_end,evening_days,logo_url});
       const co=C.companies.find(c=>c.id===editId);
+      if(co)Object.assign(co,_mgrChange);
       if(co)Object.assign(co,{name,address,phone,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url:viewUrl(logo_url)});
       const ctx=Ctx.get();if(ctx?.co?.id===editId){Ctx.set({...ctx,co:{...ctx.co,name,address,phone,week_start,payroll_frequency,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url:viewUrl(logo_url)}});updateContextPill();}
     }else{
@@ -16385,8 +16459,8 @@ async function loadActivityPage(){
        [t('reports.date')||'Date', p.punch_date],
        [t('reports.time')||'Time', String(p.punch_time||'').slice(0,5)],
        ...(p.geo_note?[[t('activity.empNote')||"Employee's note", esc(p.geo_note)]]:[])],
-      `<button class="btn-secondary" style="font-size:12px" onclick="openEditPunch('${p.id}')">${t('common.edit')||'Edit'}</button>
-       <button class="btn-danger" style="font-size:12px" onclick="confirmDeletePunch('${p.id}')">${t('common.delete')||'Delete'}</button>`
+      _actCanEdit(p)?`<button class="btn-secondary" style="font-size:12px" onclick="openEditPunch('${p.id}')">${t('common.edit')||'Edit'}</button>
+       <button class="btn-danger" style="font-size:12px" onclick="confirmDeletePunch('${p.id}')">${t('common.delete')||'Delete'}</button>`:''
     );
   }).join('');
   tbody.innerHTML=show.map(p=>{
@@ -16402,7 +16476,7 @@ async function loadActivityPage(){
       <td style="color:var(--text2);font-size:12px;font-family:'DM Mono',monospace">${p.punch_date}</td>
       <td style="font-family:'DM Mono',monospace;font-size:12px">${p.punch_time}</td>
       <td><div style="display:flex;gap:5px">
-        ${isPaidCompany(p.company_id)&&(!isManager()||managerSiteIds.includes(p.site_id))?`
+        ${_actCanEdit(p)?`
         <button class="btn-amber" style="padding:4px 10px;font-size:11px" onclick="openEditPunch('${p.id}')">${t('common.edit')}</button>
         <button class="btn-danger" style="padding:4px 10px;font-size:11px" onclick="confirmDeletePunch('${p.id}')">${t('common.delete')}</button>`
         :isPaidCompany(p.company_id)?'':`<span style="font-size:11px;color:var(--text3)">— ${t('gate.paidOnly')||'Paid plan only'}</span>`}
@@ -16494,7 +16568,7 @@ function actHM(hours){
   return `${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;
 }
 function _actCanEdit(p){
-  return isPaidCompany(p.company_id)&&(!isManager()||(managerSiteIds||[]).includes(p.site_id));
+  return isPaidCompany(p.company_id)&&mgrCan('edit',p.company_id)&&(!isManager()||(managerSiteIds||[]).includes(p.site_id));
 }
 function _actTime(p, base){
   if(!p) return '';
@@ -16613,7 +16687,7 @@ function updateActBulkBar(){
   const bar=document.getElementById('actBulkBar');
   const countEl=document.getElementById('actBulkCount');
   if(!bar||!countEl)return;
-  if(_actSelectedIds.size===0){
+  if(_actSelectedIds.size===0||!mgrCan('edit')){
     bar.style.display='none';
   } else {
     bar.style.display='flex';
@@ -16633,6 +16707,7 @@ function clearActivitySelection(){
 }
 
 async function bulkDeletePunches(){
+  if(!mgrCan('edit')){showToast(t('mgr.editOff'),'info');return;}
   const isFr=(_appLang==='fr');
   const ids=[..._actSelectedIds];
   if(ids.length===0)return;
@@ -16853,6 +16928,7 @@ async function deleteVisitorRecord(){
 
 // ---- Edit punch ----
 async function openEditPunch(id){
+  if(!mgrCan('edit')){showToast(t('mgr.editOff'),'info');return;}
   let p=C.punches.find(p=>p.id===id);
   if(!p){
     // Stale cache — try to refetch this one punch directly
@@ -16947,6 +17023,7 @@ async function savePunchEdit(){
 }
 
 function confirmDeletePunch(id){
+  if(!mgrCan('edit')){showToast(t('mgr.editOff'),'info');return;}
   document.getElementById('deleteMsg').textContent=t('msg.deletePunch');
   document.getElementById('confirmDeleteBtn').onclick=async()=>{
     try{await DB.del('punches',`id=eq.${id}`);C.punches=C.punches.filter(p=>p.id!==id);closeModal('deleteModal');loadActivityPage();}
@@ -21384,7 +21461,7 @@ en:{
 'modal.lunchDesc':'Adds a dedicated Break button on the clock-in screen, separate from clocking out',
 'modal.paidBreak':'Paid Break Minutes','modal.paidBreakDesc':'Minutes of each break counted as worked hours (0 = fully unpaid). A shorter break only pays for its actual length.','modal.minutesAbbrev':'min',
 'announce.title':"What's New",'announce.titlePh':'Title','announce.bodyPh':"What's new…",'announce.post':'Post','announce.empty':'No announcements yet.','announce.new':'New','announce.confirmDelete':'Delete this announcement?',
-'modal.visitorSettings':'Visitor Check-In','modal.scheduleSettings':'Schedule','modal.mgrAllSites':'Managers can schedule staff from all sites','modal.mgrAllSitesDesc':'Off: a site manager only sees and schedules the staff at the sites they manage. On: they see everyone in the company, for locations that share staff.','modal.empAvail':'Employees can set their availability','modal.empAvailDesc':'Off: employees do not see the Availability section. For time off, they send a request that you approve. On: they can mark days they cannot work, without approval, in the employee portal and app.','modal.enableVisitorCheckin':'Enable Visitor Check-In',
+'modal.visitorSettings':'Visitor Check-In','modal.mgrPerms':'What managers can do','modal.mgrPermsHint':'For managers only. You and your co-admins can always do all of this.','modal.mgrClock':'Managers can use Clock In/Out','modal.mgrClockDesc':'Off: managers do not see the Clock In/Out page, on the website or in the Admin app. Tablets set up with the kiosk link or the app\'s kiosk mode keep working, and employees still clock in with their own PIN or phone.','modal.mgrAdd':'Managers can add punches','modal.mgrAddDesc':'Off: managers do not see + Add Punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.','modal.mgrEdit':'Managers can edit or delete punches','modal.mgrEditDesc':'Off: managers still see every punch at their sites, but cannot change, move or delete one.','mgr.clockOff':'The account owner has turned off Clock In/Out for managers.','mgr.addOff':'The account owner has turned off adding punches for managers.','mgr.editOff':'The account owner has turned off editing punches for managers.','modal.scheduleSettings':'Schedule','modal.mgrAllSites':'Managers can schedule staff from all sites','modal.mgrAllSitesDesc':'Off: a site manager only sees and schedules the staff at the sites they manage. On: they see everyone in the company, for locations that share staff.','modal.empAvail':'Employees can set their availability','modal.empAvailDesc':'Off: employees do not see the Availability section. For time off, they send a request that you approve. On: they can mark days they cannot work, without approval, in the employee portal and app.','modal.enableVisitorCheckin':'Enable Visitor Check-In',
 'modal.visitorCheckinDesc':'Adds a Visitor Check In button on the clock-in screen for guests to sign themselves in and out',
 'modal.growthPlanBadge':'GROWTH+',
 'modal.growthAddonLock':'Lunch break tracking, visitor check-in and arrival reminders are included on the Growth plan and above.',
@@ -22616,7 +22693,7 @@ fr:{
 'modal.lunchDesc':'Ajoute un bouton Pause dédié sur l\'écran de pointage, distinct de la sortie',
 'modal.paidBreak':'Minutes de pause payées','modal.paidBreakDesc':'Minutes de chaque pause comptées comme temps travaillé (0 = non payée). Une pause plus courte ne paie que sa durée réelle.','modal.minutesAbbrev':'min',
 'announce.title':'Nouveautés','announce.titlePh':'Titre','announce.bodyPh':'Quoi de neuf…','announce.post':'Publier','announce.empty':'Aucune annonce pour le moment.','announce.new':'Nouveau','announce.confirmDelete':'Supprimer cette annonce ?',
-'modal.visitorSettings':'Pointage visiteur','modal.scheduleSettings':'Horaire','modal.mgrAllSites':'Les gestionnaires peuvent planifier le personnel de tous les sites','modal.mgrAllSitesDesc':'Désactivé : un gestionnaire de site ne voit et ne planifie que le personnel des sites qu\'il gère. Activé : il voit tout le monde dans l\'entreprise, pour les emplacements qui partagent leur personnel.','modal.empAvail':'Les employés peuvent indiquer leurs disponibilités','modal.empAvailDesc':'Désactivé : les employés ne voient pas la section Disponibilités. Pour un congé, ils envoient une demande que vous approuvez. Activé : ils peuvent indiquer les jours où ils ne peuvent pas travailler, sans approbation, dans le portail et l\'application.','modal.enableVisitorCheckin':'Activer le pointage visiteur',
+'modal.visitorSettings':'Pointage visiteur','modal.mgrPerms':'Ce que les gestionnaires peuvent faire','modal.mgrPermsHint':'Pour les gestionnaires seulement. Vous et vos coadministrateurs pouvez toujours tout faire.','modal.mgrClock':'Les gestionnaires peuvent utiliser Entrée/Sortie','modal.mgrClockDesc':'Désactivé : les gestionnaires ne voient pas la page Entrée/Sortie, ni sur le site ni dans l\'application Admin. Les tablettes configurées avec le lien kiosque ou le mode kiosque de l\'application continuent de fonctionner, et les employés pointent toujours avec leur NIP ou leur téléphone.','modal.mgrAdd':'Les gestionnaires peuvent ajouter des pointages','modal.mgrAddDesc':'Désactivé : les gestionnaires ne voient pas + Ajouter pointage et ne peuvent pas approuver les demandes de pointage oublié (approuver une demande ajoute un pointage). Ils peuvent toujours refuser une demande.','modal.mgrEdit':'Les gestionnaires peuvent modifier ou supprimer des pointages','modal.mgrEditDesc':'Désactivé : les gestionnaires voient toujours les pointages de leurs sites, mais ne peuvent ni les modifier, ni les déplacer, ni les supprimer.','mgr.clockOff':'Le propriétaire du compte a désactivé Entrée/Sortie pour les gestionnaires.','mgr.addOff':'Le propriétaire du compte a désactivé l\'ajout de pointages pour les gestionnaires.','mgr.editOff':'Le propriétaire du compte a désactivé la modification des pointages pour les gestionnaires.','modal.scheduleSettings':'Horaire','modal.mgrAllSites':'Les gestionnaires peuvent planifier le personnel de tous les sites','modal.mgrAllSitesDesc':'Désactivé : un gestionnaire de site ne voit et ne planifie que le personnel des sites qu\'il gère. Activé : il voit tout le monde dans l\'entreprise, pour les emplacements qui partagent leur personnel.','modal.empAvail':'Les employés peuvent indiquer leurs disponibilités','modal.empAvailDesc':'Désactivé : les employés ne voient pas la section Disponibilités. Pour un congé, ils envoient une demande que vous approuvez. Activé : ils peuvent indiquer les jours où ils ne peuvent pas travailler, sans approbation, dans le portail et l\'application.','modal.enableVisitorCheckin':'Activer le pointage visiteur',
 'modal.visitorCheckinDesc':'Ajoute un bouton Pointage visiteur sur l\'écran de pointage pour que les invités s\'inscrivent et se désinscrivent eux-mêmes',
 'modal.growthPlanBadge':'CROISSANCE+',
 'modal.growthAddonLock':'Le suivi des pauses repas, le pointage visiteur et les rappels d\'arrivée sont inclus à partir du plan Croissance.',
