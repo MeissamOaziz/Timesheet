@@ -510,6 +510,30 @@ Cause: the plan was right on the server. The browser kept the plan it saved on t
 - On Starter, the plan and the Scheduling add-on are two separate purchases: Starter alone does not open the Schedule
   tab. Growth and Business include Scheduling (from 2026-11-26), so there is nothing extra to buy there.
 
+## Co-admin invitation says "you don't have permission" (Business customer, 2026-12-16)
+
+Symptom: the account owner (or a co-admin) opens Admins, "+ Invite Admin or Manager", keeps **Co-Admin**, types an
+email and presses **Send invitation**: the error appears at once. Signing out and in does not help. Inviting a
+**Manager** works.
+
+Cause: a website bug, not the customer's role, session or plan. From 2026-11-01 to the fix, the invite window sent the
+role as `co_admin`; secure-db accepts only `admin` or `manager` and refused it (403 "Forbidden: invalid role"), which
+the page shows as its generic "no permission" message. Every co-admin invitation from the website failed in that
+period (the last one that worked was on 2026-10-28). Manager invitations were never affected.
+
+- Fixed in the website on 2026-12-16 (the invite window now sends `admin`). After the fix is live, a refresh of the
+  page is enough; nothing to change on the customer's account. The phone apps do not send invitations.
+- How to confirm it was this bug: `audit_log` rows with `event = 'role_write_blocked'`, `table_name = 'invitations'`,
+  `method = 'POST'` and the customer's `admin_id`. Also check the owner's `admins` row: `parent_admin_id` empty means
+  owner; `plan` gives the seat count.
+- Before the fix was live, this worked as a way round: invite the person as a **Manager** (any site), and once they
+  have accepted, **Edit** them on the Admins page and set the role to **Full Admin**.
+- Do not tell such a customer to check their role, sign out and in, or upgrade: the owner was refused whatever the plan.
+  Admins per plan, owner included: Free 1 (owner only), Starter 2, Growth 4, Business 6; managers and co-admins
+  both count; extra admins are $4.90 a month each. Reaching the limit shows its own message
+  ("Co-admin limit reached for your plan"), never "no permission".
+- A Business customer is our largest plan: answer the same day, and escalate anything that blocks their setup.
+
 ## Referral program, December 2026 ("Refer a business")
 
 - **Dates.** The offer starts on 1 December 2026. Before that date do not bring it up; if a customer asks, say a
