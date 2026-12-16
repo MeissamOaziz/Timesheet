@@ -530,8 +530,9 @@ period (the last one that worked was on 2026-10-28). Manager invitations were ne
   have accepted, **Edit** them on the Admins page and set the role to **Full Admin**.
 - Do not tell such a customer to check their role, sign out and in, or upgrade: the owner was refused whatever the plan.
   Admins per plan, owner included: Free 1 (owner only), Starter 2, Growth 4, Business 6; managers and co-admins
-  both count; extra admins are $4.90 a month each. Reaching the limit shows its own message
-  ("Co-admin limit reached for your plan"), never "no permission".
+  both count; extra admins are $4.90 a month each. As of 2026-12-16 the invite window does not check this limit
+  (only approving a join request does, with "Co-admin limit reached for your plan"), so a limit never causes
+  "no permission". If a customer has more admins than the plan includes, flag it to the owner; do not raise it with them.
 - A Business customer is our largest plan: answer the same day, and escalate anything that blocks their setup.
 
 ## Referral program, December 2026 ("Refer a business")
