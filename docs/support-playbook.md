@@ -510,6 +510,21 @@ Cause: the plan was right on the server. The browser kept the plan it saved on t
 - On Starter, the plan and the Scheduling add-on are two separate purchases: Starter alone does not open the Schedule
   tab. Growth and Business include Scheduling (from 2026-11-26), so there is nothing extra to buy there.
 
+## What managers can do with punches (owner switches, since 2026-12-16)
+
+Settings > **Managers and alerts** > "What managers can do" (owner and co-admins only), three switches, all on by
+default: **Managers can use Clock In/Out**, **Managers can add punches**, **Managers can edit or delete punches**.
+
+- Clock In/Out off: managers do not see the Clock In/Out page on the website, nor kiosk mode in the Admin app.
+  Tablets set up with the kiosk link or the app's kiosk mode keep working; employees clock in as usual.
+- Add punches off: no + Add Punch (website), no Add punch or "clock in/out now" (app), and no approving missed punch
+  requests (approving adds a punch). Managers can still deny a request.
+- Edit off: managers see the punches at their sites but cannot change, move or delete one.
+- The server refuses a switched-off action, so an old page or an old app version only shows an error. Owners and
+  co-admins are never limited. Managers cannot change these switches.
+- "Can I stop my managers from clocking people in / adding punches?": yes, send them that path. Before 2026-12-16
+  the answer was no (first asked by a Business customer that day).
+
 ## Co-admin invitation says "you don't have permission" (Business customer, 2026-12-16)
 
 Symptom: the account owner (or a co-admin) opens Admins, "+ Invite Admin or Manager", keeps **Co-Admin**, types an
