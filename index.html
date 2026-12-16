@@ -816,6 +816,8 @@ body.phone-on .ph-bulk{display:inline-flex!important;}
 @media(min-width:1241px){.land-menu{display:none!important;}}
 @media(max-width:380px){.land-wordmark{display:none;}}
 body.land-menu-open .land-sticky-cta{display:none;}
+/* Banners above the header push the menu off the bottom of a phone: they step aside while it is open. */
+body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{display:none!important;}
 /* overflow:hidden is the last-resort guard — without it the links overflowed their box and the
    theme toggle rendered on top of "Contact" instead of the links simply collapsing. */
 .land-nav-sections{display:flex;gap:2px;align-items:center;min-width:0;overflow:hidden;flex-wrap:wrap;max-height:34px;}
@@ -5974,11 +5976,12 @@ function toggleLandMenu(){
   m.classList.toggle('open',open);
   const b=document.getElementById('landMenuBtn'); if(b) b.setAttribute('aria-expanded',String(open));
   document.body.classList.toggle('land-menu-open',open);
+  document.body.classList.toggle('land-menu-top',open&&m.parentElement.getBoundingClientRect().top>1);
 }
 function closeLandMenu(){
   const m=document.getElementById('landMenu'); if(m) m.classList.remove('open');
   const b=document.getElementById('landMenuBtn'); if(b) b.setAttribute('aria-expanded','false');
-  document.body.classList.remove('land-menu-open');
+  document.body.classList.remove('land-menu-open','land-menu-top');
 }
 function landMenuGo(id){ closeLandMenu(); const el=document.getElementById(id); if(el) el.scrollIntoView({behavior:'smooth'}); }
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeLandMenu(); });

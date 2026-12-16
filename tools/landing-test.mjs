@@ -223,6 +223,15 @@ console.log('\n── homepage header and menu, 320 px and up ─────');
         });
         ok(`${tag}: the menu opens with all eleven entries fully on screen`, m.open && m.n === 11 && m.bad === 0 && m.expanded === 'true', JSON.stringify(m));
         ok(`${tag}: Admin Login is in the menu, within the first screen`, m.adminTop < 700, String(m.adminTop));
+        // Banners above the header (holiday offer, greetings) must not push the menu off a small phone.
+        await pg.click('#landMenuBtn');
+        await pg.setViewportSize({ width: W, height: 568 });
+        const shown = await pg.evaluate(() => { const b = document.getElementById('holidayLandBanner'); b.innerHTML = '<div style="height:160px">x</div>'; b.style.display = ''; return b.offsetHeight; });
+        await pg.click('#landMenuBtn');
+        const t = await pg.evaluate(() => { const m = document.getElementById('landMenu'), r = m.getBoundingClientRect(), a = [...m.querySelectorAll('.lm-item')].find(e => /navigate\('login'\)/.test(e.getAttribute('onclick') || '')).getBoundingClientRect(); return { adminBottom: Math.round(a.bottom), menuBottom: Math.round(r.bottom), h: innerHeight }; });
+        ok(`${tag}: on a 568 px tall phone with a banner, Admin Login is visible and the menu ends on screen`, shown >= 160 && t.adminBottom <= t.h && t.menuBottom <= t.h, JSON.stringify({ shown, ...t }));
+        await pg.click('#landMenuBtn');
+        ok(`${tag}: the banner is back once the menu closes`, await pg.evaluate(() => document.getElementById('holidayLandBanner').offsetHeight >= 160));
         ok(`${tag}: the bottom Start button steps aside while the menu is open`, m.sticky === 'none');
         await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
         ok(`${tag}: Escape closes it`, await pg.evaluate(() => !document.getElementById('landMenu').classList.contains('open')));
