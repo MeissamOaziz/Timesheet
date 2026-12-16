@@ -52,7 +52,7 @@ The product is **PunchClock Crew**. It was called PunchClock Pro until 2026-11-0
 - If a ticket reveals something this playbook does not cover (a new cause, a feature question, a
   trap), add a short "Playbook suggestion:" line to the summary email so it can be added.
 
-## What changed on 2026-11-28 (Activity "By shift", new home page, apps "coming soon")
+## What changed on 2026-11-28 (Activity "By shift", new home page)
 
 Same rule as the section below: a ticket that matches one of these is probably about the change. Put
 "POSSIBLE REGRESSION: <the change>" first in the digest entry when it could be a fault.
@@ -66,7 +66,7 @@ Same rule as the section below: a ticket that matches one of these is probably a
 | "The hours in By shift are not the hours on my report" | By shift pairs punches the same way as Reports (company rounding, a lunch break or a label switch stays inside one shift, the paid part of a break counts). It shows no overtime split and no evening hours, and a shift still open counts up to now | The report and the emailed period summary are the payroll figures. If a finished shift really differs from its report rows, flag it POSSIBLE REGRESSION with the employee and the day |
 | "How do I change a time in By shift?" | Each time in the In and Out columns opens Edit for that punch (Starter and up) | Click the time. A break or a label switch inside a shift is edited from **Every punch** |
 | "The home page changed" / "Where is the part about the fixed terminal and GPS?" | The home page was shortened on 2026-11-28: a Tablet / Phone switch at the top, pricing higher up, six features with a "Show all features" button. The section that said a fixed terminal beats GPS was removed, because the product does both | Nothing to do. Both ways to clock in are offered: the customer's own tablet at the door, or each person's own phone |
-| "Is there an app?" / "Your site says apps are coming soon" | The home page and the FAQ now say the employee app and the admin app are **coming soon for iPhone and Android**, with no date | Use the "Phone apps" answer under "How punching works" below (it is unchanged). Never send a download link, a store name as if it were available, or a feature the website does not have |
+| "Is there an app?" | Both apps are in the App Store and Google Play since 2026-12-15, with every paid plan | Use the "Phone apps" answer under "How punching works" below |
 | Activity Map: "No punches with a location in this filter" | The message now reads "Punches made from a phone save one. Tablet punches do not." (the old text wrongly said tablets with a geofence save one) | Expected: a tablet at the door saves no position |
 
 Also on 2026-11-28: a message-centre post (the bell) tells every admin that **Scheduling is now included in Growth and
@@ -126,23 +126,19 @@ the previous 48 hours.
   out remotely, but only when BOTH are on: the company's "Remote Access" switch and that employee's
   own "Remote Clock-In" grant (Employees, edit). "Can't find a punch button" is usually no kiosk set
   up, or one of those two switches being off.
-- Phone apps (owner's answer, 2026-11-23). Nothing is in the App Store or Google Play yet, but when someone asks
-  "is there an app?" or "is one coming?", the answer is YES, one is coming: we are building two apps, one for
-  employees (clock in and out, hours, schedule, time off) and one for owners and managers, and both will be
-  released on the App Store and Google Play. Say "coming soon" and nothing more about when (owner, 2026-11-28: no
-  date and no month, to customers or in public; this replaces "planned for January 2027"). If someone asks when,
-  the answer is that there is no date to give yet and we will announce it. Never promise a feature of the apps
-  that the website does not already have. Then say what works
-  today: everything runs in the browser, employees clock in from their own phone through the employee portal
-  (Starter and up), and the page can be added to the phone's home screen. Their account, employees and hours
-  will carry over to the apps; nothing to redo. Do not answer only "no app": that reads as a dead end.
-  Plans (owner's decision, 2026-11-28): the apps will be included with Growth and Business only, not with Free
-  or Starter. Say so whenever the apps come up, and never tell a Free or Starter customer the apps will be part
-  of their plan. On Free and Starter everything keeps working in the browser exactly as today, phone clock-in
-  through the employee portal included (Starter and up). The home page and the dashboard carry a short notice
-  with the same wording.
-  A punch made from the
-  employee portal on a phone is tagged MOBILE in Activity. Portal punches always use the employee's
+- Phone apps (in the stores since 2026-12-15). YES, there are two, for iPhone and Android: **PunchClock Crew** for
+  employees (clock in and out, hours, schedule, time off) and **PunchClock Crew Admin** for owners and managers (who
+  is in, requests, schedule, hours). Links that open the right store on any phone: www.punchclock.ca/app (employees)
+  and www.punchclock.ca/app/admin (admins). Signed-in admins also find QR codes, a message to copy and a poster under
+  the account menu, Get the apps.
+  Plans (owner's decision, 2026-12-15, replaces "Growth and Business only"): both apps come with every PAID plan,
+  Starter and up. Never Free, and not during the 14-day Free preview either (the browser employee portal does open
+  during the preview). The admin app's Apple Watch app and punch notifications are Growth and up; the employee Apple
+  Watch app comes with the employee app. Apple Watch and arrival reminders are iPhone only.
+  "It says the plan does not include the app": the account is on Free. They can keep using punchclock.ca in the
+  browser, or the owner can move to Starter. If the account is on a paid plan, flag it POSSIBLE REGRESSION.
+  Employees sign in with the email and password of their employee portal; no access yet means the admin invites them.
+  A punch made from the employee portal on a phone is tagged MOBILE in Activity. Portal punches always use the employee's
   assigned site: there is no site picker, so geofence distance is measured against that one site.
 - Sales: a prospect who asks about "the terminal" (how to get it, who supplies it) may not want a fixed
   device at all: staff placed at client sites, crews on the road. Do not answer with kiosk steps only.

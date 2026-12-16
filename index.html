@@ -979,7 +979,7 @@ body.land-menu-open .land-sticky-cta{display:none;}
 [data-theme="light"] .land-shot-dark{display:none;}
 .land-preview-note{text-align:center;font-size:12.5px;color:var(--text3);margin-top:10px;}
 @media (prefers-reduced-motion:reduce){.land-shot-frame{transition:none;}.land-shot-frame:hover{transform:none;}}
-/* Two ways to clock in (tablet at the door / own phone) and the "apps coming soon" band, right under the hero. */
+/* Two ways to clock in (tablet at the door / own phone) and the apps section, right under the hero. */
 .land-ways{max-width:1000px;margin:-30px auto 0;padding:0 20px;}
 .land-ways h2{text-align:center;font-size:20px;font-weight:700;margin:0 0 14px;}
 .land-way-switch{display:flex;justify-content:center;gap:6px;padding:5px;margin:0 auto 18px;width:max-content;max-width:100%;
@@ -998,16 +998,85 @@ body.land-menu-open .land-sticky-cta{display:none;}
 .land-way-lines li::before{content:'✓';position:absolute;left:0;color:var(--green);font-weight:700;}
 .land-way-lines li:first-child{color:var(--text);font-weight:600;}
 .land-way-lines li.land-way-plan::before{content:none;}
-.land-apps{max-width:960px;margin:28px auto 40px;padding:14px 18px;display:flex;gap:12px;align-items:flex-start;
-  background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-lg);}
-.land-apps>svg{width:22px;height:22px;color:var(--accent);flex-shrink:0;margin-top:1px;}
-.land-apps strong{display:block;font-size:14px;margin-bottom:2px;}
-.land-apps p{margin:0;font-size:13px;color:var(--text2);line-height:1.55;}
+.apps-strip{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 46px 10px 16px;background:#1B2A5C;color:#fff;font-size:14px;line-height:1.4;position:relative;text-align:center;}
+.apps-strip[hidden]{display:none;}
+.apps-strip b{background:#FFB020;color:#1B2A5C;font-size:11px;padding:2px 8px;border-radius:99px;flex-shrink:0;}
+.apps-strip a{color:#FFCB6B;font-weight:600;text-decoration:underline;cursor:pointer;white-space:nowrap;}
+.apps-strip button{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;}
+.land-apps{max-width:1120px;margin:56px auto 56px;padding:48px 40px 34px;background:#1B2A5C;color:#fff;border-radius:24px;scroll-margin-top:80px;}
+.land-apps h2{font-size:34px;line-height:1.15;font-weight:700;text-align:center;margin:0 0 10px;color:#fff;text-wrap:balance;}
+.land-apps>p{font-size:16px;line-height:1.55;color:#c9d2ec;text-align:center;max-width:620px;margin:0 auto 34px;}
+.la-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+.la-card{background:#24356d;border-radius:20px;padding:26px 26px 0;overflow:hidden;display:flex;flex-direction:column;}
+.la-head{display:flex;gap:12px;align-items:center;margin-bottom:14px;}
+.la-head img{width:52px;height:52px;border-radius:13px;flex-shrink:0;}
+.la-head h3{margin:0;font-size:19px;line-height:1.2;color:#fff;}
+.la-head span{font-size:13.5px;color:#c9d2ec;}
+.la-card ul{list-style:none;margin:0 0 18px;padding:0;}
+.la-card li{font-size:15px;line-height:1.5;color:#e8ecf8;padding:3px 0 3px 24px;position:relative;}
+.la-card li::before{content:'✓';position:absolute;left:0;color:#FFB020;font-weight:700;}
+.la-get{display:flex;gap:14px;align-items:center;margin-bottom:24px;}
+.la-btns{display:flex;flex-wrap:wrap;gap:8px;flex:1;}
+.store-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:10px;background:#fff;color:#1B2A5C;font-size:14.5px;font-weight:700;text-decoration:none;white-space:nowrap;}
+.store-btn:hover{background:#FFB020;}
+.store-btn:focus-visible,.apps-strip a:focus-visible{outline:2px solid #FFB020;outline-offset:2px;}
+.la-qr{flex-shrink:0;background:#fff;border-radius:12px;padding:2px;text-align:center;}
+.la-phones{display:flex;justify-content:center;gap:16px;margin-top:auto;height:330px;}
+.phone-frame{width:190px;flex-shrink:0;border:6px solid #0b1330;border-radius:30px;overflow:hidden;background:#f4f6fb;box-shadow:0 14px 34px rgba(0,0,0,.35);height:max-content;}
+.phone-frame img{display:block;width:100%;height:auto;}
+.la-phones .phone-frame:nth-child(2){margin-top:34px;}
+.la-watch{display:grid;grid-template-columns:auto 1fr;gap:30px;align-items:center;background:#24356d;border-radius:20px;padding:24px 30px;margin-top:22px;}
+.la-watches{display:flex;gap:18px;}
+.watch-frame{width:118px;border:7px solid #0b1330;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 10px 24px rgba(0,0,0,.35);}
+.watch-frame img{display:block;width:100%;height:auto;}
+.la-watch h3{margin:0 0 6px;font-size:19px;color:#fff;}
+.la-watch p{margin:0;font-size:15px;line-height:1.55;color:#c9d2ec;}
+.land-apps .la-fine{font-size:12.5px;line-height:1.6;color:#aab6da;margin:20px auto 0;max-width:none;}
+/* "Get the apps" window, dashboard card and the poster for the staff room */
+.ga-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.ga-card{border:1px solid var(--border);border-radius:var(--r-lg);padding:18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;}
+.ga-card h4{margin:0;font-size:15.5px;}
+.ga-card p{margin:0;font-size:13px;line-height:1.5;color:var(--text2);}
+.ga-card .ga-ic{width:46px;height:46px;border-radius:12px;}
+.ga-qr{background:#fff;border-radius:12px;padding:4px;min-height:148px;}
+.ga-links{display:flex;gap:14px;font-size:13px;flex-wrap:wrap;justify-content:center;}
+.ga-links a{color:var(--accent);font-weight:600;}
+.ga-acts{display:grid;gap:8px;width:100%;margin-top:auto;}
+.ga-acts button{width:100%;}
+.apps-card{display:flex;align-items:center;gap:20px;background:#1B2A5C;color:#fff;border-radius:var(--r-lg);padding:0 22px;margin-bottom:16px;overflow:hidden;position:relative;}
+.apps-card .ac-pics{display:flex;gap:10px;height:124px;flex-shrink:0;padding-top:16px;}
+.apps-card .phone-frame{width:88px;border-width:3px;border-radius:15px;}
+.apps-card .phone-frame:nth-child(2){margin-top:12px;}
+.apps-card .ac-txt{flex:1;min-width:0;padding:16px 0;}
+.apps-card strong{display:block;font-size:16px;margin-bottom:3px;}
+.apps-card span{font-size:13.5px;color:#c9d2ec;line-height:1.5;}
+.apps-card .ac-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;}
+.ac-btns button{min-height:38px;padding:8px 15px;border-radius:9px;border:none;background:#FFB020;color:#1B2A5C;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;}
+.ac-btns button+button{background:none;color:#fff;border:1px solid #5f70a8;}
+.apps-card .ac-x{position:absolute;right:6px;top:6px;width:32px;height:32px;background:none;border:none;color:#c9d2ec;font-size:17px;cursor:pointer;}
+.poster{text-align:center;color:#1B2A5C;padding:8mm 6mm;}
+.poster img{width:26mm;height:26mm;border-radius:6mm;}
+.poster h1{font-size:34px;margin:7mm 0 2mm;line-height:1.15;}
+.poster p{font-size:17px;margin:0 0 7mm;color:#333;}
+.poster .poster-qr canvas{margin:0 auto;}
+.poster ol{text-align:left;font-size:17px;line-height:1.75;max-width:135mm;margin:7mm auto 5mm;color:#111;}
+.poster small{font-size:13px;color:#444;}
+@media(max-width:860px){.la-grid{grid-template-columns:1fr;}.la-watch{grid-template-columns:1fr;text-align:center;justify-items:center;gap:18px;}}
+@media(max-width:560px){
+  .land-apps{padding:34px 16px 24px!important;border-radius:20px;}
+  .land-apps h2{font-size:27px;}
+  .la-card{padding:20px 16px 0;}.la-qr{display:none;}.store-btn{flex:1;}
+  .la-phones{gap:10px;height:270px;}.phone-frame{width:142px;border-width:5px;border-radius:24px;}
+  .la-watch{padding:22px 16px;}
+  .apps-strip{font-size:13px;flex-wrap:wrap;gap:4px 8px;}
+  .ga-grid{grid-template-columns:1fr;}
+  .apps-card{padding:0 16px;}.apps-card .ac-pics{display:none;}
+}
 @media(max-width:760px){
   .land-ways{margin-top:-40px;padding:0 16px;}
   .land-way-panel{grid-template-columns:1fr;gap:12px;}
   .land-way-btn{padding:9px 12px;font-size:13px;}
-  .land-apps{margin:22px 16px 32px;}
+  .land-apps{margin:30px 12px 36px;}
 }
 @media(max-width:360px){.land-way-btn{padding:8px 9px;font-size:12.5px;gap:5px;}.land-way-btn svg{display:none;}}
 /* Features: six cards by default, the rest behind "Show all features" (they stay in the DOM). */
@@ -1605,6 +1674,8 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
   </nav>
 
+  <div class="apps-strip" id="appsStrip" hidden><b data-i18n="la.new">New</b><span><span data-i18n="la.strip">Our apps are here: iPhone, Android and Apple Watch.</span> <a role="button" tabindex="0" onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" onkeydown="if(event.key==='Enter')this.click()" data-i18n="la.stripCta">See the apps</a></span><button type="button" onclick="appsBannerHide('home')" data-i18n-title="apps.dismiss" aria-label="Hide">×</button></div>
+
   <!-- HERO -->
   <div class="land-hero">
     <h1 data-i18n-html="land.heroTitle">The punch clock app that <span>actually works</span> for shift workers</h1>
@@ -1642,14 +1713,30 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
   </div>
 
-  <!-- MOBILE APPS: coming soon. No date, no store badges, no links until they are published. -->
-  <div class="land-apps" id="landingApps">
-    <svg aria-hidden="true"><use href="#i-smartphone"/></svg>
-    <div>
-      <strong data-i18n="land.appsTitle">Mobile apps coming soon</strong>
-      <p data-i18n="land.appsText">The PunchClock Crew app for employees and the PunchClock Crew Admin app for owners and managers are coming soon for iPhone and Android. Until then, phone clock-in works today in the browser, with nothing to install. They will be included with the Growth and Business plans.</p>
+  <!-- MOBILE APPS. Screens are the real apps with a made-up café; the QR codes open /app/, which picks the store. -->
+  <section class="land-apps" id="landingApps" aria-labelledby="landAppsTitle">
+    <h2 id="landAppsTitle" data-i18n="land.appsTitle">PunchClock Crew is now in your pocket</h2>
+    <p data-i18n="land.appsText">Your team clocks in from their phone. You see who is in from yours. Both apps are included with every paid plan, from Starter.</p>
+    <div class="la-grid">
+      <div class="la-card">
+        <div class="la-head"><img src="assets/app-icon-employee.png" width="52" height="52" alt=""><div><h3>PunchClock Crew</h3><span data-i18n="la.crewFor">For employees</span></div></div>
+        <ul><li data-i18n="la.crew1">Clock in and out, even with no signal</li><li data-i18n="la.crew2">See your shifts and your hours</li><li data-i18n="la.crew3">Ask for time off, report a missed punch</li></ul>
+        <div class="la-get"><div class="la-btns"><a class="store-btn" href="https://apps.apple.com/ca/app/id6830964722" target="_blank" rel="noopener">App Store</a><a class="store-btn" href="https://play.google.com/store/apps/details?id=ca.punchclock.crew" target="_blank" rel="noopener">Google Play</a></div><div class="la-qr" data-app-qr="crew"></div></div>
+        <div class="la-phones"><div class="phone-frame"><img data-shot="app-crew-home" src="assets/screenshots/app-crew-home-en.webp" width="540" height="1128" alt="" loading="lazy" decoding="async"></div><div class="phone-frame"><img data-shot="app-crew-schedule" src="assets/screenshots/app-crew-schedule-en.webp" width="540" height="1128" alt="" loading="lazy" decoding="async"></div></div>
+      </div>
+      <div class="la-card">
+        <div class="la-head"><img src="assets/app-icon-admin.png" width="52" height="52" alt=""><div><h3>PunchClock Crew Admin</h3><span data-i18n="la.adminFor">For owners and managers</span></div></div>
+        <ul><li data-i18n="la.admin1">See who is in right now, site by site</li><li data-i18n="la.admin2">Approve time off and missed punches</li><li data-i18n="la.admin3">Fix a punch, check the hours, plan the week</li></ul>
+        <div class="la-get"><div class="la-btns"><a class="store-btn" href="https://apps.apple.com/ca/app/id6831118571" target="_blank" rel="noopener">App Store</a><a class="store-btn" href="https://play.google.com/store/apps/details?id=ca.punchclock.crew.admin" target="_blank" rel="noopener">Google Play</a></div><div class="la-qr" data-app-qr="admin"></div></div>
+        <div class="la-phones"><div class="phone-frame"><img data-shot="app-admin-today" src="assets/screenshots/app-admin-today-en.webp" width="540" height="1128" alt="" loading="lazy" decoding="async"></div><div class="phone-frame"><img data-shot="app-admin-requests" src="assets/screenshots/app-admin-requests-en.webp" width="540" height="1128" alt="" loading="lazy" decoding="async"></div></div>
+      </div>
     </div>
-  </div>
+    <div class="la-watch">
+      <div class="la-watches"><div class="watch-frame"><img data-shot="app-watch-crew" src="assets/screenshots/app-watch-crew-en.webp" width="422" height="514" alt="" loading="lazy" decoding="async"></div><div class="watch-frame"><img data-shot="app-watch-admin" src="assets/screenshots/app-watch-admin-en.webp" width="422" height="514" alt="" loading="lazy" decoding="async"></div></div>
+      <div><h3 data-i18n="la.watchTitle">On Apple Watch too</h3><p data-i18n="la.watchText">Employees clock in from their wrist. Managers see who is in and approve requests in two taps.</p></div>
+    </div>
+    <p class="la-fine" data-i18n="la.fine">Both apps come with the Starter, Growth and Business plans, not with Free. The admin app on Apple Watch is on Growth and Business. Scheduling follows your plan. Apple Watch and iPhone are trademarks of Apple Inc. Android and Google Play are trademarks of Google LLC.</p>
+  </section>
 
   <!-- PRODUCT PREVIEW — an actual screenshot of the running app, captured by
        tools/capture-screenshots.mjs. Swaps with language (data-shot, applied in
@@ -1864,6 +1951,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.start11">Add, edit &amp; delete punches</li>
           <li data-i18n="land.f.start12">Evening hours report</li>
           <li data-i18n="land.f.start13">Geofencing</li>
+          <li data-i18n="land.f.apps">iPhone and Android apps, for you and your team</li>
           <li data-i18n="land.f.start14">Employee portal &amp; remote clock-in</li>
           <li data-i18n="land.f.start15">Time-off tracking &amp; requests</li>
           <li data-i18n="land.f.start16">Two-step sign-in (authenticator app or passkey)</li>
@@ -1886,8 +1974,8 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.grow3">Up to 60 employees</li>
           <li data-i18n="land.f.grow4">All Starter features</li>
           <li data-i18n="land.f.growSched">Employee scheduling included (a $14.95/mo add-on on Starter)</li>
-          <li data-i18n="land.f.apps">iPhone and Android apps (coming soon)</li>
           <li data-i18n="land.f.grow5">Priority support</li>
+          <li data-i18n="land.f.appsWatch">Admin app on Apple Watch</li>
           <li data-i18n="land.f.grow6">Up to 4 admins per account</li>
           <li data-i18n="land.f.grow7">Lunch break tracking</li>
           <li data-i18n="land.f.grow8">Visitor check-in</li>
@@ -1906,7 +1994,6 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.biz3">Unlimited employees</li>
           <li data-i18n="land.f.biz4">All Growth features</li>
           <li data-i18n="land.f.bizSched">Employee scheduling included</li>
-          <li data-i18n="land.f.apps">iPhone and Android apps (coming soon)</li>
           <li data-i18n="land.f.biz5">Up to 6 admins per account</li>
           <li data-i18n="land.f.biz6">Dedicated support</li>
           <li data-i18n="land.f.biz7">Early access to new features</li>
@@ -2379,6 +2466,13 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <div>
             <div data-i18n="nav.dd.companyInfo">Company Info</div>
             <div style="font-size:10px;color:var(--text3);margin-top:1px" data-i18n="nav.dd.companyInfoSub">Edit company details &amp; payroll</div>
+          </div>
+        </button>
+        <button class="user-dd-item" id="ddGetAppsBtn" onclick="closeUserMenu();openGetApps()" style="display:none">
+          <div class="dd-icon" style="background:rgba(255,176,32,.16)"><svg style="width:16px;height:16px;color:var(--amber)"><use href="#i-smartphone"/></svg></div>
+          <div>
+            <div data-i18n="ga.title">Get the apps</div>
+            <div style="font-size:10px;color:var(--text3);margin-top:1px" data-i18n="ga.menuSub">For you and your employees</div>
           </div>
         </button>
         <!-- AI apps (Claude / ChatGPT connector): shown only where the preview is switched on, see aiAppsOn() -->
@@ -4827,6 +4921,30 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
   </div>
 </div>
 
+<!-- GET THE APPS: the admin app for me, the employee app for my team. QR codes are drawn in the page. -->
+<div class="modal-overlay" id="getAppsModal">
+  <div class="modal" style="max-width:640px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><h3 style="margin:0" data-i18n="ga.title">Get the apps</h3><button onclick="closeModal('getAppsModal')" aria-label="Close" style="background:none;border:none;cursor:pointer;color:var(--text2);width:36px;height:36px"><svg style="width:18px;height:18px"><use href="#i-x"/></svg></button></div>
+    <div id="gaFree" style="display:none;text-align:center;padding:8px 0 4px"><h4 style="margin:0 0 8px;font-size:17px" data-i18n="ga.freeTitle"></h4><p style="margin:0 auto 16px;max-width:460px;font-size:14px;line-height:1.55;color:var(--text2)" data-i18n="ga.noteFree"></p><button class="btn-primary" id="gaPlansBtn" type="button" style="width:auto;padding:10px 22px" onclick="closeModal('getAppsModal');showUpgradePlans()" data-i18n="ga.seePlans"></button></div>
+    <div class="ga-grid" id="gaGrid">
+      <div class="ga-card">
+        <img class="ga-ic" src="assets/app-icon-admin.png" alt=""><h4 data-i18n="ga.meTitle">For you</h4><p data-i18n="ga.meText">PunchClock Crew Admin. Scan with your phone, then sign in with this account.</p>
+        <div class="ga-qr" data-app-qr="admin"></div>
+        <div class="ga-links"><a class="" href="https://apps.apple.com/ca/app/id6831118571" target="_blank" rel="noopener">App Store</a><a class="" href="https://play.google.com/store/apps/details?id=ca.punchclock.crew.admin" target="_blank" rel="noopener">Google Play</a></div>
+      </div>
+      <div class="ga-card">
+        <img class="ga-ic" src="assets/app-icon-employee.png" alt=""><h4 data-i18n="ga.teamTitle">For your employees</h4><p data-i18n="ga.teamText">PunchClock Crew. One link for iPhone and Android. Share it or put it on the wall.</p>
+        <div class="ga-qr" data-app-qr="crew"></div>
+        <div class="ga-acts">
+          <button class="btn-primary" type="button" onclick="shareCrewApp(this)" data-i18n="ga.copy">Copy message and link</button>
+          <button class="btn-secondary" type="button" onclick="printAppPoster()" data-i18n="ga.print">Print a poster</button>
+        </div>
+      </div>
+    </div>
+    <p id="gaPlanNote" style="font-size:13px;line-height:1.55;color:var(--text2);margin:14px 0 0"></p>
+  </div>
+</div>
+
 <!-- KIOSK QR CODE MODAL -->
 <div class="modal-overlay" id="kioskQRModal" style="z-index:9800">
   <div class="modal" style="max-width:340px;text-align:center">
@@ -5290,27 +5408,47 @@ function renderHolidayBanners(){
   }
 }
 
-// ── Phone apps on the way (owner, 2026-11-28) ────────────────────────────────────────────────────────────────────
-// Tells owners and co-admins, on the dashboard, that the iPhone and Android apps are coming soon and will come
-// with Growth and Business. Visitors read the same on the home page (#landingApps) and on the Growth and Business
-// pricing cards. Nothing is in the stores yet, so the text gives no date (owner, 2026-11-28: no month anywhere) and
-// no feature. Take the whole block out (or set APPS_BANNER_ON to false) on the day the apps are released, and
-// replace it with the real store links. Hiding it is remembered in that browser.
-const APPS_BANNER_ON=true;
-function _appsHidden(k){ try{ return localStorage.getItem('pc_apps_ban_'+k)==='1'; }catch(_){ return false; } }
-function appsBannerHide(k){ try{ localStorage.setItem('pc_apps_ban_'+k,'1'); }catch(_){} renderAppsBanners(); }
+// ── Phone apps (in the stores since 2026-12-15) ─────────────────────────────────────────────────────────────────
+// One link per app: /app/ and /app/admin/ send an iPhone to the App Store and an Android phone to Google Play, so one
+// QR code works for everybody. Codes are drawn here, never by an outside service.
+const APP_LINKS={crew:'https://www.punchclock.ca/app/',admin:'https://www.punchclock.ca/app/admin/'};
+function _appsHidden(k){ try{ return localStorage.getItem('pc_apps_live_'+k)==='1'; }catch(_){ return false; } }
+function appsBannerHide(k){ try{ localStorage.setItem('pc_apps_live_'+k,'1'); }catch(_){} renderAppsBanners(); }
+function drawAppQrs(root){ root.querySelectorAll('[data-app-qr]').forEach(e=>renderQrInto(e,APP_LINKS[e.dataset.appQr],e.classList.contains('la-qr')?100:148,t('ga.qr.'+e.dataset.appQr))); }
 function renderAppsBanners(){
-  const strip=k=>`<div class="apps-banner" role="note" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:10px 16px;background:linear-gradient(135deg,rgba(79,142,247,.14),rgba(255,176,32,.14));border:1px solid var(--border);color:var(--text);font-size:13.5px;line-height:1.45">
-    <svg style="width:18px;height:18px;color:var(--accent);flex-shrink:0" aria-hidden="true"><use href="#i-smartphone"/></svg>
-    <span style="flex:1;min-width:220px;max-width:760px">${esc(t('apps.banner'))}</span>
-    <button class="link-btn" style="font-size:12px;color:var(--text2)" onclick="appsBannerHide('${k}')">${esc(t('apps.dismiss'))}</button>
-  </div>`;
-  const dash=document.getElementById('appsDashBanner');
-  if(dash){
-    const show=APPS_BANNER_ON&&isLoggedIn()&&!isDemo()&&!isSuperAdmin()&&!isManager()&&!_appsHidden('dash');
-    dash.style.display=show?'':'none';
-    dash.innerHTML=show?`<div style="margin-bottom:16px;border-radius:var(--r-md);overflow:hidden">${strip('dash')}</div>`:'';
-  }
+  const strip=document.getElementById('appsStrip'); if(strip) strip.hidden=_appsHidden('home');
+  const dash=document.getElementById('appsDashBanner'); if(!dash) return;
+  const show=isLoggedIn()&&!isDemo()&&!isSuperAdmin()&&!_appsHidden('dash');
+  dash.style.display=show?'':'none';
+  const pic=n=>`<div class="phone-frame"><img src="assets/screenshots/${n}-${_appLang==='fr'?'fr':'en'}.webp" alt=""></div>`;
+  dash.innerHTML=show?`<div class="apps-card" role="note"><div class="ac-pics" aria-hidden="true">${pic('app-admin-today')}${pic('app-crew-home')}</div>
+    <div class="ac-txt"><strong>${esc(t('apps.banner'))}</strong><span>${esc(t(featureEntitledByPlan()?'apps.bannerSub':'apps.bannerFree'))}</span>
+    <div class="ac-btns"><button type="button" onclick="openGetApps()">${esc(t('ga.title'))}</button></div></div>
+    <button type="button" class="ac-x" onclick="appsBannerHide('dash')" title="${esc(t('apps.dismiss'))}" aria-label="${esc(t('apps.dismiss'))}">×</button></div>`:'';
+}
+function openGetApps(){
+  const m=document.getElementById('getAppsModal'); drawAppQrs(m);
+  const paid=featureEntitledByPlan();   // a real paid plan: the Free preview does not include the apps
+  document.getElementById('gaGrid').style.display=paid?'':'none';
+  document.getElementById('gaFree').style.display=paid?'none':'';
+  document.getElementById('gaPlansBtn').style.display=isManager()||Sess.get()?.parent_admin_id?'none':'';   // only the owner changes the plan
+  document.getElementById('gaPlanNote').textContent=paid?t('ga.noteOk'):'';
+  openModal('getAppsModal');
+}
+// Copies a ready message for a text, a group chat or an email. Nothing is sent from here.
+async function shareCrewApp(btn){
+  const msg=t('ga.msg')+' '+APP_LINKS.crew;
+  try{ await navigator.clipboard.writeText(msg); btn.textContent=t('ga.copied'); setTimeout(()=>{btn.textContent=t('ga.copy');},2200); }
+  catch(_){ window.prompt(t('ga.copy'),msg); }
+}
+// Same print sheet as the PIN cards: one page for the staff room.
+function printAppPoster(){
+  const sh=document.getElementById('pinCardSheet');
+  sh.innerHTML=`<div class="poster"><img src="assets/app-icon-employee.png" alt=""><h1>${esc(t('ga.pTitle'))}</h1><p>${esc(t('ga.pSub'))}</p><div class="poster-qr"></div><ol><li>${esc(t('ga.p1'))}</li><li>${esc(t('ga.p2'))}</li><li>${esc(t('ga.p3'))}</li></ol><small>www.punchclock.ca/app</small></div>`;
+  renderQrInto(sh.querySelector('.poster-qr'),APP_LINKS.crew,330,t('ga.qr.crew'));
+  const done=()=>{ document.body.classList.remove('printing-pins'); window.removeEventListener('afterprint',done); };
+  window.addEventListener('afterprint',done); document.body.classList.add('printing-pins');
+  setTimeout(()=>{ window.print(); setTimeout(done,1500); },50);
 }
 
 // ── AI apps: the Claude / ChatGPT connector (read-only) ──────────────────────────────────────
@@ -8102,6 +8240,8 @@ function updateNav(){
       if(ddCoInfo) ddCoInfo.style.display=(a.role==='admin'&&!isSuperAdmin())?'':'none';
       ['snSettings','mobileNavSettings'].forEach(id=>{const el=document.getElementById(id); if(el) el.style.display=isSuperAdmin()?'none':'';});
       // AI apps: owners, co-admins and managers (never the super admin, never the demo), while the preview is on
+      const ddGa=document.getElementById('ddGetAppsBtn');
+      if(ddGa) ddGa.style.display=(!isSuperAdmin()&&!isDemo())?'':'none';
       const ddAi=document.getElementById('ddAiAppsBtn');
       if(ddAi) ddAi.style.display=(aiAppsOn()&&!isSuperAdmin()&&!isDemo())?'':'none';
       // Refer a business: owners and co-admins, while the referral program runs
@@ -20549,7 +20689,42 @@ en:{
 
 'dlg.confirmTitle':'Are you sure?','dlg.confirm':'Confirm','dlg.noticeTitle':'Heads up','dlg.ok':'OK',
 'hol.banner':'From all of us at PunchClock Crew, happy holidays to you and your team. Thank you for being with us this year.','hol.dismiss':'Hide',
-'apps.banner':'Our iPhone and Android apps are coming soon. They will be included with the Growth and Business plans.','apps.dismiss':'Hide',
+'la.new':'New',
+'la.strip':'Our apps are here: iPhone, Android and Apple Watch.',
+'la.stripCta':'See the apps',
+'la.crewFor':'For employees',
+'la.crew1':'Clock in and out, even with no signal',
+'la.crew2':'See your shifts and your hours',
+'la.crew3':'Ask for time off, report a missed punch',
+'la.adminFor':'For owners and managers',
+'la.admin1':'See who is in right now, site by site',
+'la.admin2':'Approve time off and missed punches',
+'la.admin3':'Fix a punch, check the hours, plan the week',
+'la.watchTitle':'On Apple Watch too',
+'la.watchText':'Employees clock in from their wrist. Managers see who is in and approve requests in two taps.',
+'la.fine':'Both apps come with the Starter, Growth and Business plans, not with Free. The admin app on Apple Watch is on Growth and Business. Scheduling follows your plan. Apple Watch and iPhone are trademarks of Apple Inc. Android and Google Play are trademarks of Google LLC.',
+'ga.title':'Get the apps',
+'ga.menuSub':'For you and your employees',
+'ga.meTitle':'For you',
+'ga.meText':'PunchClock Crew Admin. Scan with your phone, then sign in with this account.',
+'ga.teamTitle':'For your employees',
+'ga.teamText':'PunchClock Crew. One link for iPhone and Android. Share it or put it on the wall.',
+'ga.copy':'Copy message and link',
+'ga.copied':'Copied. Paste it in a text or email',
+'ga.print':'Print a poster',
+'ga.msg':'Hi! Our team now has the PunchClock Crew app for clocking in, schedules and time off. Download it here, then sign in with your PunchClock email and password:',
+'ga.noteOk':'Employees sign in with the email and password of their employee portal. No access yet? Invite them from Phone clock-in.',
+'ga.freeTitle':'The apps come with every paid plan','ga.noteFree':'From Starter up, your team clocks in from the PunchClock Crew app and you follow it all from PunchClock Crew Admin. On Free, everything keeps working in the browser.','ga.seePlans':'See the plans',
+'ga.qr.crew':'QR code for the employee app',
+'ga.qr.admin':'QR code for the admin app',
+'ga.pTitle':'Get the team app',
+'ga.pSub':'Clock in, see your schedule, ask for time off.',
+'ga.p1':'Scan this code with your phone’s camera.',
+'ga.p2':'Install PunchClock Crew.',
+'ga.p3':'Sign in with your PunchClock email and password. No password yet? Ask your manager.',
+'apps.bannerSub':'See who is in, approve requests and share the employee app with a QR code.','apps.bannerFree':'See who is in and let your team clock in from their phones. Included with every paid plan, from Starter.',
+'land.f.appsWatch':'Admin app on Apple Watch',
+'apps.banner':'Our apps are here, for you and your team','apps.dismiss':'Hide',
 'ref.menu':'Refer a business','ref.menuSub':'They save 10%, you earn a credit','ref.title':'Refer a business','ref.close':'Close','ref.loading':'Loading…','ref.error':'Could not load your referral code. Please try again.','ref.intro':'Know a business that still tracks hours on paper? Give them your code. They get {pct}% off their first paid month, and you get a {amt} credit: the price of one month of Starter.','ref.yourCode':'Your referral code','ref.copy':'Copy code','ref.copyLink':'Copy sign-up link','ref.copied':'Code copied','ref.linkCopied':'Link copied','ref.window':'For new accounts created from 1 to 31 December 2026. Credits for up to 10 referred businesses.','ref.notOpen':'The referral offer is for new accounts created from 1 to 31 December 2026. It is not open right now. Your code and your credits stay here.','ref.howTitle':'How and when you are paid','ref.how1':'{half1} when the business you referred pays for its first month on a paid plan.','ref.how2':'{half2} when it pays for its second month.','ref.how3':'Each amount is added to your account as a credit and comes off your next PunchClock Crew invoice automatically. There is nothing to claim.','ref.howFree':'You are on the Free plan, so there is no invoice to reduce yet. Your credit is kept and applied when you move to a paid plan, within 12 months of being earned.','ref.waitingExpires':'Your oldest waiting credit expires on {date} if you have not moved to a paid plan by then.','ref.statsTitle':'Your referrals','ref.none':'Nobody has used your code yet.','ref.statSigned':'Signed up, not paying yet','ref.statFirst':'First month paid','ref.statDone':'Two months paid','ref.creditApplied':'Credit added to your account','ref.creditWaiting':'Credit waiting for your upgrade','ref.enterTitle':'Did another business refer you?','ref.enterHelp':'Enter their code before your first payment to get {pct}% off your first paid month.','ref.apply':'Apply code','ref.applied':'Referral code applied: 10% off your first paid month.','ref.notApplied':'Your account is ready, but the referral code could not be applied. You can add it under Refer a business, before your first payment.','ref.mineUsed':'You joined with a referral code. Your {pct}% discount was applied to your first paid month.','ref.minePending':'You joined with a referral code: {pct}% off your first paid month, applied automatically at checkout.','ref.mineVoid':'The referral code on this account could not be counted.','ref.termsTitle':'Conditions','ref.terms':'For new PunchClock Crew accounts created from 1 December 2026 at 12:00 a.m. to 31 December 2026 at 11:59 p.m. (Eastern Time) that enter a valid referral code before their first payment. One code per account. The new account gets 10% off its first monthly payment for a Starter, Growth or Business plan. Add-ons are not included and the discount cannot be combined with another promotional code. The referrer gets a credit of $19.49 CAD per referred account, in two parts: $9.75 after the referred account\'s first monthly plan payment, made within 90 days of sign-up, and $9.74 after its second monthly plan payment, made 25 to 75 days after the first. If the referred account cancels or does not pay for a second month, the second part is not earned. A referrer earns credits for at most 10 referred accounts; further referred accounts still get their own discount. Credits are applied automatically to the referrer\'s next PunchClock Crew invoices. For a referrer on the Free plan they are kept and applied once the account moves to a paid plan; a credit kept this way expires 12 months after it is earned if the account has not moved to a paid plan by then. Credits have no cash value and cannot be refunded, transferred or exchanged. Referring yourself, an account of your own organisation (same email domain) or an account paid with the same payment card does not count. We may withhold or reverse a credit in case of abuse, a disputed payment or an error, and may end the offer for new sign-ups at any time. Credits already earned are kept. All payments remain final and non-refundable (Terms of Service, section 4).','ref.err.invalid':'That code is not valid. Check it with the person who gave it to you.','ref.err.own_code':'You cannot use your own code.','ref.err.same_domain':'This code belongs to someone in your own organisation, so it cannot be used here.','ref.err.already_used':'This account already has a referral code.','ref.err.already_paid':'A referral code can only be added before the first payment.','ref.err.not_eligible':'The referral offer is for accounts created from 1 to 31 December 2026.','ref.err.closed':'The referral offer is not open right now.','ref.err.not_owner':'Only the account owner can add a referral code.','ref.err.other':'Could not apply the code. Please try again.','ref.regLabel':'Referral code (optional)','ref.regHelp':'Have a code from another business? You get 10% off your first paid month.','ref.regInvalid':'That referral code is not valid. Correct it, or clear the field to continue without one.','ref.banLand':'Holiday offer, 1 to 31 December: sign up with a referral code from a business you know and get 10% off your first paid month.','ref.banLandCta':'Start for free','ref.banApp':'Holiday offer until 31 December: refer a business. They get 10% off their first paid month, you get a $19.49 credit.','ref.banAppCta':'Get my code','ref.banDismiss':'Hide',
 'ai.menu':'AI apps','ai.menuSub':'Claude & ChatGPT (read-only)','ai.title':'AI apps','ai.close':'Close','ai.loading':'Loading…',
 'ai.intro':'Ask Claude or ChatGPT about your own PunchClock Crew data: who is clocked in, hours, time off, schedules. Read-only: an AI app can never change anything.',
@@ -21029,8 +21204,8 @@ en:{
 'land.wayTablet2':'No phones needed, and harder to punch for a friend.',
 'land.wayPhone1':'Each person clocks in from their own phone, in the browser. Nothing to install.',
 'land.wayPhone2':'Each punch saves the time and a map pin. You can require them to be at the site.',
-'land.appsTitle':'Mobile apps coming soon',
-'land.appsText':'The PunchClock Crew app for employees and the PunchClock Crew Admin app for owners and managers are coming soon for iPhone and Android. Until then, phone clock-in works today in the browser, with nothing to install. They will be included with the Growth and Business plans.',
+'land.appsTitle':'PunchClock Crew is now in your pocket',
+'land.appsText':'Your team clocks in from their phone. You see who is in from yours. Both apps are included with every paid plan, from Starter.',
 'land.featShowAll':'Show all features','land.featHide':'Hide',
 'land.ctaFree':'Start for free — no credit card','land.ctaLogin':'Sign in to your account',
 'land.freeNote':'Free forever: 1 site · up to 10 employees · PIN clock-in on your own tablet or computer',
@@ -21281,7 +21456,7 @@ en:{
 'help.mpTitle':"Employees report a forgotten clock-in or clock-out",'help.mpDesc':"<strong>Forgot to clock in or out?</strong> Employees can report it themselves, and you still decide.<ul><li><strong>From the work tablet:</strong> if they tap IN while already clocked in (or OUT while not clocked in), the tablet offers to report a missed punch after their PIN.</li><li><strong>From their Employee Portal:</strong> under <em>My Hours</em>, <em>Report a missed punch</em>. They choose clock-in or clock-out, the day and the time, and can add a note for you. Up to 14 days back, never in the future, one request per day and type.</li><li><strong>From the forgot-to-clock-out alert:</strong> when someone is still clocked in after the hours you set (Settings, <em>Managers and alerts</em> tab), the employee also gets an email with a button straight to that form, if they have a portal login.</li></ul>Requests appear at the top of <strong>Activity</strong> with <em>Approve</em>, <em>Edit + Approve</em> and <em>Deny</em>, and managers are notified. Nothing changes the hours until someone approves. If the shift already has a punch of the same type (for example a clock-out a manager typed in), approving shows both times and who entered each, and you choose which one to keep. The one replaced stays in the audit log. The Employee Portal is included on every paid plan (Starter and above).",
 'faq.q31':"If an employee forgets to clock out, can they correct it themselves?",'faq.a31':"Yes, and you still approve it. Employees report the time they really started or left from the work tablet or from their Employee Portal (<em>My Hours</em>, <em>Report a missed punch</em>), up to 14 days back. When someone is still clocked in long after their shift, they also get an email with a button to that form. The request waits in <strong>Activity</strong> for an owner or manager; nothing changes the hours until it is approved. If a manager already typed a time for that shift, you see both and choose which one to keep. The Employee Portal is included on every paid plan (Starter and above; free accounts have it during their 14-day preview).",
 'faq.q33':'Can I sign in with Google or Apple?','faq.a33':"Yes. Owners, co-admins and managers can use <strong>Continue with Google</strong> or <strong>Continue with Apple</strong> on the sign-in page, and a new account can be created the same way, with no password to choose. If you already have an account under the same email address, it opens that same account and your password keeps working; if it does not, sign in with your password once and connect Google or Apple under <strong>My Profile → Connected accounts</strong>. Employees keep their email and password in the employee portal, and the clock-in tablet keeps its PIN.",
-'faq.q32':'Is there a mobile app?','faq.a32':'Mobile apps are coming soon for iPhone and Android: one for employees and one for owners and managers. Today, employees clock in from their phone in the browser at punchclock.ca, with nothing to install, and owners use the same website on their phone. They will be included with the Growth and Business plans.',
+'faq.q32':'Is there a mobile app?','faq.a32':'Yes, two, for iPhone and Android, included with every paid plan (Starter, Growth and Business), not with Free. PunchClock Crew is for employees: clock in and out, shifts, hours and time off. PunchClock Crew Admin is for owners and managers: who is in, requests, schedule and hours. Both have an Apple Watch app; the admin one is on Growth and Business. Download them at punchclock.ca/app and punchclock.ca/app/admin. On every plan, PunchClock also works in the browser.',
 'help.toTitle':'Time off requests',
 'help.toDesc':'The <strong>Time Off</strong> page lists vacation, sick days and other absences. Employees with portal access request time off themselves and it lands here as <em>Pending</em>; you can also add an absence directly. Approved time off shows on the schedule and is listed at the bottom of payroll reports, so hours and absences line up for the same period.',
 'help.schedTitle':'Build a schedule','help.labelsTitle':"Work labels: schedule people for specific tasks, jobs or projects",'help.labelsDesc':"<strong>Work labels</strong> let you say <em>what</em> a shift is for: snow removal, a client job, a project, a task your business tracks. They are part of Scheduling (included in Growth and Business, an add-on on Starter), and the names are entirely yours.<br><br><strong>Set up</strong><ol><li>Open <strong>Schedule</strong> and click <strong>Create labels</strong> (or <strong>Manage labels</strong> once you have some) above the grid.</li><li>Type a name (for example <em>Snow removal</em>), pick a colour and click <strong>Add label</strong>. Repeat for each kind of work.</li></ol><strong>Use it</strong><ol><li>Click <em>+</em> in a cell, or click an existing shift, and choose the <strong>Label</strong>.</li><li>A day with two kinds of work? Add a second shift for the same person and day with a different label (8:00 to 12:00 Snow removal, 13:00 to 17:00 Transport).</li><li>Use <strong>Also apply this shift to</strong> (other days) and <strong>Also assign this shift to</strong> (other employees) to give the same labelled shift to several days and people in one save.</li><li>Click a label above the grid to see only those shifts. The Hours column then shows the scheduled hours for that label alone. Click <strong>All</strong> to come back.</li></ol><strong>At clock-in (optional)</strong><ol><li>Open <strong>Sites</strong>, edit your company and set <strong>Work labels at clock-in</strong> to <em>Ask, but allow skipping</em> or <em>Required</em>. It is <em>Off</em> by default.</li><li>From then on, after entering their PIN to clock IN, employees pick what they are working on. If they have a shift today with a label, that label is highlighted as <em>Scheduled</em>.</li><li>Changing tasks mid-shift? They select their name and tap <strong>Switch task</strong>, enter their PIN and pick the new task. Their hours carry on without a gap and the Activity page shows a <em>Switch</em> tag.</li><li>Coming back from a break returns them to the same task automatically.</li><li>On the <strong>Activity</strong> page each IN shows its label, and you can filter by label. Editing a punch or adding a missed one lets you set the label too.</li></ol><strong>In Reports</strong><ul><li>Once punches carry labels, <strong>Reports</strong> gets a <strong>Label</strong> filter, a Label column, and an <strong>Hours by label</strong> table showing the hours each label received and who worked them. Export to PDF, Excel or CSV includes both.</li><li>Hours are counted from the IN punch that started the work. Filtering by a label never changes which hours count as overtime: overtime is still worked out from everything the person worked that week.</li><li>Time worked before you turned labels on shows as <em>No label</em>.</li></ul><strong>Good to know</strong><ul><li>The clock-in picker only appears on a kiosk when the setting above is on, and only shows your active labels.</li><li>Employees see the label on their shifts in the Employee Portal and in the schedule email.</li><li><strong>Archive</strong> a label you no longer use: it leaves the picker but stays on past shifts. <strong>Delete</strong> removes it; shifts that used it keep their hours but lose the label.</li><li>A label is not the same as an employee's <em>Department</em>. A department says who someone is (one per person). A label says what a particular shift is for, so one person can do different work on different days or hours.</li><li>Owners and admins create and edit labels. Site managers can use them when scheduling.</li></ul>",
@@ -21459,7 +21634,7 @@ en:{
 'land.addonSchedSub':'Shift builder · weekly view · per-site assignment · calendar sync',
 'land.addonSchedDesc':'Plan your week in advance. Assign shifts to employees at each site, view the schedule in a clean weekly grid, and let your team know exactly when they\'re working — all inside PunchClock. Employees can also add their shifts to Google Calendar, Apple Calendar or Outlook.',
 'land.addonSchedNote':'Add to Starter',
-'land.f.startSched':'Employee scheduling: $14.95/mo add-on (included in Growth+)','land.f.growSched':'Employee scheduling included (a $14.95/mo add-on on Starter)','land.f.bizSched':'Employee scheduling included','land.f.apps':'iPhone and Android apps (coming soon)',
+'land.f.startSched':'Employee scheduling: $14.95/mo add-on (included in Growth+)','land.f.growSched':'Employee scheduling included (a $14.95/mo add-on on Starter)','land.f.bizSched':'Employee scheduling included','land.f.apps':'iPhone and Android apps, for you and your team',
 'addon.included':'✓ Included in your plan','addon.schedIncludedLabel':'Scheduling','addon.includedToast':'Scheduling is included in your plan.','sched.growthLink':'Or move to Growth: Scheduling is included.',
 'land.addonSchedBtn':'Add Scheduling',
 'addon.scheduling':'Scheduling Add-On',
@@ -21748,7 +21923,42 @@ fr:{
 
 'dlg.confirmTitle':'Êtes-vous sûr?','dlg.confirm':'Confirmer','dlg.noticeTitle':'Avis','dlg.ok':'OK',
 'hol.banner':'Toute l\'équipe de PunchClock Crew vous souhaite de joyeuses Fêtes. Merci de votre confiance cette année!','hol.dismiss':'Masquer',
-'apps.banner':'Nos applications pour iPhone et Android arrivent bientôt. Elles seront incluses dans les forfaits Croissance et Entreprise.','apps.dismiss':'Masquer',
+'la.new':'Nouveau',
+'la.strip':'Nos applications sont arrivées : iPhone, Android et Apple Watch.',
+'la.stripCta':'Voir les applications',
+'la.crewFor':'Pour les employés',
+'la.crew1':'Pointer l’arrivée et la sortie, même sans réseau',
+'la.crew2':'Voir ses quarts et ses heures',
+'la.crew3':'Demander un congé, signaler un pointage oublié',
+'la.adminFor':'Pour les propriétaires et les gestionnaires',
+'la.admin1':'Voir qui est là en ce moment, site par site',
+'la.admin2':'Approuver les congés et les pointages oubliés',
+'la.admin3':'Corriger un pointage, vérifier les heures, planifier la semaine',
+'la.watchTitle':'Aussi sur Apple Watch',
+'la.watchText':'Les employés pointent depuis leur poignet. Les gestionnaires voient qui est là et approuvent les demandes en deux touchers.',
+'la.fine':'Les deux applications viennent avec les forfaits Débutant, Croissance et Entreprise, pas avec le forfait Gratuit. L’application Admin sur Apple Watch est offerte avec Croissance et Entreprise. Les horaires suivent votre forfait. Apple Watch et iPhone sont des marques de commerce d’Apple Inc. Android et Google Play sont des marques de commerce de Google LLC.',
+'ga.title':'Obtenir les applications',
+'ga.menuSub':'Pour vous et vos employés',
+'ga.meTitle':'Pour vous',
+'ga.meText':'PunchClock Crew Admin. Scannez avec votre téléphone, puis connectez-vous avec ce compte.',
+'ga.teamTitle':'Pour vos employés',
+'ga.teamText':'PunchClock Crew. Un seul lien pour iPhone et Android. Partagez-le ou affichez-le au mur.',
+'ga.copy':'Copier le message et le lien',
+'ga.copied':'Copié. Collez-le dans un texto ou un courriel',
+'ga.print':'Imprimer une affiche',
+'ga.msg':'Bonjour! Notre équipe a maintenant l’application PunchClock Crew pour pointer, voir l’horaire et demander un congé. Téléchargez-la ici, puis connectez-vous avec votre courriel et votre mot de passe PunchClock :',
+'ga.noteOk':'Les employés se connectent avec le courriel et le mot de passe de leur portail employé. Pas encore d’accès? Invitez-les depuis Pointage par téléphone.',
+'ga.freeTitle':'Les applications viennent avec tous les forfaits payants','ga.noteFree':'À partir du forfait Débutant, votre équipe pointe avec l’application PunchClock Crew et vous suivez tout avec PunchClock Crew Admin. Avec le forfait Gratuit, tout continue de fonctionner dans le navigateur.','ga.seePlans':'Voir les forfaits',
+'ga.qr.crew':'Code QR de l’application des employés',
+'ga.qr.admin':'Code QR de l’application Admin',
+'ga.pTitle':'Téléchargez l’application de l’équipe',
+'ga.pSub':'Pointez, voyez votre horaire, demandez un congé.',
+'ga.p1':'Scannez ce code avec l’appareil photo de votre téléphone.',
+'ga.p2':'Installez PunchClock Crew.',
+'ga.p3':'Connectez-vous avec votre courriel et votre mot de passe PunchClock. Pas de mot de passe? Demandez à votre gestionnaire.',
+'apps.bannerSub':'Voyez qui est là, approuvez les demandes et partagez l’application des employés avec un code QR.','apps.bannerFree':'Voyez qui est là et laissez votre équipe pointer depuis son téléphone. Incluses avec tous les forfaits payants, à partir de Débutant.',
+'land.f.appsWatch':'Application Admin sur Apple Watch',
+'apps.banner':'Nos applications sont arrivées, pour vous et votre équipe','apps.dismiss':'Masquer',
 'ref.menu':'Recommander une entreprise','ref.menuSub':'Elle économise 10 %, vous gagnez un crédit','ref.title':'Recommander une entreprise','ref.close':'Fermer','ref.loading':'Chargement…','ref.error':'Impossible de charger votre code de parrainage. Veuillez réessayer.','ref.intro':'Vous connaissez une entreprise qui note encore ses heures sur papier? Donnez-lui votre code. Elle obtient {pct} % de rabais sur son premier mois payé, et vous recevez un crédit de {amt} : le prix d\'un mois du forfait Débutant.','ref.yourCode':'Votre code de parrainage','ref.copy':'Copier le code','ref.copyLink':'Copier le lien d\'inscription','ref.copied':'Code copié','ref.linkCopied':'Lien copié','ref.window':'Pour les nouveaux comptes créés du 1er au 31 décembre 2026. Crédits pour au plus 10 entreprises recommandées.','ref.notOpen':'L\'offre de parrainage s\'adresse aux nouveaux comptes créés du 1er au 31 décembre 2026. Elle n\'est pas en cours en ce moment. Votre code et vos crédits restent ici.','ref.howTitle':'Comment et quand vous êtes payé','ref.how1':'{half1} lorsque l\'entreprise recommandée paie son premier mois d\'un forfait payant.','ref.how2':'{half2} lorsqu\'elle paie son deuxième mois.','ref.how3':'Chaque montant est ajouté à votre compte sous forme de crédit et se déduit automatiquement de votre prochaine facture PunchClock Crew. Vous n\'avez rien à réclamer.','ref.howFree':'Vous êtes au forfait Gratuit : il n\'y a donc pas encore de facture à réduire. Votre crédit est conservé et appliqué dès que vous passez à un forfait payant, dans les 12 mois suivant son obtention.','ref.waitingExpires':'Votre plus ancien crédit en attente expire le {date} si vous n\'êtes pas passé à un forfait payant d\'ici là.','ref.statsTitle':'Vos recommandations','ref.none':'Personne n\'a encore utilisé votre code.','ref.statSigned':'Inscrites, pas encore payantes','ref.statFirst':'Premier mois payé','ref.statDone':'Deux mois payés','ref.creditApplied':'Crédit ajouté à votre compte','ref.creditWaiting':'Crédit en attente de votre passage à un forfait payant','ref.enterTitle':'Une autre entreprise vous a recommandé?','ref.enterHelp':'Entrez son code avant votre premier paiement pour obtenir {pct} % de rabais sur votre premier mois payé.','ref.apply':'Appliquer le code','ref.applied':'Code de parrainage appliqué : 10 % de rabais sur votre premier mois payé.','ref.notApplied':'Votre compte est prêt, mais le code de parrainage n\'a pas pu être appliqué. Vous pouvez l\'ajouter dans Recommander une entreprise, avant votre premier paiement.','ref.mineUsed':'Vous vous êtes inscrit avec un code de parrainage. Votre rabais de {pct} % a été appliqué à votre premier mois payé.','ref.minePending':'Vous vous êtes inscrit avec un code de parrainage : {pct} % de rabais sur votre premier mois payé, appliqué automatiquement au paiement.','ref.mineVoid':'Le code de parrainage de ce compte n\'a pas pu être pris en compte.','ref.termsTitle':'Conditions','ref.terms':'Pour les nouveaux comptes PunchClock Crew créés du 1er décembre 2026 à 0 h au 31 décembre 2026 à 23 h 59 (heure de l\'Est) qui entrent un code de parrainage valide avant leur premier paiement. Un seul code par compte. Le nouveau compte obtient 10 % de rabais sur son premier paiement mensuel d\'un forfait Débutant, Croissance ou Entreprise. Les compléments ne sont pas inclus et le rabais ne peut pas être combiné à un autre code promotionnel. Le parrain reçoit un crédit de 19,49 $ CA par compte recommandé, en deux parties : 9,75 $ après le premier paiement mensuel du forfait par le compte recommandé, effectué dans les 90 jours suivant l\'inscription, et 9,74 $ après son deuxième paiement mensuel, effectué de 25 à 75 jours après le premier. Si le compte recommandé annule ou ne paie pas un deuxième mois, la deuxième partie n\'est pas acquise. Un parrain obtient des crédits pour au plus 10 comptes recommandés; les comptes recommandés au-delà obtiennent quand même leur propre rabais. Les crédits sont appliqués automatiquement aux prochaines factures PunchClock Crew du parrain. Pour un parrain au forfait Gratuit, ils sont conservés et appliqués dès que le compte passe à un forfait payant; un crédit ainsi conservé expire 12 mois après son obtention si le compte n\'est pas passé à un forfait payant d\'ici là. Les crédits n\'ont aucune valeur en argent et ne peuvent être ni remboursés, ni transférés, ni échangés. Se recommander soi-même, recommander un compte de sa propre organisation (même domaine de courriel) ou un compte payé avec la même carte de paiement ne compte pas. Nous pouvons retenir ou annuler un crédit en cas d\'abus, de paiement contesté ou d\'erreur, et mettre fin à l\'offre pour les nouvelles inscriptions en tout temps. Les crédits déjà acquis sont conservés. Tous les paiements demeurent finaux et non remboursables (Conditions d\'utilisation, article 4).','ref.err.invalid':'Ce code n\'est pas valide. Vérifiez-le auprès de la personne qui vous l\'a donné.','ref.err.own_code':'Vous ne pouvez pas utiliser votre propre code.','ref.err.same_domain':'Ce code appartient à une personne de votre propre organisation : il ne peut pas être utilisé ici.','ref.err.already_used':'Ce compte a déjà un code de parrainage.','ref.err.already_paid':'Un code de parrainage ne peut être ajouté qu\'avant le premier paiement.','ref.err.not_eligible':'L\'offre de parrainage s\'adresse aux comptes créés du 1er au 31 décembre 2026.','ref.err.closed':'L\'offre de parrainage n\'est pas en cours en ce moment.','ref.err.not_owner':'Seul le propriétaire du compte peut ajouter un code de parrainage.','ref.err.other':'Impossible d\'appliquer le code. Veuillez réessayer.','ref.regLabel':'Code de parrainage (facultatif)','ref.regHelp':'Vous avez le code d\'une autre entreprise? Vous obtenez 10 % de rabais sur votre premier mois payé.','ref.regInvalid':'Ce code de parrainage n\'est pas valide. Corrigez-le, ou videz le champ pour continuer sans code.','ref.banLand':'Offre des Fêtes, du 1er au 31 décembre : inscrivez-vous avec le code de parrainage d\'une entreprise que vous connaissez et obtenez 10 % de rabais sur votre premier mois payé.','ref.banLandCta':'Commencer gratuitement','ref.banApp':'Offre des Fêtes jusqu\'au 31 décembre : recommandez une entreprise. Elle obtient 10 % de rabais sur son premier mois payé, vous recevez un crédit de 19,49 $.','ref.banAppCta':'Obtenir mon code','ref.banDismiss':'Masquer',
 'ai.menu':'Applications IA','ai.menuSub':'Claude et ChatGPT (lecture seule)','ai.title':'Applications IA','ai.close':'Fermer','ai.loading':'Chargement…',
 'ai.intro':'Posez vos questions à Claude ou à ChatGPT sur vos propres données PunchClock Crew : qui est présent, les heures, les congés, les horaires. En lecture seule : une application IA ne peut jamais rien modifier.',
@@ -22228,8 +22438,8 @@ fr:{
 'land.wayTablet2':'Pas besoin de téléphone, et plus difficile de pointer à la place d’un collègue.',
 'land.wayPhone1':'Chaque personne pointe sur son propre téléphone, dans le navigateur. Rien à installer.',
 'land.wayPhone2':'Chaque pointage enregistre l’heure et un repère sur la carte. Vous pouvez exiger que la personne soit sur le site.',
-'land.appsTitle':'Applications mobiles à venir',
-'land.appsText':'L’application PunchClock Crew pour les employés et l’application PunchClock Crew Admin pour les propriétaires et les gestionnaires arrivent bientôt sur iPhone et Android. D’ici là, le pointage sur téléphone fonctionne déjà dans le navigateur, sans rien installer. Elles seront incluses dans les forfaits Croissance et Entreprise.',
+'land.appsTitle':'PunchClock Crew est maintenant dans votre poche',
+'land.appsText':'Votre équipe pointe depuis son téléphone. Vous voyez qui est là depuis le vôtre. Les deux applications sont incluses avec tous les forfaits payants, à partir de Débutant.',
 'land.featShowAll':'Voir toutes les fonctions','land.featHide':'Masquer',
 'land.ctaFree':'Commencer gratuitement — sans carte de crédit','land.ctaLogin':'Se connecter à votre compte',
 'land.freeNote':'Gratuit pour toujours : 1 site · jusqu\'à 10 employés · pointage par NIP sur votre propre tablette ou ordinateur',
@@ -22478,7 +22688,7 @@ fr:{
 'help.mpTitle':"Les employés signalent une arrivée ou une sortie oubliée",'help.mpDesc':"<strong>Oubli de pointer?</strong> Les employés peuvent le signaler eux-mêmes, et c’est vous qui décidez.<ul><li><strong>Depuis la tablette de travail :</strong> s’ils touchent ARRIVÉE alors qu’ils sont déjà pointés (ou SORTIE sans être pointés), la tablette leur propose de signaler le pointage oublié après leur NIP.</li><li><strong>Depuis leur portail employé :</strong> dans <em>Mes heures</em>, <em>Signaler un pointage oublié</em>. Ils choisissent l’arrivée ou la sortie, le jour et l’heure, et peuvent ajouter une note pour vous. Jusqu’à 14 jours en arrière, jamais dans le futur, une demande par jour et par type.</li><li><strong>Depuis l’alerte d’oubli de sortie :</strong> quand quelqu’un est encore pointé après le nombre d’heures choisi (Paramètres, onglet <em>Gestionnaires et alertes</em>), l’employé reçoit aussi un courriel avec un bouton qui mène directement à ce formulaire, s’il a un accès au portail.</li></ul>Les demandes apparaissent en haut de <strong>Activité</strong> avec <em>Approuver</em>, <em>Modifier + Approuver</em> et <em>Refuser</em>, et les gestionnaires sont avisés. Rien ne change dans les heures avant l’approbation. Si le quart a déjà un pointage du même type (par exemple une sortie entrée par un gestionnaire), l’approbation affiche les deux heures et qui a entré chacune, et vous choisissez laquelle garder. Celle remplacée reste dans le journal d’audit. Le portail employé est inclus dans tous les forfaits payants (Starter et plus).",
 'faq.q31':"Si un employé oublie de pointer sa sortie, peut-il le corriger lui-même?",'faq.a31':"Oui, et c’est vous qui approuvez. L’employé signale l’heure réelle de son arrivée ou de son départ depuis la tablette de travail ou depuis son portail employé (<em>Mes heures</em>, <em>Signaler un pointage oublié</em>), jusqu’à 14 jours en arrière. Quand quelqu’un est encore pointé longtemps après son quart, il reçoit aussi un courriel avec un bouton vers ce formulaire. La demande attend dans <strong>Activité</strong> qu’un propriétaire ou un gestionnaire l’approuve; rien ne change dans les heures avant. Si un gestionnaire a déjà entré une heure pour ce quart, vous voyez les deux et choisissez laquelle garder. Le portail employé est inclus dans tous les forfaits payants (Starter et plus; les comptes gratuits l’ont pendant leur aperçu de 14 jours).",
 'faq.q33':'Puis-je me connecter avec Google ou Apple?','faq.a33':"Oui. Les propriétaires, co-admins et gestionnaires peuvent utiliser <strong>Continuer avec Google</strong> ou <strong>Continuer avec Apple</strong> sur la page de connexion, et un nouveau compte peut être créé de la même façon, sans mot de passe à choisir. Si vous avez déjà un compte sous la même adresse courriel, c’est ce même compte qui s’ouvre et votre mot de passe continue de fonctionner; sinon, connectez-vous une fois avec votre mot de passe, puis associez Google ou Apple dans <strong>Mon profil → Comptes associés</strong>. Les employés conservent leur courriel et leur mot de passe dans le portail employé, et la tablette de pointage conserve son NIP.",
-'faq.q32':'Y a-t-il une application mobile?','faq.a32':'Des applications mobiles arrivent bientôt sur iPhone et Android : une pour les employés et une pour les propriétaires et les gestionnaires. Dès aujourd’hui, les employés pointent depuis leur téléphone dans le navigateur, sur punchclock.ca, sans rien installer, et les propriétaires utilisent le même site Web sur leur téléphone. Elles seront incluses dans les forfaits Croissance et Entreprise.',
+'faq.q32':'Y a-t-il une application mobile?','faq.a32':'Oui, deux, pour iPhone et Android, incluses avec tous les forfaits payants (Débutant, Croissance et Entreprise), pas avec le forfait Gratuit. PunchClock Crew est pour les employés : pointage, quarts, heures et congés. PunchClock Crew Admin est pour les propriétaires et les gestionnaires : qui est là, demandes, horaire et heures. Les deux ont une application Apple Watch; celle d’Admin est offerte avec Croissance et Entreprise. Téléchargez-les sur punchclock.ca/app et punchclock.ca/app/admin. Avec tous les forfaits, PunchClock fonctionne aussi dans le navigateur.',
 'help.toTitle':'Demandes de congé',
 'help.toDesc':'La page <strong>Congés</strong> regroupe les vacances, les congés de maladie et autres absences. Les employés ayant accès au portail font leurs demandes eux-mêmes et celles-ci arrivent ici avec le statut <em>En attente</em>; vous pouvez aussi ajouter une absence directement. Les congés approuvés apparaissent dans l\'horaire et au bas des rapports de paie, pour que les heures et les absences concordent sur la même période.',
 'help.schedTitle':'Créer un horaire','help.labelsTitle':"Étiquettes de travail : planifier des personnes pour des tâches, chantiers ou projets précis",'help.labelsDesc':"Les <strong>étiquettes de travail</strong> indiquent <em>à quoi sert</em> un quart : déneigement, un chantier client, un projet, une tâche que votre entreprise veut suivre. Elles font partie de la planification (incluse dans Croissance et Entreprise, en complément sur Débutant), et les noms sont entièrement les vôtres.<br><br><strong>Configuration</strong><ol><li>Ouvrez <strong>Horaires</strong> et cliquez sur <strong>Créer des étiquettes</strong> (ou <strong>Gérer les étiquettes</strong> une fois que vous en avez) au-dessus de la grille.</li><li>Saisissez un nom (par exemple <em>Déneigement</em>), choisissez une couleur et cliquez sur <strong>Ajouter une étiquette</strong>. Répétez pour chaque type de travail.</li></ol><strong>Utilisation</strong><ol><li>Cliquez sur <em>+</em> dans une case, ou sur un quart existant, et choisissez l'<strong>Étiquette</strong>.</li><li>Une journée avec deux types de travail? Ajoutez un deuxième quart pour la même personne et le même jour avec une autre étiquette (8 h à 12 h Déneigement, 13 h à 17 h Transport).</li><li>Servez-vous de <strong>Appliquer aussi ce quart à</strong> (autres jours) et <strong>Assigner aussi ce quart à</strong> (autres employés) pour donner le même quart étiqueté à plusieurs jours et personnes en un seul enregistrement.</li><li>Cliquez sur une étiquette au-dessus de la grille pour n'afficher que ces quarts. La colonne Heures montre alors seulement les heures planifiées pour cette étiquette. Cliquez sur <strong>Toutes</strong> pour revenir.</li></ol><strong>Au pointage (facultatif)</strong><ol><li>Ouvrez <strong>Sites</strong>, modifiez votre entreprise et réglez <strong>Étiquettes de travail au pointage</strong> à <em>Demander, mais permettre de passer</em> ou <em>Obligatoire</em>. C'est <em>Désactivé</em> par défaut.</li><li>Dès lors, après avoir entré leur NIP pour pointer leur entrée, les employés choisissent sur quoi ils travaillent. S'ils ont un quart étiqueté aujourd'hui, cette étiquette est mise en évidence comme <em>Prévu</em>.</li><li>Changement de tâche en cours de quart? Ils sélectionnent leur nom et touchent <strong>Changer de tâche</strong>, entrent leur NIP et choisissent la nouvelle tâche. Leurs heures se poursuivent sans interruption et la page Activité affiche une pastille <em>Changement</em>.</li><li>Au retour d'une pause, ils reprennent automatiquement la même tâche.</li><li>Sur la page <strong>Activité</strong>, chaque entrée affiche son étiquette et vous pouvez filtrer par étiquette. En modifiant un pointage ou en ajoutant un pointage oublié, vous pouvez aussi définir l'étiquette.</li></ol><strong>Dans les rapports</strong><ul><li>Une fois que des pointages portent des étiquettes, <strong>Rapports</strong> offre un filtre <strong>Étiquette</strong>, une colonne Étiquette et un tableau <strong>Heures par étiquette</strong> qui montre les heures de chaque étiquette et qui les a travaillées. L'exportation PDF, Excel ou CSV inclut les deux.</li><li>Les heures sont comptées à partir du pointage d'entrée qui a commencé le travail. Filtrer par étiquette ne change jamais quelles heures comptent comme du temps supplémentaire : celui-ci est toujours calculé à partir de tout ce que la personne a travaillé dans la semaine.</li><li>Le temps travaillé avant l'activation des étiquettes apparaît comme <em>Sans étiquette</em>.</li></ul><strong>Bon à savoir</strong><ul><li>Le choix au pointage n'apparaît sur une borne que si le réglage ci-dessus est activé, et il n'affiche que vos étiquettes actives.</li><li>Les employés voient l'étiquette sur leurs quarts dans le portail employé et dans le courriel d'horaire.</li><li><strong>Archivez</strong> une étiquette que vous n'utilisez plus : elle disparaît du choix mais reste sur les quarts passés. <strong>Supprimer</strong> la retire; les quarts qui l'utilisaient conservent leurs heures mais perdent l'étiquette.</li><li>Une étiquette n'est pas la même chose que le <em>Département</em> d'un employé. Un département dit qui est la personne (un seul par personne). Une étiquette dit à quoi sert un quart précis, donc une même personne peut faire un travail différent selon les jours ou les heures.</li><li>Les propriétaires et les administrateurs créent et modifient les étiquettes. Les gestionnaires de site peuvent les utiliser en planifiant.</li></ul>",
@@ -22660,7 +22870,7 @@ fr:{
 'land.addonSchedSub':'Créateur de quarts · vue hebdomadaire · assignation par site · synchro calendrier',
 'land.addonSchedDesc':'Planifiez votre semaine à l\'avance. Assignez des quarts aux employés par site, consultez l\'horaire dans une grille hebdomadaire claire et informez votre équipe de leurs quarts de travail — directement dans PunchClock. Les employés peuvent aussi ajouter leurs quarts à Google Agenda, au Calendrier Apple ou à Outlook.',
 'land.addonSchedNote':'À ajouter au forfait Débutant',
-'land.f.startSched':'Planification des horaires : complément à 14,95 $/mois (inclus dans Croissance+)','land.f.growSched':'Planification des horaires incluse (complément à 14,95 $/mois sur Débutant)','land.f.bizSched':'Planification des horaires incluse','land.f.apps':'Applications iPhone et Android (à venir)',
+'land.f.startSched':'Planification des horaires : complément à 14,95 $/mois (inclus dans Croissance+)','land.f.growSched':'Planification des horaires incluse (complément à 14,95 $/mois sur Débutant)','land.f.bizSched':'Planification des horaires incluse','land.f.apps':'Applications iPhone et Android, pour vous et votre équipe',
 'addon.included':'✓ Inclus dans votre forfait','addon.schedIncludedLabel':'Planification','addon.includedToast':'La planification est incluse dans votre forfait.','sched.growthLink':'Ou passez à Croissance : la planification est incluse.',
 'land.addonSchedBtn':'Ajouter la planification',
 'addon.scheduling':'Complément Planification',
@@ -22940,6 +23150,7 @@ function applyAllTranslations(){
     var next='assets/screenshots/'+img.dataset.shot+'-'+_appLang+'.webp';
     if(!img.getAttribute('src').endsWith(next)) img.setAttribute('src',next);
   });
+  if(typeof renderAppsBanners==='function'){ renderAppsBanners(); drawAppQrs(document.getElementById('landingApps')); }
   // Sync lang switcher button states
   document.querySelectorAll('.lang-btn[data-lang]').forEach(function(btn){
     btn.classList.toggle('active',btn.dataset.lang===_appLang);

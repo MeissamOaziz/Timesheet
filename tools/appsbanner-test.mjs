@@ -1,7 +1,6 @@
-// "Phone apps are on the way" (owner, 2026-11-28): the home page's apps section and the Growth and Business pricing
-// cards for visitors, a notice on the dashboard for owners and co-admins. The plan it names is a promise to customers, so the exact text is pinned here in both languages:
-// coming soon with no date or month anywhere (owner, 2026-11-28), included with Growth and Business, nothing about
-// Starter or Free.
+// The phone apps (in the stores since 2026-12-15): home page strip and section, dashboard card, "Get the apps" window,
+// pricing cards. The plan rule is a promise to customers and is pinned here in both languages (owner, 2026-12-15):
+// every PAID plan, from Starter; never Free, not even during the 14-day preview.
 // The network is stubbed: nothing real is contacted.
 //   node tools/appsbanner-test.mjs [folder-for-screenshots]
 import { chromium } from 'playwright';
@@ -58,40 +57,36 @@ const MGR = { id: 'a2', name: 'Mia', email: 'm@x.ca', role: 'manager', plan: 'fr
 const signIn = (page, sess) => page.evaluate((s) => { Sess.set(s, false); C.companies = [{ id: 'c1', name: 'Acme', admin_id: 'a1' }]; hideLanding(); updateNav(); navigate('dashboard'); renderReferralBanners(); }, sess);
 const visible = (page, id) => page.evaluate((id) => { const e = document.getElementById(id); return !!e && e.style.display !== 'none' && e.offsetParent !== null; }, id);
 const text = (page, id) => page.evaluate((id) => document.getElementById(id).innerText.replace(/\s+/g, ' ').trim(), id);
-const WORDING = {
-  en: /^Our iPhone and Android apps are coming soon\. They will be included with the Growth and Business plans\. Hide$/,
-  fr: /^Nos applications pour iPhone et Android arrivent bientôt\. Elles seront incluses dans les forfaits Croissance et Entreprise\. Masquer$/,
-};
-
 for (const lang of ['en', 'fr']) {
   console.log(`\n── home page, ${lang} ──`);
   const { page, st, ctx } = await open('', { viewport: { width: 375, height: 800 } });
   await page.evaluate((l) => { setLang(l); showLanding(); }, lang);
   const txt = await text(page, 'landingApps');
-  ok(`${lang}: the home page's apps section names the plans`, lang === 'fr' ? /Elles seront incluses dans les forfaits Croissance et Entreprise\./.test(txt) : /They will be included with the Growth and Business plans\./.test(txt), txt);
-  ok(`${lang}: no price, no store name, no Starter or Free in it`, !/\$|App Store|Google Play|Starter|Débutant|\bFree\b|Gratuit/i.test(txt), txt);
-  ok(`${lang}: it is the only apps notice on the home page (no second banner)`, await page.evaluate(() => !document.getElementById('appsLandBanner') && document.querySelectorAll('#landingPage .apps-banner').length === 0));
+  ok(`${lang}: the section says which plans include the apps`, lang === 'fr' ? /incluses avec tous les forfaits payants, à partir de Débutant/.test(txt) && /pas avec le forfait Gratuit/.test(txt) : /included with every paid plan, from Starter/.test(txt) && /not with Free/.test(txt), txt);
+  ok(`${lang}: no price and no "coming soon" in it`, !/\$|coming soon|à venir|bientôt/i.test(txt), txt);
+  ok(`${lang}: the strip is there, and its cross hides it`, await page.evaluate(() => { const e = document.getElementById('appsStrip'); const a = !e.hidden; e.querySelector('button').click(); return a && e.hidden; }));
+  ok(`${lang}: every picture loads`, await page.evaluate(async () => { const im = [...document.querySelectorAll('#landingApps img')]; for (const i of im) { i.loading = 'eager'; if (!i.complete) await new Promise((r) => { i.onload = i.onerror = r; }); } return im.length === 8 && im.every((i) => i.naturalWidth > 0); }));
   ok(`${lang}: no sideways scroll on a phone`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   ok(`${lang}: no page errors`, st.errs.length === 0, st.errs.join(' / '));
   await ctx.close();
 }
 
-console.log('\n── dashboard ──');
-{
+console.log('\n── dashboard and "Get the apps" ──');
+const recent = new Date(Date.now() - 3 * 864e5).toISOString();
+for (const [who, sess, downloads, plansBtn] of [
+  ['an owner on Free', OWNER, false, true], ['an owner on Free inside the 14-day preview', { ...OWNER, preview: true }, false, true],
+  ['a site manager on Free', MGR, false, false], ['an owner on Starter', { ...OWNER, plan: 'starter' }, true, false], ['an owner on Growth', { ...OWNER, plan: 'growth' }, true, false],
+]) {
   const { page, st, ctx } = await open();
-  await signIn(page, OWNER);
-  ok('an owner on the Free plan sees it on the dashboard', await visible(page, 'appsDashBanner'));
-  ok('with the same wording', WORDING.en.test(await text(page, 'appsDashBanner')), await text(page, 'appsDashBanner'));
-  await shot(page, 'apps-dashboard');
-  await page.click('#appsDashBanner .link-btn');
-  ok('Hide removes it from the dashboard', !(await visible(page, 'appsDashBanner')));
-  ok('no page errors', st.errs.length === 0, st.errs.join(' / '));
-  await ctx.close();
-}
-{
-  const { page, st, ctx } = await open();
-  await signIn(page, MGR);
-  ok('a site manager does not see it (plans are not theirs to choose)', !(await visible(page, 'appsDashBanner')));
+  await signIn(page, sess);
+  if (sess.preview) await page.evaluate((d) => { C.acctCreatedAt = d; }, recent);
+  ok(`${who} sees the card`, await visible(page, 'appsDashBanner'));
+  ok(`${who}: the card ${downloads ? 'talks about sharing' : 'says it needs a paid plan'}`, (downloads ? /share the employee app/ : /Included with every paid plan/).test(await text(page, 'appsDashBanner')), await text(page, 'appsDashBanner'));
+  await page.evaluate(() => openGetApps());
+  ok(`${who} ${downloads ? 'gets' : 'does not get'} the QR codes and links`, (await visible(page, 'gaGrid')) === downloads && (await visible(page, 'gaFree')) === !downloads);
+  ok(`${who}: "See the plans" ${plansBtn ? 'shown' : 'not shown'}`, (await visible(page, 'gaPlansBtn')) === plansBtn);
+  await page.evaluate(() => { closeModal('getAppsModal'); appsBannerHide('dash'); });
+  ok(`${who} can hide the card`, !(await visible(page, 'appsDashBanner')));
   ok('no page errors', st.errs.length === 0, st.errs.join(' / '));
   await ctx.close();
 }
@@ -111,12 +106,12 @@ for (const lang of ['en', 'fr']) {
   await page.evaluate((l) => { setLang(l); showLanding(); }, lang);
   const cards = await page.evaluate(() => [...document.querySelectorAll('.price-card')].map((c) => ({
     name: c.querySelector('.price-name').getAttribute('data-i18n'), lines: [...c.querySelectorAll('.price-features li')].map((li) => li.innerText.trim()) })));
-  const line = lang === 'fr' ? 'Applications iPhone et Android (à venir)' : 'iPhone and Android apps (coming soon)';
+  const line = lang === 'fr' ? 'Applications iPhone et Android, pour vous et votre équipe' : 'iPhone and Android apps, for you and your team';
   const has = (n) => { const c = cards.find((c) => c.name === n); return !!c && c.lines.includes(line); };
-  const mentions = (n) => { const c = cards.find((c) => c.name === n); return !c || c.lines.some((l) => /iPhone|Android/i.test(l)); };
+  const mentions = (n) => { const c = cards.find((c) => c.name === n); return !c || c.lines.some((l) => /iPhone|Android|\bapps?\b|application/i.test(l)); };
   ok(`${lang}: the four plan cards are there`, ['plan.free', 'plan.starter', 'plan.growth', 'plan.business'].every((n) => cards.some((c) => c.name === n)), cards.map((c) => c.name).join(' '));
-  ok(`${lang}: Growth and Business list the apps as coming soon`, has('plan.growth') && has('plan.business'), JSON.stringify(cards.filter((c) => /growth|business/.test(c.name))));
-  ok(`${lang}: Free and Starter do not mention them`, !mentions('plan.free') && !mentions('plan.starter'));
+  ok(`${lang}: Starter lists the apps (Growth and Business include all of Starter)`, has('plan.starter'));
+  ok(`${lang}: Free does not mention them`, !mentions('plan.free'));
   ok(`${lang}: no page errors`, st.errs.length === 0, st.errs.join(' / '));
   await ctx.close();
 }

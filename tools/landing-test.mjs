@@ -125,10 +125,10 @@ console.log('\n── home page layout (2026-11-28) ─────────�
   }));
   await page.click('#landWayBtnTablet');
 
-  // Apps band: what it says, and what it must not (no date, no store badge, no link).
-  const apps = await page.evaluate(()=>{ const e=document.getElementById('landingApps'); return {t:e.innerText, links:e.querySelectorAll('a,img').length}; });
-  ok('apps band (EN) says the apps are coming soon', /Mobile apps coming soon/.test(apps.t) && /PunchClock Crew Admin/.test(apps.t) && /iPhone and Android/.test(apps.t), apps.t);
-  ok('apps band has no date, store badge or download link', apps.links===0 && !/20\d\d|january|february|march|spring|summer|App Store|Google Play|watch|reminder/i.test(apps.t));
+  // Apps section: both apps, both stores, the plan rule (owner, 2026-12-15: paid plans only), and no date.
+  const apps = await page.evaluate(()=>{ const e=document.getElementById('landingApps'); return {t:e.innerText, links:[...e.querySelectorAll('a')].map(x=>x.href)}; });
+  ok('apps section names both apps and the plan rule', /PunchClock Crew Admin/.test(apps.t) && /included with every paid plan, from Starter/.test(apps.t) && /not with Free/.test(apps.t), apps.t);
+  ok('apps section: four store links, no date, no arrival reminders', apps.links.length===4 && apps.links.filter(h=>h.startsWith('https://apps.apple.com/ca/app/id')).length===2 && apps.links.filter(h=>h.startsWith('https://play.google.com/store/apps/details?id=ca.punchclock.crew')).length===2 && !/20\d\d|coming soon|reminder/i.test(apps.t), JSON.stringify(apps.links));
 
   // Features: six first, the rest behind one button, in the DOM all along.
   const feats = () => page.evaluate(()=>({vis:[...document.querySelectorAll('#landingFeatures .feature-card')].filter(e=>e.offsetParent!==null).length,
@@ -149,7 +149,7 @@ console.log('\n── home page layout (2026-11-28) ─────────�
   const fr = await page.evaluate(()=>({apps:document.getElementById('landingApps').innerText, ways:document.getElementById('landingWays').innerText,
     btn:document.getElementById('landFeatMore').textContent.trim(), shot:document.querySelector('#landWayTablet img').getAttribute('src'),
     faq:(renderFAQ(), (document.getElementById('faqItem32')||{}).innerText||'')}));
-  ok('apps band (FR) is in French', /Applications mobiles à venir/.test(fr.apps) && /iPhone et Android/.test(fr.apps), fr.apps);
+  ok('apps band (FR) is in French', /Les deux applications sont incluses avec tous les forfaits payants/.test(fr.apps), fr.apps);
   ok('two ways (FR) is in French, with the French screenshot', /Tablette à l’entrée/.test(fr.ways) && /Leur propre téléphone/.test(fr.ways) && /-fr\.webp$/.test(fr.shot), fr.shot);
   ok('features button (FR) is in French', fr.btn==='Voir toutes les fonctions', fr.btn);
   ok('FAQ (FR): « Y a-t-il une application mobile? »', /Y a-t-il une application mobile\?/.test(fr.faq));

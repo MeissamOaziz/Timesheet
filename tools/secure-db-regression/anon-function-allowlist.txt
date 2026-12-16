@@ -10,6 +10,7 @@
 # The employee mobile app (2026-11-04 migrations) calls portal_* with the public key; each one authenticates with the
 # session token in code, except portal_app_config (returns only the minimum app version).
 # admin_app_config (20261123_admin_app_config.sql) is the admin app's version gate: no session, returns only the minimum version.
+# admin_app_allowed (20261216_apps_paid_plans_only.sql) takes the session token and answers ok, plan or unauthorized: nothing else.
 # The admin mobile app (20261105_admin_push_tokens.sql) calls admin_register_push_token / admin_unregister_push_token
 # the same way, authenticating with the admin session token (58 functions in total).
 accept_invitation
@@ -18,6 +19,7 @@ activate_invited_admin
 admin_delete_survey
 admin_list_surveys
 admin_logout
+admin_app_allowed
 admin_app_config
 admin_register_push_token
 admin_set_survey_status
