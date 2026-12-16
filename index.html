@@ -12905,7 +12905,10 @@ async function saveInvite(){
     const myCo=C.companies.find(c=>c.admin_id===primaryAdminId)||C.companies[0];
     if(!myCo){showMsg('inviteMsg',t('msg.noCompanySupport'),'error');return;}
     const token=crypto.randomUUID();
-    await DB.insert('invitations',{token,inviter_admin_id:sess.id,company_id:myCo.id,email,role,site_ids:siteIds,expires_at:new Date(Date.now()+7*24*60*60*1000).toISOString()});
+    // The server and accept_invitation know two roles: 'admin' (co-admin) and 'manager'. The radio's value is
+    // 'co_admin', which secure-db refuses as an invalid role (shown as "no permission"), so it is mapped here.
+    const dbRole=role==='manager'?'manager':'admin';
+    await DB.insert('invitations',{token,inviter_admin_id:sess.id,company_id:myCo.id,email,role:dbRole,site_ids:siteIds,expires_at:new Date(Date.now()+7*24*60*60*1000).toISOString()});
     try{
       await sendAppEmail('invitation',{token});
     }catch(emailErr){console.warn('Invite email failed:',emailErr);}

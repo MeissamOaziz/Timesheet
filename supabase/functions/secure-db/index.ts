@@ -1673,6 +1673,8 @@ async function roleViolation(
       if (method === 'PATCH') return 'Forbidden: an invitation is cancelled by deleting it';
       if (method === 'POST') {
         for (const r of rows) {
+          // Website pages from before the 2026-12-16 fix send the invite window's 'co_admin': store it as 'admin'.
+          if (r.role === 'co_admin') r.role = 'admin';
           if (!['admin', 'manager'].includes(String(r.role))) return 'Forbidden: invalid role';
           if (r.status !== undefined && r.status !== 'pending') return 'Forbidden: invalid status';
           if (r.inviter_admin_id !== undefined && r.inviter_admin_id !== caller.adminId && r.inviter_admin_id !== caller.primaryAdminId) return 'Forbidden: invitations are sent as yourself';
