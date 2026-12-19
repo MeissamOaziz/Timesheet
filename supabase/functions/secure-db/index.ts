@@ -1082,6 +1082,68 @@ async function verifyPinProof(proof: unknown, empId: string, siteId: string): Pr
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
   return diff === 0;
 }
+
+// ── Kiosk rows are built by the server (2026-12-19, audit E-01) ────────────────────────────────────────
+// A PIN proof only says "this person is at this terminal now". It must not let them choose WHEN or HOW the punch is
+// recorded, so a kiosk insert keeps only the fields below; the company, names, site, source and review flags come from
+// the server, and punched_at is the database's now(). The wall-clock date and time the tablet sends are kept only when
+// they look like a correct clock in some real time zone (UTC-12 to UTC+14, within 3 minutes of a quarter-hour offset);
+// otherwise the server's time in the company's zone is stored and the punch is flagged time_mismatch for review.
+const KIOSK_GEO_STATUS = new Set(['kiosk', 'ok', 'outside', 'unavailable', 'skipped']);
+// Fields the shipped clients send that the server now sets itself: dropping them is expected and not logged.
+const KIOSK_SERVER_SET = new Set(['company_id', 'emp_name', 'site_id', 'site_name', 'status']);
+const KIOSK_CLOCK_SLACK_MIN = 3;
+const finiteIn = (v: unknown, lo: number, hi: number): number | undefined =>
+  (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi) ? v : undefined;
+const DATE_PARTS_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const WALL_TIME_RE = /^([01]\d|2[0-4]):([0-5]\d)(?::([0-5]\d))?$/;
+
+function kioskWallTimeOk(date: unknown, time: unknown, nowMs = Date.now()): boolean {
+  const d = typeof date === 'string' ? DATE_PARTS_RE.exec(date) : null;
+  const t = typeof time === 'string' ? WALL_TIME_RE.exec(time) : null;
+  if (!d || !t) return false;
+  const wall = Date.UTC(+d[1], +d[2] - 1, +d[3], +t[1] % 24, +t[2], +(t[3] || 0));
+  if (!Number.isFinite(wall) || new Date(wall).getUTCDate() !== +d[3] || new Date(wall).getUTCMonth() !== +d[2] - 1) return false;
+  const diffMin = (wall - nowMs) / 60000;
+  if (diffMin < -12 * 60 - KIOSK_CLOCK_SLACK_MIN || diffMin > 14 * 60 + KIOSK_CLOCK_SLACK_MIN) return false;
+  return Math.abs(diffMin - Math.round(diffMin / 15) * 15) <= KIOSK_CLOCK_SLACK_MIN;
+}
+
+function wallNowIn(tz: string, nowMs = Date.now()): { date: string; time: string } {
+  const opts: Intl.DateTimeFormatOptions = { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' };
+  let fmt: Intl.DateTimeFormat;
+  try { fmt = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: tz }); }
+  catch { fmt = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'America/Toronto' }); }
+  const p: Record<string, string> = {};
+  for (const part of fmt.formatToParts(new Date(nowMs))) p[part.type] = part.value;
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${String(+p.hour % 24).padStart(2, '0')}:${p.minute}:${p.second}` };
+}
+
+// "24:05" (some old browsers' midnight) and "9:05" become "00:05:00" / "09:05:00"; anything else gives null.
+function validDate(date: unknown): boolean {
+  const d = typeof date === 'string' ? DATE_PARTS_RE.exec(date) : null;
+  if (!d) return false;
+  const ms = Date.UTC(+d[1], +d[2] - 1, +d[3]);
+  return new Date(ms).getUTCDate() === +d[3] && new Date(ms).getUTCMonth() === +d[2] - 1;
+}
+
+function normWallTime(time: unknown): string | null {
+  const t = typeof time === 'string' ? WALL_TIME_RE.exec(time) : null;
+  return t ? `${String(+t[1] % 24).padStart(2, '0')}:${t[2]}:${t[3] || '00'}` : null;
+}
+
+async function companyTimeZone(companyId: unknown): Promise<string> {
+  if (typeof companyId !== 'string' || !TOKEN_RE.test(companyId)) return 'America/Toronto';
+  const co = (await restJson(`companies?id=eq.${companyId}&select=digest_timezone&limit=1`))?.[0];
+  return typeof co?.digest_timezone === 'string' && co.digest_timezone ? co.digest_timezone : 'America/Toronto';
+}
+
+// Names of the request fields that were neither kept nor expected (for the audit log; never values).
+function droppedKioskFields(src: Record<string, unknown>, kept: Set<string>): string[] {
+  return Object.keys(src).filter(k => !kept.has(k) && !KIOSK_SERVER_SET.has(k))
+    .map(k => (/^[a-z_][a-z0-9_]{0,40}$/.test(k) ? k : '?')).sort();
+}
+
 // Every PIN attempt is written down BEFORE it is judged (so a burst of parallel guesses cannot all
 // slip under the limit) and removed again when the PIN turns out to be right, which leaves only wrong
 // guesses to count. The audit_log write is awaited here, unlike the usual fire-and-forget logging.
@@ -2689,6 +2751,8 @@ Deno.serve(async (req: Request) => {
   } catch {
     return errResp('Invalid request body', 400);
   }
+  // Set on a kiosk punch that carries an operation id, so a retried insert answers with the row the first try wrote.
+  let kioskOp: { empId: string; opId: string; type: string } | null = null;
   // ── Request-shape validation (security) ──────────────────────────────────────────────────────
   // `method` used to be compared with exact upper-case strings below, so any other spelling
   // ('post', 'get', 'delete') skipped the auth gate, the protected-table gate and the tenant scoping
@@ -2906,12 +2970,13 @@ Deno.serve(async (req: Request) => {
     if (caller || !kioskSiteId) return errResp('Unauthorized', 401);
     if (!(await verifySite(kioskSiteId))) return errResp('Unauthorized', 401);
     const vb = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-    const vEmp = strOf(vb.employee_id, 60), vPin = strOf(vb.pin, 8);
+    const vEmp = strOf(vb.employee_id, 60).toLowerCase(), vPin = strOf(vb.pin, 8);
     if (!UUID_RE.test(vEmp) || !/^\d{4}$/.test(vPin)) return jsonResp({ ok: false, error: 'invalid' }, 400);
     const attempt = await pinAttemptStart(kioskSiteId, vEmp);
     if (attempt.locked) return jsonResp({ ok: false, locked: true, error: 'Too many wrong PINs. Please wait a few minutes.' }, 429);
-    const emp = (await restJson(`employees?id=eq.${vEmp}&select=id,site_id,pin&limit=1`))?.[0];
-    if (!emp || emp.site_id !== kioskSiteId || !emp.pin || String(emp.pin) !== vPin) return jsonResp({ ok: false, error: 'incorrect' }, 200);
+    const emp = (await restJson(`employees?id=eq.${vEmp}&select=id,site_id,pin,active&limit=1`))?.[0];
+    // A deactivated employee gets the same answer as a wrong PIN (nothing to probe).
+    if (!emp || emp.active === false || emp.site_id !== kioskSiteId || !emp.pin || String(emp.pin) !== vPin) return jsonResp({ ok: false, error: 'incorrect' }, 200);
     await pinAttemptClear(attempt.id);
     return jsonResp({ ok: true, proof: await mintPinProof(vEmp, kioskSiteId), ttl: PIN_PROOF_TTL_MS });
   }
@@ -3071,16 +3136,74 @@ Deno.serve(async (req: Request) => {
       // id could write punches for any employee id they had seen, in any company.
       if (table === 'punches' || table === 'missed_punch_requests') {
         const kb = body as Record<string, unknown>;
-        const empId = kb.emp_id;
+        const empId = typeof kb.emp_id === 'string' ? kb.emp_id.toLowerCase() : kb.emp_id;
         if (typeof empId !== 'string' || !TOKEN_RE.test(empId)) return errResp('Forbidden: employee does not belong to this site', 403);
-        const emp = (await restJson(`employees?id=eq.${empId}&select=id,site_id,company_id&limit=1`))?.[0];
-        if (!emp || emp.site_id !== kioskSiteId) return errResp('Forbidden: employee does not belong to this site', 403);
+        const emp = (await restJson(`employees?id=eq.${empId}&select=id,site_id,company_id,name,active&limit=1`))?.[0];
+        // A deactivated employee is refused like a stranger: same answer, nothing to probe.
+        if (!emp || emp.active === false || emp.site_id !== kioskSiteId) return errResp('Forbidden: employee does not belong to this site', 403);
         if (kb.company_id !== undefined && kb.company_id !== null && kb.company_id !== emp.company_id) {
           return errResp('Forbidden: employee does not belong to this site', 403);
         }
-        if (kb.company_id === undefined && table === 'punches') kb.company_id = emp.company_id;
         // ...and the person at the terminal must have just proved that employee's PIN to the server.
         if ((kioskStrict || pinProof) && !(await verifyPinProof(pinProof, empId, kioskSiteId))) return errResp('PIN required', 401);
+
+        // The row is rebuilt here (see "Kiosk rows are built by the server"): nothing else from the request is stored,
+        // and the request's filter is dropped, so it cannot carry columns=, on_conflict= or any other PostgREST option.
+        filter = '';
+        const site = (await restJson(`sites?id=eq.${kioskSiteId}&select=name&limit=1`))?.[0];
+        const siteName = typeof site?.name === 'string' ? site.name : null;
+        const empName = typeof emp.name === 'string' ? emp.name : null;
+        if (table === 'punches') {
+          if (kb.type !== 'IN' && kb.type !== 'OUT') return errResp('Invalid punch type', 400);
+          const row: Record<string, unknown> = {
+            emp_id: empId, emp_name: empName, company_id: emp.company_id, site_id: kioskSiteId, site_name: siteName,
+            type: kb.type, source: 'kiosk', is_manual: false,
+          };
+          const kept = new Set(['emp_id', 'type']);
+          const keep = (k: string, v: unknown) => { if (v !== undefined) { row[k] = v; kept.add(k); } };
+          if (typeof kb.is_break === 'boolean') keep('is_break', kb.is_break);
+          if (typeof kb.is_switch === 'boolean') keep('is_switch', kb.is_switch);
+          if (kb.label_id === null || (typeof kb.label_id === 'string' && TOKEN_RE.test(kb.label_id))) keep('label_id', kb.label_id);
+          if (typeof kb.client_op_id === 'string' && UUID_RE.test(kb.client_op_id)) keep('client_op_id', kb.client_op_id.toLowerCase());
+          keep('geo_lat', finiteIn(kb.geo_lat, -90, 90));
+          keep('geo_lng', finiteIn(kb.geo_lng, -180, 180));
+          keep('geo_accuracy_m', finiteIn(kb.geo_accuracy_m, 0, 1e6));
+          keep('geo_distance_m', finiteIn(kb.geo_distance_m, 0, 2e7));
+          if (typeof kb.geo_status === 'string' && KIOSK_GEO_STATUS.has(kb.geo_status)) keep('geo_status', kb.geo_status);
+          if (kioskWallTimeOk(kb.punch_date, kb.punch_time)) {
+            keep('punch_date', kb.punch_date);
+            keep('punch_time', normWallTime(kb.punch_time));
+          } else {
+            const now = wallNowIn(await companyTimeZone(emp.company_id));
+            row.punch_date = now.date;
+            row.punch_time = now.time;
+            // A claimed time that is not a plausible clock is replaced and flagged; no claim at all is just filled in.
+            if (kb.punch_date !== undefined || kb.punch_time !== undefined) {
+              row.review_flags = ['time_mismatch'];
+              kept.add('punch_date'); kept.add('punch_time');
+              logAudit(null, 'kiosk_time_mismatch', 'punches', 'POST', `site:${kioskSiteId}`);
+            }
+          }
+          if (typeof row.client_op_id === 'string') kioskOp = { empId, opId: row.client_op_id, type: kb.type };
+          const dropped = droppedKioskFields(kb, kept);
+          if (dropped.length) logAudit(null, 'kiosk_field_dropped', 'punches', 'POST', dropped.join(',').slice(0, 200));
+          body = row;
+        } else {
+          const row: Record<string, unknown> = {
+            emp_id: empId, emp_name: empName, company_id: emp.company_id, site_id: kioskSiteId, status: 'pending',
+          };
+          if (kb.type !== 'IN' && kb.type !== 'OUT') return errResp('Invalid punch type', 400);
+          if (!validDate(kb.requested_date) || !normWallTime(kb.requested_time)) {
+            return errResp('Invalid date or time', 400);
+          }
+          row.type = kb.type; row.requested_date = kb.requested_date; row.requested_time = kb.requested_time;
+          const kept = new Set(['emp_id', 'type', 'requested_date', 'requested_time', 'reason']);
+          if (typeof kb.reason === 'string') row.reason = kb.reason.slice(0, 500);
+          else if (kb.reason !== null && kb.reason !== undefined) kept.delete('reason');
+          const dropped = droppedKioskFields(kb, kept);
+          if (dropped.length) logAudit(null, 'kiosk_field_dropped', 'missed_punch_requests', 'POST', dropped.join(',').slice(0, 200));
+          body = row;
+        }
       }
       // A visitor row is written by the server: the company comes from the site, the arrival time is now, and only the
       // four things the form asks for are taken from the request. Only for a company that switched visitor check-in on.
@@ -3090,6 +3213,7 @@ Deno.serve(async (req: Request) => {
         const vb = body as Record<string, unknown>;
         const fullName = strOf(vb.full_name, 200);
         if (!fullName) return errResp('Full name is required', 400);
+        filter = '';
         const site = (await restJson(`sites?id=eq.${kioskSiteId}&select=company_id&limit=1`))?.[0];
         const co = site?.company_id ? (await restJson(`companies?id=eq.${site.company_id}&select=visitor_checkin_enabled&limit=1`))?.[0] : null;
         if (!co) return errResp('Could not check this visitor in', 502);
@@ -3308,6 +3432,16 @@ Deno.serve(async (req: Request) => {
       });
       upstreamStatus = upstream.status;
       text = await upstream.text();
+      // A kiosk retry of a punch that already landed (same employee, same operation id: unique index
+      // punches_emp_client_op_uidx) answers with the stored row instead of an error, so a lost reply never doubles a punch.
+      if (kioskOp && upstreamStatus === 409) {
+        const prior = await restJson(`punches?emp_id=eq.${kioskOp.empId}&client_op_id=eq.${kioskOp.opId}&site_id=eq.${kioskSiteId}` +
+          `&select=id,emp_id,emp_name,company_id,type,punch_date,punch_time,punched_at,site_id,site_name,is_break,is_switch,label_id,source,client_op_id&limit=1`);
+        if (prior && prior.length === 1 && prior[0].type === kioskOp.type) {
+          upstreamStatus = 201;
+          text = JSON.stringify(prior);
+        }
+      }
     }
 
     // 204 No Content — must not have a body (HTTP spec)

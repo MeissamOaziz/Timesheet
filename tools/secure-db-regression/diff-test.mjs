@@ -43,6 +43,12 @@ const feedRows = { [E_OWN]: { employee_id: E_OWN, token_hash: 'f'.repeat(64), cr
   [E_S2]: { employee_id: E_S2, token_hash: 'e'.repeat(64), created_at: '2026-11-11T12:00:00Z', last_read_at: null },
   [E_OTHER]: { employee_id: E_OTHER, token_hash: 'd'.repeat(64), created_at: '2026-11-12T12:00:00Z', last_read_at: null } };
 empRows.e1 = { id: 'e1', company_id: 'c1', site_id: 's1' }; empRows.e9 = { id: 'e9', company_id: 'c9', site_id: 's9' };
+// kiosk integrity (2026-12-19): a deactivated employee at s1 with a PIN, and the operation id that "already landed"
+const E_INACTIVE = '00000000-0000-4000-8000-0000000000e7';
+empRows[E_INACTIVE] = { id: E_INACTIVE, name: 'Gone Away', email: null, company_id: 'c1', site_id: 's1', pin: '7777', active: false };
+empRows.enamed = { id: 'enamed', name: 'Real Name', company_id: 'c1', site_id: 's1', active: true };
+const LBL_UUID = '88888888-8888-4888-8888-888888888881';
+const OP_DUP = '77777777-7777-4777-8777-777777777771', OP_NEW = '77777777-7777-4777-8777-777777777772';
 const invRows = {
   [T_OK]: { token: T_OK, email: 'inv@x.ca', role: 'manager', company_id: 'c1', status: 'pending', expires_at: FUTURE },
   [T_OTHER]: { token: T_OTHER, email: 'inv@other.ca', role: 'co_admin', company_id: 'c9', status: 'pending', expires_at: FUTURE },
@@ -247,6 +253,10 @@ function makeFetch() {
     if (p.kind !== 'rest') return j({});
     const t = p.name;
     const eq = (k) => (p.q.get(k) || '').replace(/^eq\./, '');
+    // ---- kiosk integrity (added 2026-12-19): a retried punch hits the unique (emp_id, client_op_id) index ----
+    if (t === 'punches' && method === 'POST') { let b = {}; try { b = JSON.parse(init.body || '{}'); } catch { } if (b && b.client_op_id === OP_DUP) return j({ code: '23505', message: 'duplicate key value violates unique constraint "punches_emp_client_op_uidx"' }, 409); }
+    if (t === 'sites' && method === 'GET' && p.q.get('select') === 'name' && eq('id') === 's1') return j([{ name: 'Main' }]);
+    if (t === 'punches' && method === 'GET' && p.q.get('client_op_id') === 'eq.' + OP_DUP) return j([{ id: 'pDup', emp_id: eq('emp_id'), client_op_id: OP_DUP, site_id: 's1', type: 'IN', source: 'kiosk' }]);
     // ---- admin Apple Watch (added 2026-11-28): only queries the watch code makes ----
     if (t === 'admin_watch_sessions' && method === 'DELETE') return j([{ admin_id: eq('admin_id') }]);
     if (t === 'admins' && method === 'GET' && eq('id') === 'wU') return j({ message: 'unavailable' }, 503);
@@ -317,6 +327,7 @@ function makeFetch() {
     if ((t === 'employees' || t === 'companies') && method === 'GET' && (p.q.get('photo_url') || p.q.get('logo_url') || '').includes('legacy-used')) return j([{ id: 'u1' }]);
     if ((t === 'employees' || t === 'companies') && method === 'GET' && (p.q.has('photo_url') || p.q.has('logo_url'))) return j([]);
     if (t === 'employees' && method === 'GET' && p.q.has('company_id') && p.q.get('select') === 'id') { const cs = (p.q.get('company_id') || '').replace(/^in\.\(|\)$/g, '').split(','); return j(cs.flatMap(c => (employeesOf[c] || []).map(id => ({ id })))); }
+    if (t === 'work_labels' && method === 'GET' && p.q.get('select') === 'id' && eq('id') === LBL_UUID && eq('company_id') === 'c1') return j([{ id: LBL_UUID }]);
     if (t === 'work_labels' && method === 'GET' && p.q.get('select') === 'id') return j(p.q.has('id') ? (eq('id') === 'l1' ? [{ id: 'l1' }] : []) : [{ id: 'l1' }]);
     if (t === 'audit_log' && method === 'GET' && p.q.get('event') === 'eq.kiosk_visitor_in') {
       if (eq('table_name') === 'site:s2') return j(Array.from({ length: 201 }, (_, i) => ({ id: i })));
@@ -410,6 +421,14 @@ const PROOF_E1_S1 = await mintProof('e1', 's1');
 const PROOF_E1_EXPIRED = await mintProof('e1', 's1', -1000);
 const PROOF_E1_FOR_S2 = await mintProof('e1', 's2');
 const PROOF_TAMPERED = PROOF_E1_S1.slice(0, -3) + 'AAA';
+const PROOF_INACTIVE = await mintProof(E_INACTIVE, 's1');
+const PROOF_NAMED = await mintProof('enamed', 's1');
+// kiosk integrity helpers: the wall clock of a tablet that is `offMin` minutes away from UTC, and the row actually sent
+const wallAt = (offMin) => { const iso = new Date(Date.now() + offMin * 60000).toISOString(); return { punch_date: iso.slice(0, 10), punch_time: iso.slice(11, 19) }; };
+const posted = (r, tbl) => { const c = r.calls.find(x => new RegExp(`^POST /rest/v1/${tbl}[ ?]`).test(x)); if (!c) return null; const i = c.indexOf(' {'); try { return JSON.parse(c.slice(i + 1)); } catch { return null; } };
+const postUrl = (r, tbl) => (r.calls.find(x => new RegExp(`^POST /rest/v1/${tbl}[ ?]`).test(x)) || '').split(' ')[1] || '';
+const KI = { table: 'punches', method: 'POST', kioskV: 2, kioskSiteId: 's1', pinToken: PROOF_E1_S1 };
+const sameKeys = (o, keys) => !!o && Object.keys(o).sort().join() === [...keys].sort().join();
 
 // ---------- request corpus ----------
 const S1 = 's1';
@@ -726,12 +745,61 @@ const cases = [
   R('kiosk-pin', 'strict: a proof for one employee does not work for another', { table: 'punches', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { emp_id: 'e9', type: 'IN', site_id: S1 } }, r => r.status === 403 && !r.calls.some(c => /^POST .*punches/.test(c))),
   R('kiosk-pin', 'strict: punch with a valid proof', { table: 'punches', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => (r.status === 201 || r.status === 200) && r.calls.some(c => /^POST .*punches/.test(c))),
   R('kiosk-pin', 'strict: missed-punch request needs the proof too', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: S1, body: { site_id: S1, emp_id: 'e1' } }, r => r.status === 401),
-  R('kiosk-pin', 'strict: missed-punch request with a proof', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { site_id: S1, emp_id: 'e1' } }, r => r.status === 201 || r.status === 200),
+  R('kiosk-pin', 'strict: missed-punch request with a proof', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { site_id: S1, emp_id: 'e1', type: 'IN', requested_date: '2026-12-18', requested_time: '09:00' } }, r => r.status === 201 || r.status === 200),
   R('kiosk-pin', 'strict: visitor check-in needs no PIN', { table: 'visitors', method: 'POST', kioskV: 2, kioskSiteId: S1, body: { site_id: S1, full_name: 'V' } }, r => r.status === 201 || r.status === 200),
   R('kiosk-pin', 'strict: terminal employee list has no PIN and no email', { table: 'employees', method: 'GET', filter: '', kioskV: 2, kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('pin' in e) && !('email' in e) && e.has_pin === true)),
   R('kiosk-pin', 'after the changeover (2026-11-01) a terminal that never announced v2 gets no PIN and no email either', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.obj) && r.obj.length > 0 && r.obj.every(e => !('pin' in e) && !('email' in e) && 'has_pin' in e)),
   R('kiosk-pin', 'after the changeover a punch from a terminal that never announced v2 still needs the PIN proof', { table: 'punches', method: 'POST', kioskSiteId: S1, body: { emp_id: 'e1', type: 'IN', site_id: S1 } }, r => r.status === 401 && !r.calls.some(c => /^POST .*punches/.test(c))),
   R('kiosk-pin', 'an admin still sees the PINs of their own employees', { table: 'employees', method: 'GET', filter: 'active=eq.true', ...own }, r => r.status === 200 && r.obj.some(e => 'pin' in e)),
+  // ---- kiosk integrity (2026-12-19, audit E-01, C-4, F-06): the server builds the kiosk row ----
+  R('kiosk-integrity', 'forged fields are replaced by server values', { ...KI, body: { emp_id: 'enamed', type: 'IN', site_id: 's1', ...wallAt(-300), punched_at: '2020-01-01T00:00:00Z', source: 'mobile', is_manual: true, synced_late: true, review_flags: ['ok'], time_verified: false, clock_skew_s: 9, geo_note: 'x', id: 'p1', company_id: 'c1', emp_name: 'Somebody Else', site_name: 'Fake', created_at: '2020-01-01' }, pinToken: PROOF_NAMED },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.source === 'kiosk' && b.is_manual === false && b.emp_name === 'Real Name' && b.company_id === 'c1' && b.site_id === 's1'
+      && !['punched_at', 'synced_late', 'review_flags', 'time_verified', 'clock_skew_s', 'geo_note', 'id', 'created_at'].some(k => k in b); }),
+  R('kiosk-integrity', 'a clock 7 minutes off: server time in the company zone, flagged time_mismatch', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(7) } },
+    r => { const b = posted(r, 'punches'); const sent = r.payload.body; return r.status === 201 && b && JSON.stringify(b.review_flags) === '["time_mismatch"]' && b.punch_time !== sent.punch_time && /^\d{4}-\d\d-\d\d$/.test(b.punch_date) && /^\d\d:\d\d:\d\d$/.test(b.punch_time); }),
+  R('kiosk-integrity', 'a back-dated punch (yesterday) is replaced and flagged', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(-24 * 60 - 300) } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.review_flags?.[0] === 'time_mismatch' && b.punch_date !== r.payload.body.punch_date; }),
+  R('kiosk-integrity', 'a tablet in another time zone (UTC-3) keeps its wall time, no flag', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(-180) } },
+    r => { const b = posted(r, 'punches'); const w = r.payload.body; return r.status === 201 && b && b.punch_date === w.punch_date && b.punch_time === w.punch_time && !('review_flags' in b); }),
+  R('kiosk-integrity', 'India (UTC+5:30) with a clock 2 minutes fast is kept', { ...KI, body: { emp_id: 'e1', type: 'OUT', site_id: 's1', ...wallAt(332) } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && !('review_flags' in b) && b.punch_time === r.payload.body.punch_time; }),
+  R('kiosk-integrity', 'no date or time sent: filled with server time, no flag', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1' } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && /^\d\d:\d\d:\d\d$/.test(b.punch_time) && !('review_flags' in b); }),
+  R('kiosk-integrity', 'garbage time is replaced and flagged', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', punch_date: '2026-12-19', punch_time: "10:00:00' or 1=1" } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.review_flags?.[0] === 'time_mismatch' && !/or 1=1/.test(JSON.stringify(b)); }),
+  R('kiosk-integrity', 'an invalid punch type is refused', { ...KI, body: { emp_id: 'e1', type: 'MANUAL', site_id: 's1' } }, r => r.status === 400 && !posted(r, 'punches')),
+  R('kiosk-integrity', 'inactive employee: the right PIN gets the wrong-PIN answer', { action: 'kiosk_verify_pin', kioskSiteId: 's1', body: { employee_id: E_INACTIVE, pin: '7777' } }, r => r.status === 200 && r.obj.ok === false && !r.obj.proof),
+  R('kiosk-integrity', 'inactive employee: a punch with a proof is refused', { ...KI, pinToken: PROOF_INACTIVE, body: { emp_id: E_INACTIVE, type: 'IN', site_id: 's1' } }, r => r.status === 403 && !posted(r, 'punches')),
+  R('kiosk-integrity', 'inactive employee: a missed punch is refused', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: 's1', pinToken: PROOF_INACTIVE, body: { emp_id: E_INACTIVE, type: 'IN', site_id: 's1', requested_date: '2026-12-18', requested_time: '09:00' } }, r => r.status === 403 && !posted(r, 'missed_punch_requests')),
+  R('kiosk-integrity', 'the same operation id twice: the stored row comes back, 201', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', client_op_id: OP_DUP } },
+    r => r.status === 201 && Array.isArray(r.obj) && r.obj.length === 1 && r.obj[0].id === 'pDup' && r.calls.some(c => /^GET .*punches\?emp_id=eq\.e1&client_op_id=eq\.77777777-7777-4777-8777-777777777771&site_id=eq\.s1/.test(c))),
+  R('kiosk-integrity', 'a new operation id is stored', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', client_op_id: OP_NEW.toUpperCase() } }, r => r.status === 201 && posted(r, 'punches')?.client_op_id === OP_NEW),
+  R('kiosk-integrity', 'a malformed operation id is dropped', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', client_op_id: 'x&id=neq.0' } }, r => r.status === 201 && !('client_op_id' in (posted(r, 'punches') || { client_op_id: 1 }))),
+  R('kiosk-integrity', 'PostgREST options in the filter are ignored on a kiosk insert', { ...KI, filter: 'columns=emp_id,punched_at&on_conflict=id', body: { emp_id: 'e1', type: 'IN', site_id: 's1' } }, r => r.status === 201 && postUrl(r, 'punches') === '/rest/v1/punches'),
+  R('kiosk-integrity', 'geo values out of range and unknown statuses are dropped', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', geo_lat: 999, geo_lng: 'x', geo_accuracy_m: -1, geo_distance_m: 12, geo_status: 'verified_by_admin' } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.geo_distance_m === 12 && !['geo_lat', 'geo_lng', 'geo_accuracy_m', 'geo_status'].some(k => k in b); }),
+  R('kiosk-integrity', 'missed punch: decision fields from the tablet are dropped', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: 's1', pinToken: PROOF_NAMED, body: { emp_id: 'enamed', emp_name: 'X', type: 'IN', site_id: 's1', requested_date: '2026-12-18', requested_time: '09:00', reason: 'r'.repeat(900), status: 'approved', punch_id: 'p1', reviewed_by: 'a1', reviewed_at: '2026-12-18', requested_by: 'employee', refused_at: '2026-12-18', company_id: 'c1' } },
+    r => { const b = posted(r, 'missed_punch_requests'); return r.status === 201 && b && b.status === 'pending' && b.emp_name === 'Real Name' && b.reason.length === 500 && !['punch_id', 'reviewed_by', 'reviewed_at', 'requested_by', 'refused_at'].some(k => k in b); }),
+  // exact payloads of the shipped clients still land (web kiosk normal / break / task switch, admin app 1.1.0 and 1.2.0, web missed punch)
+  R('kiosk-integrity', 'replay: web kiosk punch with location', { ...KI, body: { emp_id: 'e1', emp_name: 'A', company_id: 'c1', type: 'IN', ...wallAt(-300), site_id: 's1', site_name: 'Main', geo_lat: 45.5, geo_lng: -73.6, geo_accuracy_m: 12, geo_distance_m: 8, geo_status: 'ok' } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && sameKeys(b, ['emp_id', 'emp_name', 'company_id', 'site_id', 'site_name', 'type', 'source', 'is_manual', 'punch_date', 'punch_time', 'geo_lat', 'geo_lng', 'geo_accuracy_m', 'geo_distance_m', 'geo_status']) && b.punch_date === r.payload.body.punch_date && b.punch_time === r.payload.body.punch_time && b.site_name === 'Main'; }),
+  R('kiosk-integrity', 'replay: web kiosk break start', { ...KI, body: { emp_id: 'e1', emp_name: 'A', company_id: 'c1', type: 'OUT', ...wallAt(-300), is_break: true, site_id: 's1', site_name: 'Main', geo_status: 'skipped' } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.is_break === true && b.geo_status === 'skipped' && !('review_flags' in b); }),
+  R('kiosk-integrity', 'replay: web kiosk task switch OUT', { ...KI, body: { emp_id: 'e1', emp_name: 'A', company_id: 'c1', type: 'OUT', ...wallAt(-300), site_id: 's1', site_name: 'Main', geo_status: 'skipped', is_switch: true } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.is_switch === true && !('label_id' in b); }),
+  R('kiosk-integrity', 'replay: web kiosk task switch IN with label', { ...KI, body: { emp_id: 'e1', emp_name: 'A', company_id: 'c1', type: 'IN', ...wallAt(-300), label_id: LBL_UUID, site_id: 's1', site_name: 'Main', geo_status: 'skipped', is_switch: true } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.is_switch === true && b.label_id === LBL_UUID; }),
+  R('kiosk-integrity', 'replay: admin app kiosk (1.1.0 / 1.2.0)', { ...KI, body: { emp_id: 'e1', emp_name: 'A', type: 'IN', ...wallAt(-300), site_id: 's1', site_name: 'Main', geo_status: 'kiosk', label_id: LBL_UUID } },
+    r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.geo_status === 'kiosk' && b.company_id === 'c1' && b.label_id === LBL_UUID && !('review_flags' in b); }),
+  R('kiosk-integrity', 'replay: web missed punch', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: 's1', pinToken: PROOF_E1_S1, body: { emp_id: 'e1', emp_name: 'A', company_id: 'c1', type: 'OUT', requested_date: '2026-12-18', requested_time: '17:00', reason: 'Forgot', status: 'pending', site_id: 's1' } },
+    r => { const b = posted(r, 'missed_punch_requests'); return r.status === 201 && sameKeys(b, ['emp_id', 'emp_name', 'company_id', 'site_id', 'status', 'type', 'requested_date', 'requested_time', 'reason']); }),
+  R('kiosk-integrity', 'review F6: a reused operation id for a different punch type keeps the conflict', { ...KI, body: { emp_id: 'e1', type: 'OUT', site_id: 's1', client_op_id: OP_DUP } }, r => r.status === 409),
+  R('kiosk-integrity', 'review F2: an upper-case employee id is stored lower-case and still matches the proof', { ...KI, pinToken: PROOF_NAMED, body: { emp_id: 'ENAMED', type: 'IN', site_id: 's1' } }, r => r.status === 201 && posted(r, 'punches')?.emp_id === 'enamed'),
+  R('kiosk-integrity', 'review F2: the PIN check keys its counter on the lower-case id', { action: 'kiosk_verify_pin', kioskSiteId: 's1', body: { employee_id: E_INACTIVE.toUpperCase(), pin: '0000' } }, r => r.status === 200 && r.obj.ok === false && r.audit.some(a => a.includes(E_INACTIVE)) && !r.audit.some(a => a.includes(E_INACTIVE.toUpperCase()))),
+  R('kiosk-integrity', 'review F5: a missed punch without a time is refused', { table: 'missed_punch_requests', method: 'POST', kioskV: 2, kioskSiteId: 's1', pinToken: PROOF_E1_S1, body: { emp_id: 'e1', type: 'IN', site_id: 's1', requested_date: '2026-12-18' } }, r => r.status === 400 && !posted(r, 'missed_punch_requests')),
+  R('kiosk-integrity', 'review F9: an impossible date (Feb 30) is not a plausible clock', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', punch_date: '2026-02-30', punch_time: wallAt(0).punch_time } }, r => r.status === 201 && posted(r, 'punches')?.review_flags?.[0] === 'time_mismatch'),
+  R('kiosk-integrity', 'review F10: a visitor check-in ignores the filter', { table: 'visitors', method: 'POST', kioskSiteId: 's1', filter: 'columns=full_name', body: { site_id: 's1', full_name: 'V' } }, r => r.status === 201 && postUrl(r, 'visitors') === '/rest/v1/visitors'),
+  R('kiosk-integrity', 'a kiosk insert still needs the PIN proof', { ...KI, pinToken: undefined, body: { emp_id: 'e1', type: 'IN', site_id: 's1' } }, r => r.status === 401 && !posted(r, 'punches')),
   // ---- notify / period summary / survey (2026-11-01): the browsers no longer call the mail functions; they ask here ----
   // missed-punch report just filed at a terminal
   R('notify', 'kiosk: report just filed, with the employee PIN proof', { action: 'notify_request', kioskV: 2, kioskSiteId: S1, pinToken: PROOF_E1_S1, body: { kind: 'missed_punch', request_id: MPR_OK, mode: 'submitted' } },
