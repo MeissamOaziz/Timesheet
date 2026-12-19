@@ -92,6 +92,7 @@ console.log('\n── an allowed tablet ─────────────�
   const pin = net.sdb.find(b => b.action === 'kiosk_verify_pin'), post = net.sdb.find(b => b.table === 'punches' && b.method === 'POST');
   ok('the PIN check and the punch carry it too', pin && pin.deviceSecret === sec && post && post.deviceSecret === sec && post.deviceId === dev);
   ok('nothing covers the punch screen', (await overlay(page)) === null);
+  ok('a working tablet shows its own code', (await page.evaluate(() => document.getElementById('kioskTabletCodeLine').textContent)).includes(dev.slice(-6).toUpperCase()));
   await page.reload({ waitUntil: 'networkidle' });
   ok('the same secret after a reload', (await ls(page, 'pc_device_secret')) === sec);
   ok('no page errors', errs.length === 0, errs.join(' | '));

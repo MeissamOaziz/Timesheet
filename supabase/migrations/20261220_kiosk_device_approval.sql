@@ -27,15 +27,27 @@ declare
   v_hdr json;
   v_ip text;
   v_hash text;
+  v_info jsonb;
 begin
   select s.company_id into v_company from sites s where s.id = p_site_id;
   if v_company is null then return; end if;
   if p_device_id is null or p_device_id !~ '^[A-Za-z0-9_.:-]{8,64}$' then return; end if;
   v_hash := case when p_secret_hash ~ '^[0-9a-f]{64}$' then p_secret_hash else null end;
+  -- Device details are shown to the owner: keep only short plain values under short plain keys.
+  if p_info is not null and jsonb_typeof(p_info) = 'object' then
+    select jsonb_object_agg(k, v) into v_info from (
+      select e.key as k, e.value as v from jsonb_each(p_info) e
+       where e.key ~ '^[A-Za-z]{1,20}$'
+         and (jsonb_typeof(e.value) in ('number', 'boolean')
+              or (jsonb_typeof(e.value) = 'string' and length(e.value #>> '{}') <= 80))
+       limit 15) x;
+  end if;
 
-  -- A new device is refused once the site already lists 50; known devices keep checking in.
+  -- A new device is refused once the site lists 50 that are not removed, or 10 new ones in the last hour;
+  -- known devices keep checking in.
   if not exists (select 1 from kiosk_devices d where d.site_id = p_site_id and d.device_id = p_device_id)
-     and (select count(*) from kiosk_devices d where d.site_id = p_site_id) >= 50 then
+     and ((select count(*) from kiosk_devices d where d.site_id = p_site_id and not d.revoked) >= 50
+          or (select count(*) from kiosk_devices d where d.site_id = p_site_id and d.first_seen > now() - interval '1 hour') >= 10) then
     return;
   end if;
 
@@ -50,7 +62,7 @@ begin
 
   insert into kiosk_devices (company_id, site_id, device_id, user_agent, ip_address, device_info, secret_hash)
   values (v_company, p_site_id, p_device_id, left(coalesce(p_user_agent,''), 200), v_ip,
-          case when p_info is not null and jsonb_typeof(p_info) = 'object' and pg_column_size(p_info) < 2000 then p_info else null end,
+          v_info,
           v_hash)
   on conflict (site_id, device_id) do update
     set last_seen   = now(),

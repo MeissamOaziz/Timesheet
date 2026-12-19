@@ -113,7 +113,7 @@ async function deviceGateCached<T>(key: string, load: () => Promise<T>): Promise
   if (hit && Date.now() - hit.at < DEVICE_GATE_TTL_MS) return hit.v as T;
   const v = await load();
   if (v !== null) {
-    if (deviceGateCache.size > 2000) deviceGateCache.clear();
+    if (deviceGateCache.size >= 2000) { const oldest = deviceGateCache.keys().next().value; if (oldest !== undefined) deviceGateCache.delete(oldest); }
     deviceGateCache.set(key, { at: Date.now(), v });
   }
   return v;
@@ -127,6 +127,14 @@ function sameHex(a: string, b: string): boolean {
   let x = 0;
   for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
+}
+const refusalLoggedAt = new Map<string, number>();
+function shouldLogRefusal(key: string): boolean {
+  const now = Date.now(), last = refusalLoggedAt.get(key);
+  if (last !== undefined && now - last < DEVICE_GATE_TTL_MS) return false;
+  if (refusalLoggedAt.size >= 2000) { const oldest = refusalLoggedAt.keys().next().value; if (oldest !== undefined) refusalLoggedAt.delete(oldest); }
+  refusalLoggedAt.set(key, now);
+  return true;
 }
 // null = allowed; otherwise the reason: 'device_removed' | 'device_not_approved' | 'unavailable'.
 async function kioskDeviceRefusal(siteId: string, deviceId: unknown, deviceSecret: unknown): Promise<string | null> {
@@ -2859,7 +2867,8 @@ Deno.serve(async (req: Request) => {
     const why = await kioskDeviceRefusal(kioskSiteId, deviceId, deviceSecret);
     if (why === 'unavailable') return errResp('The server is temporarily unavailable', 503);
     if (why) {
-      logAudit(null, 'kiosk_device_refused', `site:${kioskSiteId}`, why, '');
+      const devTag = typeof deviceId === 'string' && DEVICE_ID_RE.test(deviceId) ? deviceId : '-';
+      if (shouldLogRefusal(`${kioskSiteId}|${devTag}|${why}`)) logAudit(null, 'kiosk_device_refused', `site:${kioskSiteId}`, `${why} device:${devTag}`, '');
       return jsonResp({ ok: false, error: why, code: why }, 401);
     }
   }
@@ -3080,7 +3089,7 @@ Deno.serve(async (req: Request) => {
   // Tablets on the Sites page: approve, remove, allow again. Owners and co-admins only (his decision, 2026-12-19).
   if (action === 'kiosk_device_set') {
     if (!caller) return errResp('Unauthorized', 401);
-    if (caller.role === 'manager') return errResp('Forbidden: only the owner or a co-admin can approve or remove tablets', 403);
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') return errResp('Forbidden: only the owner or a co-admin can approve or remove tablets', 403);
     const kb = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     const op = kb.op;
     const ids = Array.isArray(kb.ids) ? kb.ids : [];
@@ -3092,7 +3101,7 @@ Deno.serve(async (req: Request) => {
       : op === 'remove' ? { revoked: true, approved_at: null, approved_by: null }
       // allowed again: the tablet claims its secret again at its next check-in and waits for approval
       : { revoked: false, secret_hash: null, approved_at: null, approved_by: null };
-    const only = op === 'approve' ? '&revoked=eq.false' : op === 'restore' ? '&revoked=eq.true' : '';
+    const only = op === 'approve' ? '&revoked=eq.false&secret_hash=not.is.null' : op === 'restore' ? '&revoked=eq.true' : '';
     const ur = await fetch(`${SUPABASE_URL}/rest/v1/kiosk_devices?id=in.(${(ids as string[]).map((i) => i.toLowerCase()).join(',')})&company_id=in.(${cos.join(',')})${only}`, {
       method: 'PATCH',
       headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -3575,7 +3584,7 @@ Deno.serve(async (req: Request) => {
       data = stripPortalRows(data);
     }
     if (table === 'kiosk_devices' && Array.isArray(data)) {
-      data = data.map((d: any) => { if (d && typeof d === 'object') { const r = { ...d }; delete r.secret_hash; return r; } return d; });
+      data = data.map((d: any) => { if (d && typeof d === 'object') { const r = { ...d }; if ('secret_hash' in r) r.claimed = !!r.secret_hash; delete r.secret_hash; return r; } return d; });
     }
     // Employee photos and company logos live in private buckets: reads (and the rows a write sends back)
     // carry short-lived signed urls, never the bare storage address.

@@ -156,6 +156,20 @@ for (const lang of ['en','fr']) {
   }, [siteId, devs]);
   ok('a manager sees the list without buttons, and no switch', asMgr.ops === 0 && asMgr.step === 'none' && !/kw\./.test(asMgr.txt));
 
+  // A tablet that has not claimed its secret cannot be approved; two tablets with the same code are flagged; one bad row hides nothing.
+  const guard = await page.evaluate(id => {
+    const now = Date.now();
+    renderKioskDevices([
+      { id:'55555555-5555-4555-8555-555555555555', device_id:'zzzzzzA1B2C3', last_seen:new Date(now).toISOString(), approved_at:null, revoked:false, claimed:false },
+      { id:'66666666-6666-4666-8666-666666666666', device_id:'yyyyyyA1B2C3', last_seen:new Date(now).toISOString(), approved_at:null, revoked:false, claimed:true, device_info:{ screen:1, model:{x:1} } },
+    ], id);
+    const rows = Array.from(document.querySelectorAll('#kwDevices .kw-dev'));
+    return { n: rows.length, ops: rows.map(r => Array.from(r.querySelectorAll('[data-kw-op]')).map(b => b.getAttribute('data-kw-op')).join('+')), txt: document.getElementById('kwDevices').innerText };
+  }, siteId);
+  ok('unclaimed tablet: no Approve, asks for a reload', guard.ops[0] === 'remove' && guard.txt.includes(await page.evaluate(() => t('kw.reloadFirst'))), JSON.stringify(guard.ops));
+  ok('same code twice is flagged', guard.txt.includes(await page.evaluate(() => t('kw.dupCode'))));
+  ok('a malformed device detail does not break the list', guard.n === 2);
+
   // Turning it on asks which tablets to approve: used in the last 7 days ticked, approved ones fixed, removed ones absent.
   const picks = await page.evaluate(devs => {
     const p = _pickTabletsToApprove(devs.filter(d => !d.revoked));

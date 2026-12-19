@@ -2733,6 +2733,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div style="margin-top:9px">
         <button onclick="resetKioskDevice()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;text-decoration:underline" data-i18n="kiosk.notAKiosk">This device isn't a kiosk? Reset it</button>
       </div>
+      <div id="kioskTabletCodeLine" style="margin-top:8px;color:var(--text3);font-size:11.5px"></div>
     </div>
   </div>
 </div>
@@ -11829,6 +11830,7 @@ async function _kioskDeviceInfo(){
 async function kioskCheckIn(siteId){
   const deviceId = getDeviceId();
   if(!siteId || !deviceId || window._demoMode) return;
+  try{ const cl = document.getElementById('kioskTabletCodeLine'); if(cl) cl.textContent = t('kw.code').replace('{code}', kioskTabletCode(deviceId)); }catch(_){}
   try{
     await DB.rpc('kiosk_device_checkin',{
       p_site_id: siteId, p_device_id: deviceId, p_user_agent: navigator.userAgent.slice(0,200),
@@ -18748,11 +18750,11 @@ function _pickTabletsToApprove(devs){
     if(!el){ el=document.createElement('div'); el.id='kwApproveDlg'; el.className='modal-overlay'; el.setAttribute('data-no-dismiss',''); document.body.appendChild(el); }
     const week = Date.now() - 7*24*3600*1000;
     const rows = devs.map(d=>{
-      const done = !!d.approved_at, recent = d.last_seen && new Date(d.last_seen).getTime() >= week;
+      const done = !!d.approved_at, unclaimed = !done && d.claimed===false, recent = !unclaimed && d.last_seen && new Date(d.last_seen).getTime() >= week;
       return `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--border);cursor:pointer">
-        <input type="checkbox" data-kw-pick="${esc(d.id)}" ${done||recent?'checked':''} ${done?'disabled':''} style="margin-top:3px">
+        <input type="checkbox" data-kw-pick="${esc(d.id)}" ${done||recent?'checked':''} ${done||unclaimed?'disabled':''} style="margin-top:3px">
         <span><span>${esc(deviceLabel(d))} · ${esc(t('kw.code').replace('{code}', kioskTabletCode(d.device_id)))}</span>
-        <span class="kw-dev-meta" style="display:block">${esc(done ? t('kw.stApproved') : (t('kw.lastSeen')||'').replace('{when}', sinceLabel(d.last_seen)))}</span></span></label>`;
+        <span class="kw-dev-meta" style="display:block">${esc(done ? t('kw.stApproved') : unclaimed ? t('kw.reloadFirst') : (t('kw.lastSeen')||'').replace('{when}', sinceLabel(d.last_seen)))}</span></span></label>`;
     }).join('');
     el.innerHTML = `<div class="modal" style="max-width:480px" role="alertdialog" aria-modal="true" aria-labelledby="kwApproveTitle">
       <h3 id="kwApproveTitle" style="margin:0 0 8px;font-size:16px">${esc(t('kw.onTitle'))}</h3>
@@ -18853,8 +18855,8 @@ function deviceBrowserOs(d){
 function deviceDetailLines(d){
   const info = d.device_info||{};
   const hw = [];
-  if(info.model) hw.push(info.model);
-  if(info.screen) hw.push(info.screen.replace('x','×'));
+  if(info.model) hw.push(String(info.model).slice(0,80));
+  if(info.screen) hw.push(String(info.screen).slice(0,20).replace('x','×'));
   if(info.touch>0) hw.push(t('kw.touchscreen')||'touchscreen');
   const lines = [];
   const sw = deviceBrowserOs(d);
@@ -18889,19 +18891,23 @@ function renderKioskDevices(devs, siteId){
     const txt = st==='approved' ? t('kw.stApproved') : st==='removed' ? t('kw.stRemoved') : t(site.require_device_token ? 'kw.stWaiting' : 'kw.stNotApproved');
     return `<span style="font-size:11px;font-weight:600;color:${col}">${esc(txt)}</span>`;
   };
+  const codeCount = {};
+  devs.forEach(d => { const c = kioskTabletCode(d.device_id); codeCount[c] = (codeCount[c]||0) + 1; });
   const btn = (op, id, cls) => `<button class="${cls}" style="padding:4px 10px;font-size:11px;width:auto" data-kw-op="${op}" data-kw-id="${esc(id)}">${esc(t('kw.'+op))}</button>`;
   el.innerHTML = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin:14px 0 8px">'
     + esc(t('kw.connectedTablets')||'Connected tablets') + '</div>'
     + (canEdit ? '' : `<div class="kw-dev-meta" style="margin:-4px 0 8px">${esc(t('kw.mgrNote'))}</div>`)
-    + sorted.map(d=>{ const st = state(d); return `<div class="kw-dev"${st==='removed'?' style="opacity:.7"':''}>
+    + sorted.map(d=>{ try { const st = state(d), unclaimed = st==='waiting' && d.claimed===false, dup = codeCount[kioskTabletCode(d.device_id)] > 1; return `<div class="kw-dev"${st==='removed'?' style="opacity:.7"':''}>
         <svg style="width:15px;height:15px;color:${st==='approved'?'var(--green)':'var(--text3)'};flex-shrink:0"><use href="#i-monitor"/></svg>
         <div style="min-width:0"><div>${esc(deviceLabel(d))} · ${esc(t('kw.code').replace('{code}', kioskTabletCode(d.device_id)))} ${chip(st)}</div>
           ${deviceDetailLines(d).map(l=>`<div class="kw-dev-meta">${esc(l)}</div>`).join('')}
-          <div class="kw-dev-meta">${(t('kw.lastSeen')||'last active {when}').replace('{when}', sinceLabel(d.last_seen))}</div></div>
+          <div class="kw-dev-meta">${(t('kw.lastSeen')||'last active {when}').replace('{when}', sinceLabel(d.last_seen))}</div>
+          ${dup ? `<div class="kw-dev-meta" style="color:var(--amber,#f5a524)">${esc(t('kw.dupCode'))}</div>` : ''}
+          ${unclaimed ? `<div class="kw-dev-meta">${esc(t('kw.reloadFirst'))}</div>` : ''}</div>
         ${canEdit ? `<div style="margin-left:auto;display:flex;gap:6px;flex-shrink:0">${
-          st==='waiting' ? btn('approve', d.id, 'btn-secondary') + btn('remove', d.id, 'btn-danger')
+          st==='waiting' ? (unclaimed ? '' : btn('approve', d.id, 'btn-secondary')) + btn('remove', d.id, 'btn-danger')
           : st==='approved' ? btn('remove', d.id, 'btn-danger') : btn('restore', d.id, 'btn-secondary')}</div>` : ''}
-      </div>`; }).join('');
+      </div>`; } catch(_) { return ''; } }).join('');
 }
 
 async function kioskDeviceOp(op, id){
@@ -21545,12 +21551,14 @@ en:{
 'kw.unlink':'Unlink','kw.confirmUnlink':'Unlink this tablet? It will stop appearing in this list.',
 'kw.justNow':'just now','kw.minsAgo':'{n} min ago','kw.hrsAgo':'{n}h ago','kw.daysAgo':'{n}d ago',
 'kw.s4':'Only approved tablets can clock people in.',
-'kw.s4sub':'When this is on, a tablet works only after you approve it in the list below. A tablet you remove stops working either way.',
-'kw.apprOn':'On: only approved tablets work at this site.','kw.apprOff':'Off: any tablet with the link works, except removed ones.',
+'kw.s4sub':'When this is on, only tablets you approve in the list below can clock people in. When it is off, a removed tablet is blocked, but it could come back as a new tablet if someone clears its data.',
+'kw.apprOn':'On: only approved tablets work at this site.','kw.apprOff':'Off: any tablet with the link works. Removed tablets are blocked.',
 'kw.turnOn':'Turn on','kw.turnOff':'Turn off',
 'kw.apprOnToast':'Only approved tablets can clock people in here now.','kw.apprOffToast':'Any tablet with the link can clock people in again.',
 'kw.onTitle':'Only approved tablets?',
-'kw.onBody':'Tick the tablets to approve now. Any other tablet stops clocking people in until you approve it here, including a tablet that is not in this list yet.',
+'kw.onBody':'Tick the tablets to approve now. Check each code: it is shown at the bottom of the tablet’s clock-in screen. Any other tablet stops clocking people in until you approve it here, including a tablet that is not in this list yet.',
+'kw.dupCode':'Another tablet in this list has the same code. Check the code on each tablet before approving.',
+'kw.reloadFirst':'Reload this tablet once before approving it.',
 'kw.onNone':'No tablet has connected to this site yet. After you turn this on, open the link on the tablet, then approve it here.',
 'kw.offConfirm':'Turn this off? Any tablet with the link will be able to clock people in again. Removed tablets stay blocked.',
 'kw.stApproved':'Approved','kw.stWaiting':'Waiting for approval','kw.stNotApproved':'Not approved','kw.stRemoved':'Removed',
@@ -22827,12 +22835,14 @@ fr:{
 'kw.unlink':'Délier','kw.confirmUnlink':'Délier cette tablette? Elle n’apparaîtra plus dans cette liste.',
 'kw.justNow':'à l’instant','kw.minsAgo':'il y a {n} min','kw.hrsAgo':'il y a {n} h','kw.daysAgo':'il y a {n} j',
 'kw.s4':'Seules les tablettes approuvées peuvent pointer.',
-'kw.s4sub':'Quand cette option est activée, une tablette ne fonctionne qu’une fois approuvée dans la liste ci-dessous. Une tablette retirée cesse de fonctionner dans tous les cas.',
-'kw.apprOn':'Activé : seules les tablettes approuvées fonctionnent à ce site.','kw.apprOff':'Désactivé : toute tablette qui a le lien fonctionne, sauf les tablettes retirées.',
+'kw.s4sub':'Quand cette option est activée, seules les tablettes que vous approuvez dans la liste ci-dessous peuvent pointer. Quand elle est désactivée, une tablette retirée est bloquée, mais elle pourrait revenir comme nouvelle tablette si quelqu’un efface ses données.',
+'kw.apprOn':'Activé : seules les tablettes approuvées fonctionnent à ce site.','kw.apprOff':'Désactivé : toute tablette qui a le lien fonctionne. Les tablettes retirées sont bloquées.',
 'kw.turnOn':'Activer','kw.turnOff':'Désactiver',
 'kw.apprOnToast':'Seules les tablettes approuvées peuvent maintenant pointer ici.','kw.apprOffToast':'Toute tablette qui a le lien peut de nouveau pointer.',
 'kw.onTitle':'Seulement les tablettes approuvées?',
-'kw.onBody':'Cochez les tablettes à approuver maintenant. Toute autre tablette cessera de pointer jusqu’à ce que vous l’approuviez ici, y compris une tablette qui n’est pas encore dans cette liste.',
+'kw.onBody':'Cochez les tablettes à approuver maintenant. Vérifiez chaque code : il est affiché au bas de l’écran de pointage de la tablette. Toute autre tablette cessera de pointer jusqu’à ce que vous l’approuviez ici, y compris une tablette qui n’est pas encore dans cette liste.',
+'kw.dupCode':'Une autre tablette de cette liste a le même code. Vérifiez le code sur chaque tablette avant d’approuver.',
+'kw.reloadFirst':'Rechargez cette tablette une fois avant de l’approuver.',
 'kw.onNone':'Aucune tablette ne s’est encore connectée à ce site. Après l’activation, ouvrez le lien sur la tablette, puis approuvez-la ici.',
 'kw.offConfirm':'Désactiver? Toute tablette qui a le lien pourra de nouveau pointer. Les tablettes retirées restent bloquées.',
 'kw.stApproved':'Approuvée','kw.stWaiting':'En attente d’approbation','kw.stNotApproved':'Non approuvée','kw.stRemoved':'Retirée',
