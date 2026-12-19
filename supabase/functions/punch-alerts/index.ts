@@ -5,7 +5,8 @@
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!;
-const TEAM_INBOX = 'meissam.h.p@gmail.com';
+// Where action=test sends its sample: a server setting, so no personal address sits in this public file.
+const TEAM_INBOX = (Deno.env.get('TEAM_INBOX') ?? '').trim();
 const FORGOT_OUT_HOURS = 14;
 const OT_DAILY_HOURS = 8;
 
@@ -238,8 +239,11 @@ Deno.serve(async (req) => {
 
   if (body.action === 'test') {
     try {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(TEAM_INBOX)) {
+        return new Response(JSON.stringify({ ok: false, error: 'TEAM_INBOX is not set' }), { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      }
       await sendEmail(TEAM_INBOX, 'Alertes PunchClock / PunchClock alerts (test)',
-        alertEmailHtml('Meissam', 'Test Co', [
+        alertEmailHtml('Admin', 'Test Co', [
           { type: 'forgot_out', empName: 'Marie L.', detail: 'still clocked in since yesterday 9:02 AM (16h) — forgot to clock out?', detailFr: 'toujours pointée depuis hier 9 h 02 (16 h) — oubli de pointer la sortie?' },
           { type: 'ot_daily', empName: 'David P.', detail: 'worked 9h 30m today — over the 8h daily overtime threshold.', detailFr: 'a travaillé 9 h 30 aujourd\'hui — au-dessus du seuil de 8 h.' },
         ]));
