@@ -579,6 +579,48 @@ function stripPortalRows(rows: unknown[]): unknown[] {
   });
 }
 
+// Columns the responses above strip (from some or all callers). A filter, an or=/and= tree, an order or an upsert
+// target that names one of them turns the response into a yes/no answer about the hidden value:
+// "id=eq.<owner>&password=like.$2a$10$a*" returns the row or not, so a co-admin could rebuild the owner's hash one
+// character at a time (audit E-03, 2026-12-19). Refused for every caller. Naming them in select= is still allowed: it
+// answers nothing (the strip removes them) and the pages select the Stripe ids and unsubscribe token on their own row.
+const HIDDEN_COLS: Record<string, string[]> = {
+  admins: ['password', 'invite_token', 'invite_expires_at', 'invite_used_at', 'invite_site_ids', 'onboarding_emails_sent',
+    'unsub_token', 'stripe_customer_id', 'stripe_subscription_id'],
+  employee_portal: ['password_hash', 'invite_token'],
+  kiosk_devices: ['secret_hash'],
+};
+// Every identifier-like word in a parameter name or value, lower-cased, from the text as sent and as decoded once
+// and twice (PostgREST decodes once; the second pass costs nothing and can only refuse more). Quoting, casts and
+// JSON paths ("password", password::text, password->>x) all leave the bare word behind.
+function identWords(s: string): Set<string> {
+  const out = new Set<string>();
+  for (const t of [s, safeDecode(s), safeDecode(safeDecode(s))]) for (const w of t.toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? []) out.add(w);
+  return out;
+}
+// The first hidden column a filter names, or null. The value is checked only where it holds column names: logic trees
+// (or, and, not.or, not.and), order and on_conflict. A plain "col=op.value" value is data, never a column.
+function hiddenColumnNamed(table: string, filter: string): string | null {
+  const hidden = HIDDEN_COLS[table];
+  if (!hidden || !filter) return null;
+  for (const part of filter.split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    const rawKey = eq < 0 ? part : part.slice(0, eq);
+    const rawVal = eq < 0 ? '' : part.slice(eq + 1);
+    const keyWords = identWords(rawKey);
+    for (const c of hidden) if (keyWords.has(c)) return c;
+    const key = safeDecode(rawKey).trim().toLowerCase();
+    const last = key.split('.').pop() ?? '';
+    const isTree = last === 'or' || last === 'and';
+    if (isTree || key === 'order' || key === 'on_conflict') {
+      const valWords = identWords(rawVal);
+      for (const c of hidden) if (valWords.has(c)) return c;
+    }
+  }
+  return null;
+}
+
 // ── Kiosk helpers ─────────────────────────────────────────────────────────────
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -3001,6 +3043,16 @@ Deno.serve(async (req: Request) => {
   // Resolve the authenticated caller once, from the opaque session token.
   const caller = await resolveCaller(sessionToken);
   const authedAdminId = caller?.adminId ?? null;
+
+  // A table request may not filter, sort or upsert on a column the response hides (audit E-03). Checked before any
+  // role check or tenant scoping reads upstream with the caller's filter, so no answer depends on the hidden value.
+  if (!action && typeof table === 'string' && HIDDEN_COLS[table]) {
+    const named = hiddenColumnNamed(table, filter);
+    if (named) {
+      logAudit(authedAdminId, 'hidden_filter_blocked', table, method, named);
+      return errResp('Forbidden', 403);
+    }
+  }
 
   // -- Start the 14-day scheduling add-on trial --
   // The end date is computed here, never accepted from the client, and the trial is offered

@@ -1423,6 +1423,47 @@ const cases = [
   R('watch', 'the watch tables are not reachable through the table path (owner)', { table: 'admin_watch_sessions', method: 'GET', filter: '', ...own }, r => r.status === 403 && !r.calls.some(c => /admin_watch_sessions/.test(c))),
   R('watch', 'the follows table is not reachable through the table path (owner)', { table: 'admin_punch_follows', method: 'POST', body: { admin_id: 'a1', employee_id: E_OWN }, ...own }, r => r.status === 403 && !r.calls.some(c => /admin_punch_follows/.test(c))),
   R('watch', 'the watch tables are not reachable through the table path (super admin)', { table: 'admin_watch_sessions', method: 'GET', filter: '', ...sup }, r => r.status === 403),
+  // ---- hidden columns (audit E-03, 2026-12-20): nobody filters, sorts or upserts on a column the response hides ----
+  ...(() => {
+    const co = { sessionToken: 'tokCoAdmin' };
+    const HID = /password|invite_token|invite_expires|invite_used|invite_site_ids|onboarding_emails|unsub_token|stripe_customer_id|stripe_subscription_id|secret_hash|pass%77ord/i;
+    const refused = r => r.status === 403 && !r.calls.some(c => HID.test(c));
+    const H = (name, payload, expect = refused) => R('hidden-cols', name, payload, expect);
+    return [
+      H('co-admin: owner\'s hash by prefix', { table: 'admins', method: 'GET', filter: 'id=eq.a1&password=like.$2a*', ...co }),
+      H('co-admin: encoded column name', { table: 'admins', method: 'GET', filter: 'id=eq.a1&pass%77ord=like.$2a*', ...co }),
+      H('co-admin: double-encoded column name', { table: 'admins', method: 'GET', filter: 'id=eq.a1&pass%2577ord=like.$2a*', ...co }),
+      H('co-admin: quoted column name', { table: 'admins', method: 'GET', filter: 'id=eq.a1&%22password%22=like.$2a*', ...co }),
+      H('co-admin: cast', { table: 'admins', method: 'GET', filter: 'id=eq.a1&password::text=like.$2a*', ...co }),
+      H('co-admin: json path', { table: 'admins', method: 'GET', filter: 'id=eq.a1&invite_site_ids->>0=eq.s1', ...co }),
+      H('co-admin: inside or=()', { table: 'admins', method: 'GET', filter: 'or=(password.like.$2a*,id.eq.zz)', ...co }),
+      H('co-admin: inside not.or=()', { table: 'admins', method: 'GET', filter: 'id=eq.a1&not.or=(invite_token.is.null)', ...co }),
+      H('co-admin: inside a nested and()', { table: 'admins', method: 'GET', filter: 'or=(id.eq.zz,and(id.eq.a1,unsub_token.like.a*))', ...co }),
+      H('co-admin: encoded or tree', { table: 'admins', method: 'GET', filter: 'or=(passwor%64.like.$2a*)', ...co }),
+      H('co-admin: owner\'s Stripe id by prefix', { table: 'admins', method: 'GET', filter: 'id=eq.a1&stripe_customer_id=like.cus_A*', ...co }),
+      H('co-admin: sort by the hash', { table: 'admins', method: 'GET', filter: 'order=password.asc', ...co }),
+      H('co-admin: sort by a Stripe id', { table: 'admins', method: 'GET', filter: 'order=name.asc,stripe_subscription_id.desc', ...co }),
+      H('owner: no hidden filter on admins either', { table: 'admins', method: 'GET', filter: 'stripe_subscription_id=not.is.null', ...own }),
+      H('super admin: no hidden filter either', { table: 'admins', method: 'GET', filter: 'password=like.$2a*', ...sup }),
+      H('manager: hidden filter refused before the allowlist', { table: 'admins', method: 'GET', filter: 'id=eq.a1&onboarding_emails_sent=gt.0', ...mgr }),
+      H('no session: refused, nothing read', { table: 'admins', method: 'GET', filter: 'password=like.$2a*' }, r => (r.status === 403 || r.status === 401) && !r.calls.some(c => HID.test(c))),
+      H('PATCH aimed by the hash', { table: 'admins', method: 'PATCH', filter: 'id=eq.a5&password=like.$2a*', body: { name: 'X' }, ...own }, r => refused(r) && !r.calls.some(c => /^PATCH /.test(c))),
+      H('select of the hash is answered, stripped', { table: 'admins', method: 'GET', filter: 'id=eq.a1&select=id,password', ...co }, r => r.status === 200 && !/password/.test(r.body)),
+      H('portal: owner filters on the password hash', { table: 'employee_portal', method: 'GET', filter: 'password_hash=like.$2a*', ...own }),
+      H('portal: manager filters on the invite token', { table: 'employee_portal', method: 'GET', filter: 'invite_token=like.a*', ...mgr }),
+      H('portal: or tree', { table: 'employee_portal', method: 'GET', filter: 'or=(invite_token.like.a*,status.eq.x)', ...own }),
+      H('portal: sort by the hash', { table: 'employee_portal', method: 'GET', filter: 'order=password_hash.desc', ...own }),
+      H('portal: DELETE aimed by the token', { table: 'employee_portal', method: 'DELETE', filter: 'invite_token=like.a*', ...own }, r => refused(r) && !r.calls.some(c => /^DELETE /.test(c))),
+      H('portal: upsert on the token', { table: 'employee_portal', method: 'POST', filter: 'on_conflict=invite_token', body: { employee_id: E_OWN, status: 'invited' }, ...own }, r => refused(r) && !r.calls.some(c => /^POST \/rest\/v1\/employee_portal/.test(c))),
+      H('tablets: secret hash in an or tree', { table: 'kiosk_devices', method: 'GET', filter: 'or=(secret_hash.like.a*)', ...own }, r => (r.status === 403 || r.status === 400) && !r.calls.some(c => HID.test(c))),
+      // what must keep working
+      H('still fine: co-admin reads the owner row', { table: 'admins', method: 'GET', filter: 'id=eq.a1', ...co }, r => r.status === 200),
+      H('still fine: owner selects its own Stripe ids', { table: 'admins', method: 'GET', filter: 'id=eq.a1&select=stripe_customer_id,stripe_subscription_id', ...own }, r => r.status === 200),
+      H('still fine: a value that happens to be a column name', { table: 'admins', method: 'GET', filter: 'name=eq.password', ...own }, r => r.status === 200),
+      H('still fine: portal read by employee', { table: 'employee_portal', method: 'GET', filter: `employee_id=eq.${E_OWN}`, ...own }, r => r.status === 200 && !/password_hash|invite_token/.test(r.body)),
+      H('still fine: portal invite writes the token in the body', { table: 'employee_portal', method: 'PATCH', filter: `employee_id=eq.${E_OWN}`, body: { invite_token: 'n'.repeat(32), status: 'invited' }, ...own }, r => r.status !== 403),
+    ];
+  })(),
 ];
 
 async function run(handler) {
