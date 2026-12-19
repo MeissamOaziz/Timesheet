@@ -190,8 +190,15 @@ the previous 48 hours.
 - Videos to send (EN https://www.punchclock.ca/en/guide/, FR https://www.punchclock.ca/fr/guide/), add #id for one:
   turn-features-on-or-off, employee-availability, set-up-geofencing, set-up-phone-clock-in, track-lunch-breaks,
   visitor-check-in, work-labels-at-clock-in, manager-alerts.
-- The old website text about a "Device Token" / "registered device" option is gone: there is no such switch in the app. If a
-  customer asks for it, say it is not available and log the request.
+- Tablet approval (since 2026-12-20, all plans): Sites, Kiosk Shortcut lists each tablet with a code ("Tablet A1B2C3") that
+  also shows at the bottom of that tablet's punch screen. Owners and co-admins (not managers) can Remove a tablet (blocked as
+  soon as it reloads), Allow it again, and turn on "Only approved tablets can clock people in", after which a new tablet shows
+  "waiting for approval" until they click Approve next to its code. Nothing is pre-ticked when the switch goes on.
+- "Our tablet says it was removed / is waiting for approval": the owner opens Sites, Kiosk Shortcut, finds the code shown on
+  the tablet, and clicks Allow again (removed) or Approve (waiting). A tablet listed with "Reload this tablet once before
+  approving it" must be reloaded first. The waiting screen checks again every 5 minutes on its own.
+- With the switch off, Remove blocks the tablet, but clearing the tablet's browser data makes it a new tablet that works
+  again. For a hard guarantee, turn the switch on. Phone punching (employee portal) is not covered by tablet approval.
 
 ## Employee availability is a switch, off by default (since 2026-12-15)
 
