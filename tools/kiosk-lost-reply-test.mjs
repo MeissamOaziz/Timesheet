@@ -36,7 +36,7 @@ const browser = await chromium.launch();
 async function terminal(behaviours, { stored = [] } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-  const srv = { punches: stored.slice(), posts: 0, gets: 0 };
+  const srv = { punches: stored.slice(), posts: 0, gets: 0, ops: [] };
   let n = 0;
   await page.route('**/rest/v1/rpc/**', async route => {
     const fn = route.request().url().split('/rpc/')[1];
@@ -53,9 +53,12 @@ async function terminal(behaviours, { stored = [] } = {}) {
     if (b.table === 'punches' && b.method === 'POST') {
       srv.posts++;
       const beh = behaviours[Math.min(n++, behaviours.length - 1)];
-      const row = { id: 'p' + srv.posts, emp_id: b.body.emp_id, type: b.body.type, is_break: !!b.body.is_break, punch_date: b.body.punch_date, punch_time: b.body.punch_time, punched_at: new Date().toISOString(), company_id: 'co1', site_id: SITE };
+      srv.ops.push(b.body.client_op_id);
+      const row = { id: 'p' + srv.posts, emp_id: b.body.emp_id, type: b.body.type, is_break: !!b.body.is_break, punch_date: b.body.punch_date, punch_time: b.body.punch_time, punched_at: new Date().toISOString(), company_id: 'co1', site_id: SITE, client_op_id: b.body.client_op_id };
       if (beh === 'drop') return route.abort('failed');
       if (beh === 'http500') return json(route, { error: 'boom' }, 500);
+      const prior = b.body.client_op_id && srv.punches.find(p => p.emp_id === row.emp_id && p.client_op_id === b.body.client_op_id);
+      if (prior) { if (beh === 'lose') return route.abort('failed'); return json(route, [prior], 201); }
       srv.punches.push(row);
       if (beh === 'lose') return route.abort('failed');
       return json(route, [row], 201);
@@ -85,23 +88,30 @@ console.log('\n── normal punch ───────────────
   const { ctx, page, srv, errs } = await terminal(['ok']);
   const m = await punch(page, 'IN');
   ok('a normal punch says it was recorded, one POST', /clocked IN/.test(m.text) && /success/.test(m.cls) && srv.posts === 1, JSON.stringify(m));
+  ok('it carries an operation id (a random uuid)', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(srv.ops[0] || ''), String(srv.ops[0]));
   ok('no page errors', errs.length === 0, errs.join(' | '));
   await ctx.close();
 }
 
 console.log('\n── the reply is lost after the server stored the punch ──');
 {
-  const { ctx, page, srv } = await terminal(['lose']);
+  const { ctx, page, srv } = await terminal(['lose', 'ok']);
   const m = await punch(page, 'IN');
-  ok('the terminal checks the server and says the punch was recorded (no "Error saving")', /clocked IN/.test(m.text) && /success/.test(m.cls) && !/error saving/i.test(m.text), JSON.stringify(m));
-  ok('the punch was sent exactly once (never re-sent, so no duplicate)', srv.posts === 1 && srv.punches.length === 1, 'posts=' + srv.posts);
+  ok('lost reply: the terminal sends the same punch again and says it was recorded', /clocked IN/.test(m.text) && /success/.test(m.cls) && !/error saving/i.test(m.text), JSON.stringify(m));
+  ok('the repeat carries the same operation id, so the server keeps ONE punch', srv.posts === 2 && srv.ops[0] === srv.ops[1] && srv.punches.length === 1, 'posts=' + srv.posts + ' stored=' + srv.punches.length);
   ok('and the tile shows the person as clocked in', await page.evaluate(id => getEmpStatus(id).status === 'IN', E_ANN));
   await ctx.close();
 }
 {
   const { ctx, page, srv } = await terminal(['lose'], { stored: [inRow] });
   const m = await punch(page, 'OUT');
-  ok('a clock-out whose reply is lost is also confirmed', /clocked OUT/.test(m.text) && /success/.test(m.cls) && srv.posts === 1, JSON.stringify(m));
+  ok('both replies lost: the terminal reads the server back and confirms the clock-out, one row stored', /clocked OUT/.test(m.text) && /success/.test(m.cls) && srv.posts === 2 && srv.punches.length === 2, JSON.stringify(m) + ' posts=' + srv.posts);
+  await ctx.close();
+}
+{
+  const { ctx, page, srv } = await terminal(['drop', 'ok']);
+  const m = await punch(page, 'IN');
+  ok('no connection on the first try, the second goes through: recorded once', /clocked IN/.test(m.text) && /success/.test(m.cls) && srv.posts === 2 && srv.punches.length === 1, JSON.stringify(m));
   await ctx.close();
 }
 
@@ -110,14 +120,14 @@ console.log('\n── nothing reached the server ──────────�
   const { ctx, page, srv } = await terminal(['drop']);
   const m = await punch(page, 'IN');
   ok('it still reports the failure, as before', /error/.test(m.cls) && /error saving/i.test(m.text), JSON.stringify(m));
-  ok('one attempt only, nothing stored, the person is not shown as clocked in', srv.posts === 1 && srv.punches.length === 0 && await page.evaluate(id => getEmpStatus(id).status !== 'IN', E_ANN));
+  ok('two attempts with one id, nothing stored, the person is not shown as clocked in', srv.posts === 2 && srv.ops[0] === srv.ops[1] && srv.punches.length === 0 && await page.evaluate(id => getEmpStatus(id).status !== 'IN', E_ANN));
   await ctx.close();
 }
 {
   const { ctx, page, srv } = await terminal(['http500']);
   const getsBefore = srv.gets;
   const m = await punch(page, 'IN');
-  ok('a server error (it answered) is reported without any extra checking', /error/.test(m.cls) && srv.posts === 1 && srv.punches.length === 0, JSON.stringify(m));
+  ok('a server error (it answered) is reported without a repeat or any extra checking', /error/.test(m.cls) && srv.posts === 1 && srv.punches.length === 0, JSON.stringify(m));
   await ctx.close();
 }
 

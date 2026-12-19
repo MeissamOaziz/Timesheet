@@ -12284,16 +12284,13 @@ async function executePunch(empId,type,isBreak,opts){
       if(isSwitch){
         // A task switch is an OUT immediately followed by an IN, both flagged. Totals and overtime
         // are untouched (no gap) while the hours can still be split by label.
-        const rOut=await DB.insert('punches',{...payload,type:'OUT',is_switch:true,label_id:undefined});
+        const rOut=await _kioskInsertPunch({...payload,type:'OUT',is_switch:true,label_id:undefined,client_op_id:_newOpId()});
         switchOutDone=true;
         _rememberLocalPunch(rOut?.[0]);
-        const inPayload={...payload,type:'IN',is_switch:true,label_id:labelId};
-        let rIn;
-        try{ rIn=await DB.insert('punches',inPayload); }
-        catch(_e){ await new Promise(r=>setTimeout(r,700)); rIn=await DB.insert('punches',inPayload); }
+        const rIn=await _kioskInsertPunch({...payload,type:'IN',is_switch:true,label_id:labelId,client_op_id:_newOpId()});
         _rememberLocalPunch(rIn?.[0]);
       }else{
-        const r=await DB.insert('punches',payload);
+        const r=await _kioskInsertPunch({...payload,client_op_id:_newOpId()});
         _rememberLocalPunch(r?.[0]);
       }
       if(typeof _dcOnPunch==='function')_dcOnPunch();
@@ -12310,8 +12307,8 @@ async function executePunch(empId,type,isBreak,opts){
       refreshClockedIn();
     }catch(e){
       // No answer at all (weak signal, timeout) does not mean nothing was saved: the punch may be stored with only its
-      // reply lost. Ask the server before telling anyone it failed, so a person is not sent to punch twice. A punch is
-      // never re-sent from here: a kiosk punch carries no id the server could use to drop a repeat.
+      // reply lost. _kioskInsertPunch already tried twice with the same operation id; if neither try got an answer,
+      // ask the server before telling anyone it failed, so a person is not sent to punch twice.
       if(!switchOutDone && !isSwitch && !e._raw && await kioskPunchLanded(empId,type,isBreak)){
         const tStr=new Date().toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit'});
         showPunchMsg(isBreak
@@ -12328,6 +12325,23 @@ async function executePunch(empId,type,isBreak,opts){
     }
   } finally {
     _punchInFlight.delete(empId);
+  }
+}
+// One operation id per punch attempt. The server keeps one row per (employee, id) and answers a repeat with the row it
+// already has, so a punch whose reply was lost can be sent again without being recorded twice.
+function _newOpId(){
+  try{ if(crypto.randomUUID) return crypto.randomUUID(); }catch(_){}
+  const b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+  const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+}
+// Sends a punch; when no answer came back at all (not a refusal), sends the very same row once more a moment later.
+async function _kioskInsertPunch(row){
+  try{ return await DB.insert('punches',row); }
+  catch(e){
+    if(e&&e._raw) throw e;
+    await new Promise(r=>setTimeout(r,700));
+    return await DB.insert('punches',row);
   }
 }
 // After a punch got no answer: is it on the server? Reads the terminal's punches again (twice, a moment apart) and looks
