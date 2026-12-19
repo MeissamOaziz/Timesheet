@@ -5243,6 +5243,17 @@ async function supaFetch(method,table,opts={},_retried){
         await _sleep(1200);
         return supaFetch(method,table,opts,true);
       }
+      // The account owner is suspended for non-payment: a co-admin or manager is signed out with the reason (E-09).
+      let _errCode=''; try{ _errCode=(JSON.parse(text)||{}).code||''; }catch(_){}
+      if(res.status===403 && _errCode==='owner_billing'){
+        if(Sess.get()){
+          Sess.clear();
+          try{ ssForget(); }catch(_){}
+          try{ document.body.classList.remove('role-admin','role-manager'); updateNav(); showLanding(); }catch(_){}
+        }
+        showToast(t('msg.ownerBilling'),'error');
+        const err=new Error(t('msg.ownerBilling')); err._raw=text; err.ownerBilling=true; throw err;
+      }
       // A 401 while a session exists means the token expired/was revoked → force clean re-login.
       // Also nudge a service-worker update check: if this client is stale (predates the current
       // login mechanism) and a newer one is available, it self-heals via controllerchange reload.
@@ -8926,6 +8937,8 @@ async function doLogin(){
     const admin=rows[0];
     if(admin.expires_at&&new Date(admin.expires_at)<new Date()){dropTok();showMsg('loginMsg','Your temporary access has expired.','error');return;}
     // Check if suspended
+    // An owner suspended for non-payment may open the billing page and nothing else (E-09); a removed co-admin may not.
+    if(admin.status === 'suspended' && !admin.parent_admin_id && _tok){ showOwnerBillingOnly(_tok,'loginMsg'); _minted=null; return; }
     if(admin.status === 'suspended'){dropTok();showMsg('loginMsg',t('msg.suspended'),'error');return;}
     if(admin.status === 'pending_invite'){
       // First login for co-admin — redirect to set password
@@ -8975,7 +8988,7 @@ async function doLogin(){
     navigate(isSuperAdmin()?'platform':'dashboard');
   }catch(e){
     if(_minted&&!((Sess.get()||{}).token===_minted)){ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:_minted})).catch(()=>{}); }catch(_){} }   // a session that was minted but not kept
-    showMsg('loginMsg',/too_many_attempts/.test((e&&(e._raw||e.message))||'')?t('msg.loginLocked'):t('msg.connError')+': '+e.message,'error');
+    showMsg('loginMsg',e&&e.ownerBilling?esc(t('msg.ownerBilling')):/too_many_attempts/.test((e&&(e._raw||e.message))||'')?t('msg.loginLocked'):t('msg.connError')+': '+e.message,'error');
   }
 }
 
@@ -9613,6 +9626,7 @@ async function providerEnter(token,adminId,msgId,opts){
   const rows=await _ownAdminRow(adminId,token);
   const full=rows&&rows[0];
   if(!full||full.id!==adminId){ drop(); showMsg(msgId,esc(t('msg.connError')),'error'); return false; }
+  if(full.status==='suspended' && !full.parent_admin_id){ showOwnerBillingOnly(token,msgId); return false; }
   if(full.status==='suspended'){ drop(); showMsg(msgId,esc(t('msg.suspended')),'error'); return false; }
   if(full.status&&full.status!=='active'){ drop(); showMsg(msgId,providerErrorText('account_not_ready'),'error'); return false; }
   Sess.clear();   // never leave an older session in the other store: Sess.get() would prefer it
@@ -10748,6 +10762,27 @@ function showUpgradePlans(){
     <button class="btn-secondary" style="margin-top:18px;width:100%" onclick="closeModal('upgradePlansModal')">${t('modal.cancel')}</button>
   </div>`;
   openModal('upgradePlansModal');
+}
+
+// The owner of an account suspended for non-payment signs in to one thing only: the Stripe billing page, to fix the
+// card (audit E-09). The session is not kept in Sess, so no other page or data loads; Sign out ends it.
+function showOwnerBillingOnly(token,msgId){
+  const el=document.getElementById(msgId); if(!el) return;
+  el.innerHTML=`<div class="msg error">${esc(t('msg.ownerSuspended'))}<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">`
+    +`<button type="button" class="btn btn-primary" data-ob="go">${esc(t('btn.updateBilling'))}</button>`
+    +`<button type="button" class="btn" data-ob="out">${esc(t('btn.signOutPlain'))}</button></div></div>`;
+  const out=()=>{ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:token})).catch(()=>{}); }catch(_){} el.innerHTML=''; };
+  el.querySelector('[data-ob="out"]').onclick=out;
+  el.querySelector('[data-ob="go"]').onclick=async(ev)=>{
+    const b=ev.currentTarget; b.disabled=true;
+    try{
+      const res=await fetch(`${EDGE_URL}/portal`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY,'apikey':SUPA_KEY},
+        body:JSON.stringify({sessionToken:token,returnUrl:'https://www.punchclock.ca'})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok||!data.url) throw new Error(data.error||'');
+      window.location.href=data.url;
+    }catch(e){ b.disabled=false; showToast(t('msg.ownerBillingPortalError'),'error'); }
+  };
 }
 
 async function openBillingPortal(){
@@ -22021,6 +22056,10 @@ en:{
 'msg.clockOutFirst':'Clock OUT first.','msg.errorSaving':'Error saving punch',
 'msg.invalidLogin':'Invalid credentials or account not verified.',
 'msg.suspended':'Your account has been suspended. Contact support.',
+'msg.ownerSuspended':'Your account is on hold because the last payment did not go through. Update your payment method to get back in. Your tablets and employee apps keep recording hours meanwhile.',
+'msg.ownerBilling':'The account owner needs to update billing. Ask them to sign in and update the payment method.',
+'msg.ownerBillingPortalError':'The billing page could not be opened. Please try again, or contact support.',
+'btn.updateBilling':'Update payment method','btn.signOutPlain':'Sign out',
 'msg.connError':'Connection error',
 'msg.loginLocked':'Too many failed attempts. Please wait 15 minutes and try again, or use "Forgot password".','msg.shortPassword8':'Password must be at least 8 characters.',
 'msg.allRequired':'All fields required.','msg.shortPassword':'Password must be at least 8 characters.',
@@ -23305,6 +23344,10 @@ fr:{
 'msg.clockOutFirst':'Pointez SORTIE d\'abord.','msg.errorSaving':'Erreur lors de l\'enregistrement',
 'msg.invalidLogin':'Identifiants invalides ou compte non vérifié.',
 'msg.suspended':'Votre compte a été suspendu. Contactez le support.',
+'msg.ownerSuspended':'Votre compte est en pause parce que le dernier paiement n’a pas été accepté. Mettez à jour votre moyen de paiement pour y revenir. Vos tablettes et les applications des employés continuent d’enregistrer les heures entre-temps.',
+'msg.ownerBilling':'Le propriétaire du compte doit mettre à jour la facturation. Demandez-lui de se connecter et de mettre à jour le moyen de paiement.',
+'msg.ownerBillingPortalError':'La page de facturation n’a pas pu s’ouvrir. Réessayez ou contactez le support.',
+'btn.updateBilling':'Mettre à jour le paiement','btn.signOutPlain':'Se déconnecter',
 'msg.connError':'Erreur de connexion',
 'msg.loginLocked':'Trop de tentatives échouées. Veuillez patienter 15 minutes puis réessayer, ou utiliser « Mot de passe oublié ».','msg.shortPassword8':'Le mot de passe doit contenir au moins 8 caractères.',
 'msg.allRequired':'Tous les champs sont requis.','msg.shortPassword':'Le mot de passe doit contenir au moins 8 caractères.',

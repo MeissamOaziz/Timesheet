@@ -20,12 +20,16 @@ const tables = {
     { token: 'tokExpired', admin_id: 'a1', expires_at: PAST },
     { token: 'tokGone', admin_id: 'a3', expires_at: FUTURE },
     { token: 'tokGrowth', admin_id: 'g1', expires_at: FUTURE },
+    { token: 'tokUnpaid', admin_id: 'u1', expires_at: FUTURE },
+    { token: 'tokRemovedCo', admin_id: 'u2', expires_at: FUTURE },
   ],
   admins: [
     { id: 'a1', email: 'owner@acme.test', parent_admin_id: null, status: 'active', plan: 'free', stripe_customer_id: 'cus_A1', extra_seats: 0, scheduling_addon: false, stripe_subscription_id: null },
     { id: 'a2', email: 'co@acme.test', parent_admin_id: 'a1', status: 'active', plan: 'free', stripe_customer_id: null },
     { id: 'b1', email: 'owner@other.test', parent_admin_id: null, status: 'active', plan: 'free', stripe_customer_id: 'cus_B1' },
     { id: 'a3', email: 'gone@acme.test', parent_admin_id: null, status: 'suspended', plan: 'free', stripe_customer_id: null },
+    { id: 'u1', email: 'unpaid@acme.test', parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_U1' },
+    { id: 'u2', email: 'removed@acme.test', parent_admin_id: 'u1', status: 'suspended', plan: 'starter', stripe_customer_id: null },
     { id: 'g1', email: 'growth@acme.test', parent_admin_id: null, status: 'active', plan: 'growth', stripe_customer_id: 'cus_G1', extra_seats: 0, scheduling_addon: false, stripe_subscription_id: 'sub_main' },
   ],
 };
@@ -144,7 +148,13 @@ ok('a co-admin cannot open the owner\'s portal', r.status === 403 && r.stripe.le
 r = await call('portal', { sessionToken: 'tokOwner', returnUrl: 'https://evil.example' });
 ok('return URL off our domain is replaced', r.stripe[0].body.includes('return_url=https://www.punchclock.ca') && !r.stripe[0].body.includes('evil'));
 r = await call('portal', { sessionToken: 'tokGone' });
-ok('suspended account: refused', r.status === 401);
+ok('suspended owner without a Stripe customer: no portal, Stripe never called', r.status !== 200 && r.stripe.length === 0);
+r = await call('portal', { sessionToken: 'tokUnpaid' });
+ok('owner suspended for non-payment: can open their own portal to fix the card (E-09)', r.status === 200 && r.stripe[0].body.includes('customer=cus_U1'));
+r = await call('checkout', { plan: 'growth', sessionToken: 'tokUnpaid' });
+ok('...but cannot start a checkout while suspended', r.status === 401 && r.stripe.length === 0);
+r = await call('portal', { sessionToken: 'tokRemovedCo' });
+ok('a removed (suspended) co-admin gets no portal', r.status === 401 && r.stripe.length === 0);
 
 console.log('\n── test email ──');
 r = await call('test_payment_email', {});

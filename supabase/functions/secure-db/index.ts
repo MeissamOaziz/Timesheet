@@ -163,7 +163,7 @@ async function kioskDeviceRefusal(siteId: string, deviceId: unknown, deviceSecre
 // Resolve the caller from an opaque session token (admin_sessions): returns their admin id,
 // primary admin id (the parent for co-admins/managers — the tenant owner), and role, or null
 // if the token is missing/expired or the admin isn't active/pending_invite. Token-only.
-interface Caller { adminId: string; primaryAdminId: string; role: string; }
+interface Caller { adminId: string; primaryAdminId: string; role: string; ownerSuspended?: boolean; }
 async function resolveCaller(sessionToken: string | null): Promise<Caller | null> {
   if (!sessionToken) return null;
   // The database keeps only a SHA-256 of each session token (since 2026-11-20); _admin_session_lookup compares hashes,
@@ -185,10 +185,23 @@ async function resolveCaller(sessionToken: string | null): Promise<Caller | null
   const arows = await ares.json();
   const a = Array.isArray(arows) ? arows[0] : null;
   if (!a || !(a.status === 'active' || a.status === 'pending_invite')) return null;
+  // A co-admin or manager works on the owner's account, so while the owner is suspended for non-payment they are
+  // refused too (audit E-09, his rule 2026-12-20). Marked rather than nulled so the page can say why.
+  let ownerSuspended = false;
+  if (a.parent_admin_id) {
+    const pres = await fetch(`${SUPABASE_URL}/rest/v1/admins?id=eq.${a.parent_admin_id}&select=status&limit=1`,
+      { headers: { 'apikey': SERVICE_KEY, 'Authorization': `Bearer ${SERVICE_KEY}` } });
+    if (!pres.ok) return null;
+    const prows = await pres.json();
+    const owner = Array.isArray(prows) ? prows[0] : null;
+    if (!owner) return null;
+    ownerSuspended = owner.status === 'suspended';
+  }
   return {
     adminId: a.id as string,
     primaryAdminId: (a.parent_admin_id as string) || (a.id as string),
     role: a.role as string,
+    ownerSuspended,
   };
 }
 
@@ -591,18 +604,26 @@ const HIDDEN_COLS: Record<string, string[]> = {
   kiosk_devices: ['secret_hash'],
 };
 // Every identifier-like word in a parameter name or value, lower-cased, from the text as sent and as decoded once
-// and twice (PostgREST decodes once; the second pass costs nothing and can only refuse more). Quoting, casts and
-// JSON paths ("password", password::text, password->>x) all leave the bare word behind.
+// and twice (PostgREST decodes once; the second pass costs nothing and can only refuse more). Each %XX is decoded on
+// its own, as PostgREST's lenient decoder does, so one stray '%' cannot switch decoding off for the rest. Backslashes
+// are dropped first: inside a quoted name PostgREST reads \x as x ("pass\word" is password). Quoting, casts and JSON
+// paths ("password", password::text, password->>x) all leave the bare word behind.
+function lenientDecode(s: string): string { return s.replace(/%([0-9a-fA-F]{2})/g, (_m, h) => String.fromCharCode(parseInt(h, 16))); }
 function identWords(s: string): Set<string> {
   const out = new Set<string>();
-  for (const t of [s, safeDecode(s), safeDecode(safeDecode(s))]) for (const w of t.toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? []) out.add(w);
+  const once = lenientDecode(s), twice = lenientDecode(once);
+  for (const t of [s, once, twice, safeDecode(s)]) {
+    for (const w of t.replace(/\\/g, '').toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? []) out.add(w);
+  }
   return out;
 }
 // The first hidden column a filter names, or null. The value is checked only where it holds column names: logic trees
 // (or, and, not.or, not.and), order and on_conflict. A plain "col=op.value" value is data, never a column.
 function hiddenColumnNamed(table: string, filter: string): string | null {
-  const hidden = HIDDEN_COLS[table];
+  const hidden = Object.hasOwn(HIDDEN_COLS, table) ? HIDDEN_COLS[table] : undefined;
   if (!hidden || !filter) return null;
+  // A filter that does not decode cleanly is refused outright on these tables (no page sends one).
+  try { decodeURIComponent(filter); } catch { return '(undecodable filter)'; }
   for (const part of filter.split('&')) {
     if (!part) continue;
     const eq = part.indexOf('=');
@@ -1920,7 +1941,8 @@ async function roleViolation(
       }
       return isMgr ? await managerScopeViolation(table, method, rows, filter, caller) : null;
     case 'join_requests':
-      if (method === 'POST') return 'Forbidden';
+      // Managers read none of these rows (GET path); a write would hand them back (return=representation).
+      if (method === 'POST' || isMgr) return 'Forbidden';
       if (method === 'PATCH') {
         if (!keysIn(JOIN_REQUEST_FIELDS)) return 'Forbidden: that field cannot be changed';
         if (rows.some(r => !['approved', 'denied'].includes(String(r.status)))) return 'Forbidden: invalid status';
@@ -3043,13 +3065,20 @@ Deno.serve(async (req: Request) => {
   // Resolve the authenticated caller once, from the opaque session token.
   const caller = await resolveCaller(sessionToken);
   const authedAdminId = caller?.adminId ?? null;
+  // The owner is suspended for non-payment: their co-admins and managers get nothing until billing is fixed (E-09).
+  // Kiosks and the employee portal do not come through here with a session and keep punching.
+  if (caller?.ownerSuspended) {
+    logAudit(authedAdminId, 'owner_suspended_blocked', typeof table === 'string' ? table : undefined, typeof method === 'string' ? method : undefined, action ?? undefined);
+    return new Response(JSON.stringify({ error: 'The account owner needs to update billing.', code: 'owner_billing' }),
+      { status: 403, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  }
 
   // A table request may not filter, sort or upsert on a column the response hides (audit E-03). Checked before any
   // role check or tenant scoping reads upstream with the caller's filter, so no answer depends on the hidden value.
-  if (!action && typeof table === 'string' && HIDDEN_COLS[table]) {
+  if (!action && typeof table === 'string' && Object.hasOwn(HIDDEN_COLS, table)) {
     const named = hiddenColumnNamed(table, filter);
     if (named) {
-      logAudit(authedAdminId, 'hidden_filter_blocked', table, method, named);
+      if (shouldLogRefusal(`hidden:${authedAdminId ?? 'anon'}:${table}`)) logAudit(authedAdminId, 'hidden_filter_blocked', table, method, named);
       return errResp('Forbidden', 403);
     }
   }
@@ -3483,7 +3512,8 @@ Deno.serve(async (req: Request) => {
 
   // A manager's read of admins may filter and sort only on the columns they are allowed to see. Otherwise
   // "id=eq.<owner>&email=like.a*" answers yes or no about a column the response hides (2026-11-28).
-  if (caller && caller.role === 'manager' && method === 'GET' && table === 'admins') {
+  // Every method, not just GET: a PATCH's "row not found" versus "not allowed" answers the same question (2026-12-20).
+  if (caller && caller.role === 'manager' && table === 'admins') {
     const okKey = new Set([...MANAGER_VISIBLE_ADMIN_COLS, 'select', 'limit', 'offset', 'order']);
     for (const part of filter.split('&').filter(Boolean)) {
       const eqAt = part.indexOf('=');

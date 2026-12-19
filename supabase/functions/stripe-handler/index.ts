@@ -149,14 +149,17 @@ async function getAdminById(adminId) {
 // any plan label. The caller is now identified by their admin session token, only the account OWNER
 // may manage the subscription, and prices come from this file's own list.
 const TOKEN_RE = /^[A-Za-z0-9_-]{1,200}$/;
-async function resolveBillingOwner(sessionToken: unknown): Promise<{ id: string; email: string } | { error: string; status: number }> {
+// allowSuspended: the billing portal only. An OWNER suspended for non-payment must still be able to fix the card
+// (audit E-09); a suspended co-admin or manager (that is how they are removed) never gets in.
+async function resolveBillingOwner(sessionToken: unknown, allowSuspended = false): Promise<{ id: string; email: string } | { error: string; status: number }> {
   if (typeof sessionToken !== "string" || !TOKEN_RE.test(sessionToken)) return { error: "Please sign in again", status: 401 };
   // Tokens are stored hashed (2026-11-20): the database function does the comparison.
   const { data: rows } = await supabase.rpc("_admin_session_lookup", { p_token: sessionToken });
   const s = Array.isArray(rows) ? rows[0] : null;
   if (!s || new Date(s.expires_at as string).getTime() <= Date.now()) return { error: "Please sign in again", status: 401 };
   const { data: a } = await supabase.from("admins").select("id, email, parent_admin_id, status").eq("id", s.admin_id).maybeSingle();
-  if (!a || !(a.status === "active" || a.status === "pending_invite")) return { error: "Please sign in again", status: 401 };
+  const suspendedOwner = allowSuspended && !!a && a.status === "suspended" && !a.parent_admin_id;
+  if (!a || !(a.status === "active" || a.status === "pending_invite" || suspendedOwner)) return { error: "Please sign in again", status: 401 };
   if (a.parent_admin_id) return { error: "Only the account owner can manage the subscription", status: 403 };
   return { id: a.id as string, email: a.email as string };
 }
@@ -640,7 +643,7 @@ async function handleCheckout(body) {
 // ── Portal ────────────────────────────────────────────────────────────────────
 async function handlePortal(body) {
   const { returnUrl } = body;
-  const who = await resolveBillingOwner(body.sessionToken);
+  const who = await resolveBillingOwner(body.sessionToken, true);
   if ("error" in who) return json({ error: who.error }, who.status);
   const admin = await getAdminById(who.id);
   if (!admin?.stripe_customer_id) {

@@ -4,7 +4,7 @@
 --
 -- 1. Both resolvers also require the session's own portal row to exist, belong to that employee and be 'active'.
 -- 2. A trigger on employee_portal deletes the employee's sessions (watch sessions follow through parent_token
---    cascade) and push tokens when the row is deleted or its status leaves 'active' (revoked or re-invited).
+--    cascade) and push tokens when the row is deleted, its status changes (revoked, re-invited) or it moves employee.
 -- 3. One-time cleanup of live sessions whose portal row is no longer active.
 -- Side effect, accepted: re-sending an invitation to someone who already signs in logs them out until they accept it.
 -- CREATE OR REPLACE keeps the existing grants of the two resolvers.
@@ -80,7 +80,9 @@ create or replace function public._employee_portal_end_sessions()
  set search_path to 'public'
 as $function$
 begin
-  if tg_op = 'DELETE' or (old.status = 'active' and new.status is distinct from 'active') then
+  -- Any status change or a move to another employee ends the old sessions (activation issues its new session after
+  -- the update, so it is not affected); a session that slipped in during a revoke can never come back to life.
+  if tg_op = 'DELETE' or new.status is distinct from old.status or new.employee_id is distinct from old.employee_id then
     delete from portal_sessions where employee_id = old.employee_id;
     delete from employee_push_tokens where employee_id = old.employee_id;
   end if;
@@ -91,9 +93,12 @@ revoke all on function public._employee_portal_end_sessions() from public, anon,
 
 drop trigger if exists employee_portal_end_sessions on public.employee_portal;
 create trigger employee_portal_end_sessions
-  after delete or update of status on public.employee_portal
+  after delete or update of status, employee_id on public.employee_portal
   for each row execute function public._employee_portal_end_sessions();
 
--- One-time cleanup: sessions whose login is gone or no longer active can never resolve again.
+-- One-time cleanup: sessions whose login is gone or no longer active can never resolve again, and push tokens of
+-- employees with no active login (revoked before this migration) stop receiving notifications.
 delete from public.portal_sessions s
  where not exists (select 1 from public.employee_portal ep where ep.id = s.portal_id and ep.employee_id = s.employee_id and ep.status = 'active');
+delete from public.employee_push_tokens t
+ where not exists (select 1 from public.employee_portal ep where ep.employee_id = t.employee_id and ep.status = 'active');

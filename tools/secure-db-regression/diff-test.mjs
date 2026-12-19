@@ -135,6 +135,11 @@ const surveyInvites = {
 admins.a4 = { id: 'a4', parent_admin_id: 'a1', role: 'manager', status: 'active' };   // a second manager under a1
 admins.a5 = { id: 'a5', parent_admin_id: 'a1', role: 'admin', status: 'active' };     // a co-admin under a1
 sessions.tokCoAdmin = 'a5';
+// ---- suspended owner (audit E-09, 2026-12-20): sO is suspended for non-payment; sC co-admin, sM manager under it ----
+admins.sO = { id: 'sO', parent_admin_id: null, role: 'admin', status: 'suspended' }; sessions.tokSuspOwner = 'sO';
+admins.sC = { id: 'sC', parent_admin_id: 'sO', role: 'admin', status: 'active' }; sessions.tokSuspCo = 'sC';
+admins.sM = { id: 'sM', parent_admin_id: 'sO', role: 'manager', status: 'active' }; sessions.tokSuspMgr = 'sM';
+admins.sU = { id: 'sU', parent_admin_id: 'wU', role: 'admin', status: 'active' }; sessions.tokOwnerUnreadable = 'sU';
 empRows.e2 = { id: 'e2', company_id: 'c1', site_id: 's2' };
 
 // ---- manager write scope (added 2026-11-05) ----
@@ -267,6 +272,7 @@ function makeFetch() {
     // ---- admin Apple Watch (added 2026-11-28): only queries the watch code makes ----
     if (t === 'admin_watch_sessions' && method === 'DELETE') return j([{ admin_id: eq('admin_id') }]);
     if (t === 'admins' && method === 'GET' && eq('id') === 'wU') return j({ message: 'unavailable' }, 503);
+    if (t === 'admins' && method === 'GET' && p.q.get('select') === 'status') { const a = admins[eq('id')]; return j(a ? [{ status: a.status }] : []); }
     if (t === 'companies' && method === 'GET' && eq('admin_id') === 'wC') return j({ message: 'unavailable' }, 503);
     if (t === 'audit_log' && method === 'GET' && p.q.get('event') === 'eq.watch_decide') return j(eq('admin_id') === 'wR' ? Array.from({ length: 31 }, (_, i) => ({ id: i })) : [{ id: 1 }]);
     if (t === 'punches' && method === 'GET' && (p.q.get('select') || '').startsWith('id,type,punched_at')) return j(aroundOf[eq('emp_id')] || []);
@@ -1455,6 +1461,15 @@ const cases = [
       H('portal: sort by the hash', { table: 'employee_portal', method: 'GET', filter: 'order=password_hash.desc', ...own }),
       H('portal: DELETE aimed by the token', { table: 'employee_portal', method: 'DELETE', filter: 'invite_token=like.a*', ...own }, r => refused(r) && !r.calls.some(c => /^DELETE /.test(c))),
       H('portal: upsert on the token', { table: 'employee_portal', method: 'POST', filter: 'on_conflict=invite_token', body: { employee_id: E_OWN, status: 'invited' }, ...own }, r => refused(r) && !r.calls.some(c => /^POST \/rest\/v1\/employee_portal/.test(c))),
+      H('review F1: backslash inside a quoted name', { table: 'admins', method: 'GET', filter: 'id=eq.a1&%22pass%5Cword%22=like.$2a*', ...co }, r => r.status === 403),
+      H('review F1: ...inside an or tree', { table: 'admins', method: 'GET', filter: 'or=(%22pass%5Cword%22.like.$2a*)', ...co }, r => r.status === 403),
+      H('review F1: ...on the portal token', { table: 'employee_portal', method: 'GET', filter: '%22invite%5C_token%22=like.a*', ...mgr }, r => r.status === 403),
+      H('review F2: a stray % elsewhere in the tree', { table: 'admins', method: 'GET', filter: 'id=eq.a1&or=(passwor%64.like.$2a*,name.eq.%zz)', ...co }, r => r.status === 403),
+      H('review F2: ...with an encoded first letter', { table: 'admins', method: 'GET', filter: 'and=(%70assword.like.a*,name.neq.%)', ...co }, r => r.status === 403),
+      H('review F8: a table named like an object property', { table: 'constructor', method: 'GET', filter: 'x=eq.1', ...co }, r => r.status !== 500 && r.status !== 'THROW'),
+      H('review F3: manager PATCH aimed by a column they cannot see', { table: 'admins', method: 'PATCH', filter: 'id=eq.a1&email=like.a*', body: { name: 'x' }, ...mgr }, r => r.status === 403 && !r.calls.some(c => /email=like/.test(c))),
+      H('review F3: manager still renames their own row', { table: 'admins', method: 'PATCH', filter: 'id=eq.a2', body: { name: 'M' }, ...mgr }, r => r.status === 200),
+      H('review F4: manager cannot decide join requests', { table: 'join_requests', method: 'PATCH', filter: 'status=eq.pending', body: { status: 'denied' }, ...mgr }, r => r.status === 403 && !r.calls.some(c => /^PATCH \/rest\/v1\/join_requests/.test(c))),
       H('tablets: secret hash in an or tree', { table: 'kiosk_devices', method: 'GET', filter: 'or=(secret_hash.like.a*)', ...own }, r => (r.status === 403 || r.status === 400) && !r.calls.some(c => HID.test(c))),
       // what must keep working
       H('still fine: co-admin reads the owner row', { table: 'admins', method: 'GET', filter: 'id=eq.a1', ...co }, r => r.status === 200),
@@ -1464,6 +1479,15 @@ const cases = [
       H('still fine: portal invite writes the token in the body', { table: 'employee_portal', method: 'PATCH', filter: `employee_id=eq.${E_OWN}`, body: { invite_token: 'n'.repeat(32), status: 'invited' }, ...own }, r => r.status !== 403),
     ];
   })(),
+  // ---- suspended owner (audit E-09): co-admins and managers are refused with a reason; the owner as before ----
+  R('suspended-owner', 'co-admin of a suspended owner reads punches', { table: 'punches', method: 'GET', filter: '', sessionToken: 'tokSuspCo' }, r => r.status === 403 && r.obj?.code === 'owner_billing' && !r.calls.some(c => /\/rest\/v1\/punches/.test(c))),
+  R('suspended-owner', 'manager of a suspended owner reads employees', { table: 'employees', method: 'GET', filter: '', sessionToken: 'tokSuspMgr' }, r => r.status === 403 && r.obj?.code === 'owner_billing' && !r.calls.some(c => /\/rest\/v1\/employees/.test(c))),
+  R('suspended-owner', 'co-admin of a suspended owner writes', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { name: 'X' }, sessionToken: 'tokSuspCo' }, r => r.status === 403 && r.obj?.code === 'owner_billing' && !r.calls.some(c => /^PATCH /.test(c))),
+  R('suspended-owner', 'co-admin of a suspended owner calls an action', { action: 'send_email', body: { type: 'invitation', token: T_OTHER }, sessionToken: 'tokSuspCo' }, r => r.status === 403 && r.obj?.code === 'owner_billing' && r.fn.length === 0),
+  R('suspended-owner', 'the suspended owner itself: no session, as before', { table: 'punches', method: 'GET', filter: '', sessionToken: 'tokSuspOwner' }, r => r.status === 401),
+  R('suspended-owner', 'owner status cannot be read: refused, not let through', { table: 'punches', method: 'GET', filter: '', sessionToken: 'tokOwnerUnreadable' }, r => r.status === 401 && !r.calls.some(c => /\/rest\/v1\/punches/.test(c))),
+  R('suspended-owner', 'co-admin of an active owner is unaffected', { table: 'punches', method: 'GET', filter: '', sessionToken: 'tokCoAdmin' }, r => r.status === 200),
+  R('suspended-owner', 'manager of an active owner is unaffected', { table: 'punches', method: 'GET', filter: '', ...mgr }, r => r.status === 200),
 ];
 
 async function run(handler) {
@@ -1504,7 +1528,9 @@ const norm = (x) => dropRedundantStar(x).replace(/\d{13}\.[\w-]{20,}/g, 'PROOF')
 let same = 0, diff = 0, unexpected = 0;
 for (let i = 0; i < cases.length; i++) {
   const o = oldRes[i], n = newRes[i];
-  const identical = o.status === n.status && norm(o.body) === norm(n.body) && norm(JSON.stringify(o.calls)) === norm(JSON.stringify(n.calls));
+  // The owner-status read a co-admin's or manager's session now costs (E-09) is a pure read; leave it out of the comparison.
+  const noOwnerRead = (calls) => calls.filter(c => !/^GET \/rest\/v1\/admins\?id=eq\.[^&\s]+&select=status&limit=1 /.test(c));
+  const identical = o.status === n.status && norm(o.body) === norm(n.body) && norm(JSON.stringify(noOwnerRead(o.calls))) === norm(JSON.stringify(noOwnerRead(n.calls)));
   if (identical) { same++; continue; }
   diff++;
   const ok = allowDiff.has(o.group);
