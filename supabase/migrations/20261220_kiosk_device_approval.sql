@@ -75,7 +75,7 @@ begin
 end;
 $function$;
 revoke all on function public.kiosk_device_checkin(uuid, text, text, jsonb, text) from public;
-grant execute on function public.kiosk_device_checkin(uuid, text, text, jsonb, text) to anon, authenticated, service_role;
+grant execute on function public.kiosk_device_checkin(uuid, text, text, jsonb, text) to anon, service_role;
 
 -- The bootstrap body moves to a server-only function. secure-db calls it after checking the tablet.
 create or replace function public._kiosk_bootstrap_core(p_site_id uuid)
