@@ -18748,11 +18748,10 @@ function _pickTabletsToApprove(devs){
   return new Promise(res=>{
     let el = document.getElementById('kwApproveDlg');
     if(!el){ el=document.createElement('div'); el.id='kwApproveDlg'; el.className='modal-overlay'; el.setAttribute('data-no-dismiss',''); document.body.appendChild(el); }
-    const week = Date.now() - 7*24*3600*1000;
     const rows = devs.map(d=>{
-      const done = !!d.approved_at, unclaimed = !done && d.claimed===false, recent = !unclaimed && d.last_seen && new Date(d.last_seen).getTime() >= week;
+      const done = !!d.approved_at, unclaimed = !done && d.claimed===false; // nothing is pre-ticked: each tablet is approved by matching its code (his call, 2026-12-20)
       return `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--border);cursor:pointer">
-        <input type="checkbox" data-kw-pick="${esc(d.id)}" ${done||recent?'checked':''} ${done||unclaimed?'disabled':''} style="margin-top:3px">
+        <input type="checkbox" data-kw-pick="${esc(d.id)}" ${done?'checked':''} ${done||unclaimed?'disabled':''} style="margin-top:3px">
         <span><span>${esc(deviceLabel(d))} · ${esc(t('kw.code').replace('{code}', kioskTabletCode(d.device_id)))}</span>
         <span class="kw-dev-meta" style="display:block">${esc(done ? t('kw.stApproved') : unclaimed ? t('kw.reloadFirst') : (t('kw.lastSeen')||'').replace('{when}', sinceLabel(d.last_seen)))}</span></span></label>`;
     }).join('');
@@ -21556,7 +21555,7 @@ en:{
 'kw.turnOn':'Turn on','kw.turnOff':'Turn off',
 'kw.apprOnToast':'Only approved tablets can clock people in here now.','kw.apprOffToast':'Any tablet with the link can clock people in again.',
 'kw.onTitle':'Only approved tablets?',
-'kw.onBody':'Tick the tablets to approve now. Check each code: it is shown at the bottom of the tablet’s clock-in screen. Any other tablet stops clocking people in until you approve it here, including a tablet that is not in this list yet.',
+'kw.onBody':'Tick the tablets to approve now. Check each code first: it is shown at the bottom of the tablet’s clock-in screen. Any other tablet stops clocking people in until you approve it here, including a tablet that is not in this list yet.',
 'kw.dupCode':'Another tablet in this list has the same code. Check the code on each tablet before approving.',
 'kw.reloadFirst':'Reload this tablet once before approving it.',
 'kw.onNone':'No tablet has connected to this site yet. After you turn this on, open the link on the tablet, then approve it here.',
@@ -22840,7 +22839,7 @@ fr:{
 'kw.turnOn':'Activer','kw.turnOff':'Désactiver',
 'kw.apprOnToast':'Seules les tablettes approuvées peuvent maintenant pointer ici.','kw.apprOffToast':'Toute tablette qui a le lien peut de nouveau pointer.',
 'kw.onTitle':'Seulement les tablettes approuvées?',
-'kw.onBody':'Cochez les tablettes à approuver maintenant. Vérifiez chaque code : il est affiché au bas de l’écran de pointage de la tablette. Toute autre tablette cessera de pointer jusqu’à ce que vous l’approuviez ici, y compris une tablette qui n’est pas encore dans cette liste.',
+'kw.onBody':'Cochez les tablettes à approuver maintenant. Vérifiez d’abord chaque code : il est affiché au bas de l’écran de pointage de la tablette. Toute autre tablette cessera de pointer jusqu’à ce que vous l’approuviez ici, y compris une tablette qui n’est pas encore dans cette liste.',
 'kw.dupCode':'Une autre tablette de cette liste a le même code. Vérifiez le code sur chaque tablette avant d’approuver.',
 'kw.reloadFirst':'Rechargez cette tablette une fois avant de l’approuver.',
 'kw.onNone':'Aucune tablette ne s’est encore connectée à ce site. Après l’activation, ouvrez le lien sur la tablette, puis approuvez-la ici.',

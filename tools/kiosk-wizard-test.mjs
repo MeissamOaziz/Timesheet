@@ -178,9 +178,9 @@ for (const lang of ['en','fr']) {
     document.querySelector('#kwApproveDlg [data-kw-dlg="yes"]').click();
     return p.then(ids => ({ boxes, ids, txt }));
   }, devs);
-  ok('dialog: recent tablet ticked, approved one ticked and fixed, old one not ticked',
-     JSON.stringify(picks.boxes.map(b => [b.on, b.fixed])) === JSON.stringify([[true,false],[true,true],[false,false]]), JSON.stringify(picks.boxes));
-  ok('dialog: only the new approvals are sent', JSON.stringify(picks.ids) === JSON.stringify([devs[0].id]), JSON.stringify(picks.ids));
+  ok('dialog: nothing pre-ticked except tablets already approved (fixed)',
+     JSON.stringify(picks.boxes.map(b => [b.on, b.fixed])) === JSON.stringify([[false,false],[true,true],[false,false]]), JSON.stringify(picks.boxes));
+  ok('dialog: nothing new is approved unless ticked', JSON.stringify(picks.ids) === JSON.stringify([]), JSON.stringify(picks.ids));
   ok('dialog copy resolved', !/kw\./.test(picks.txt));
 
   // Closing must kill the poll timer, or the wizard keeps hitting the DB forever.
