@@ -103,7 +103,7 @@ for (const lang of ['en','fr']) {
                           last_seen:new Date(Date.now()-5*60000).toISOString() }], id);
     return document.getElementById('kwDevices').innerText;
   }, siteId);
-  ok('device list renders label + last-seen + unlink',
+  ok('device list renders label + last-seen',
      list.includes('Front counter') && /5/.test(list) && !/kw\./.test(list), list.replace(/\n/g,' | ').trim());
 
   // A real check-in carries no label — the server only records the user agent — so the
@@ -117,20 +117,57 @@ for (const lang of ['en','fr']) {
   ok('unlabelled device is named from its user agent',
      unlabelled.includes('iPad') && !/kw\./.test(unlabelled), unlabelled.replace(/\n/g, ' | ').trim());
 
-  // Step 4 is conditional — it must stay hidden for a normal site and appear for a
-  // token-locked one, because it's the only place those sites can authorise a tablet.
-  ok('token step hidden for a normal site', await page.evaluate(() =>
-    document.getElementById('kwTokenStep').style.display === 'none'));
-
-  const tokenTxt = await page.evaluate(id => {
-    const s = C.sites.find(x=>x.id===id);
-    s.require_device_token = true;
-    renderKioskTokenStep(s);
-    const el = document.getElementById('kwTokenStep');
-    return { shown: el.style.display !== 'none', txt: el.innerText };
+  // Step 4 is the site's "only approved tablets" switch (enforced by the server since 2026-12-20): shown to owners and
+  // co-admins whatever its state, hidden for managers, who cannot approve.
+  const step4 = await page.evaluate(id => {
+    const s = C.sites.find(x=>x.id===id); s.require_device_token = false; renderKioskTokenStep(s);
+    const el = document.getElementById('kwTokenStep'); const off = { shown: el.style.display !== 'none', txt: el.innerText, btn: document.getElementById('kioskRegisterBtn').textContent };
+    s.require_device_token = true; renderKioskTokenStep(s);
+    const on = { txt: el.innerText, btn: document.getElementById('kioskRegisterBtn').textContent };
+    return { off, on };
   }, siteId);
-  ok('token step appears when the site requires it', tokenTxt.shown);
-  ok('token step copy resolved', !/kw\./.test(tokenTxt.txt), tokenTxt.txt.replace(/\n/g,' | ').trim().slice(0,110));
+  ok('switch shown to the owner, off by default', step4.off.shown && step4.off.btn !== step4.on.btn);
+  ok('switch copy resolved, on and off', !/kw\./.test(step4.off.txt + step4.on.txt) && step4.off.txt !== step4.on.txt, step4.on.txt.replace(/\n/g,' | ').trim().slice(0,120));
+
+  // The list: each tablet with its code and state, and the buttons that state allows.
+  const now = Date.now();
+  const devs = [
+    { id:'11111111-1111-4111-8111-111111111111', device_id:'abcdefaa0001', last_seen:new Date(now-60000).toISOString(), approved_at:null, revoked:false, user_agent:'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)' },
+    { id:'22222222-2222-4222-8222-222222222222', device_id:'abcdefaa0002', last_seen:new Date(now-3600000).toISOString(), approved_at:new Date(now-86400000).toISOString(), revoked:false },
+    { id:'33333333-3333-4333-8333-333333333333', device_id:'abcdefaa0003', last_seen:new Date(now-20*86400000).toISOString(), approved_at:null, revoked:true },
+    { id:'44444444-4444-4444-8444-444444444444', device_id:'abcdefaa0004', last_seen:new Date(now-20*86400000).toISOString(), approved_at:null, revoked:false },
+  ];
+  const listed = await page.evaluate(([id, devs]) => {
+    renderKioskDevices(devs, id);
+    const rows = Array.from(document.querySelectorAll('#kwDevices .kw-dev'));
+    return { txt: document.getElementById('kwDevices').innerText,
+      ops: rows.map(r => Array.from(r.querySelectorAll('[data-kw-op]')).map(b => b.getAttribute('data-kw-op')).join('+')) };
+  }, [siteId, devs]);
+  ok('list shows each tablet code', ['AA0001','AA0002','AA0003','AA0004'].every(c => listed.txt.includes(c)), listed.txt.replace(/\n/g,' | ').slice(0,200));
+  ok('buttons follow the state (waiting: approve+remove, approved: remove, removed last: allow again)',
+     JSON.stringify(listed.ops) === JSON.stringify(['approve+remove','remove','approve+remove','restore']), JSON.stringify(listed.ops));
+  ok('list copy resolved', !/kw\./.test(listed.txt));
+
+  const asMgr = await page.evaluate(([id, devs]) => {
+    const real = Sess.get; Sess.get = () => ({ ...(real() || {}), role:'manager' });
+    try { renderKioskDevices(devs, id); renderKioskTokenStep(C.sites.find(x=>x.id===id));
+      return { ops: document.querySelectorAll('#kwDevices [data-kw-op]').length, step: document.getElementById('kwTokenStep').style.display, txt: document.getElementById('kwDevices').innerText };
+    } finally { Sess.get = real; }
+  }, [siteId, devs]);
+  ok('a manager sees the list without buttons, and no switch', asMgr.ops === 0 && asMgr.step === 'none' && !/kw\./.test(asMgr.txt));
+
+  // Turning it on asks which tablets to approve: used in the last 7 days ticked, approved ones fixed, removed ones absent.
+  const picks = await page.evaluate(devs => {
+    const p = _pickTabletsToApprove(devs.filter(d => !d.revoked));
+    const boxes = Array.from(document.querySelectorAll('#kwApproveDlg input[data-kw-pick]')).map(i => ({ id: i.getAttribute('data-kw-pick'), on: i.checked, fixed: i.disabled }));
+    const txt = document.getElementById('kwApproveDlg').innerText;
+    document.querySelector('#kwApproveDlg [data-kw-dlg="yes"]').click();
+    return p.then(ids => ({ boxes, ids, txt }));
+  }, devs);
+  ok('dialog: recent tablet ticked, approved one ticked and fixed, old one not ticked',
+     JSON.stringify(picks.boxes.map(b => [b.on, b.fixed])) === JSON.stringify([[true,false],[true,true],[false,false]]), JSON.stringify(picks.boxes));
+  ok('dialog: only the new approvals are sent', JSON.stringify(picks.ids) === JSON.stringify([devs[0].id]), JSON.stringify(picks.ids));
+  ok('dialog copy resolved', !/kw\./.test(picks.txt));
 
   // Closing must kill the poll timer, or the wizard keeps hitting the DB forever.
   await page.evaluate(() => closeKioskWizard());

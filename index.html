@@ -5000,18 +5000,15 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         </div>
       </div>
 
-      <!-- Only for sites with the device-token option on. That option deliberately requires an
-           admin to authorise each device by hand — auto-registering whoever opens the link
-           would defeat the whole point of it — so the step stays, scoped to sites using it. -->
+      <!-- Owners and co-admins: "only approved tablets" for this site (enforced by secure-db). Hidden for managers. -->
       <div class="kw-step" id="kwTokenStep" style="display:none">
         <div class="kw-num">4</div>
         <div class="kw-txt">
-          <strong data-i18n="kw.s4">Authorise this device.</strong>
-          <span data-i18n="kw.s4sub">This site only accepts punches from devices you approve. Do this step on the tablet itself, signed in as an admin.</span>
+          <strong data-i18n="kw.s4">Only approved tablets can clock people in.</strong>
+          <span data-i18n="kw.s4sub">When this is on, a tablet works only after you approve it in the list below. A tablet you remove stops working either way.</span>
           <div class="kw-status" id="kwTokenStatus"></div>
           <div class="kw-actions">
-            <button class="btn-secondary" id="kioskRegisterBtn" onclick="registerThisDevice()"></button>
-            <button class="btn-danger" id="kioskRevokeBtn" onclick="revokeThisDevice()" style="padding:7px 14px;font-size:12.5px"></button>
+            <button class="btn-secondary" id="kioskRegisterBtn" onclick="toggleApprovalRequired()"></button>
           </div>
         </div>
       </div>
@@ -5214,6 +5211,7 @@ const _sleep = ms => new Promise(r=>setTimeout(r,ms));
 async function supaFetch(method,table,opts={},_retried){
   // Demo mode is fully sandboxed — no request ever leaves the browser.
   if(window._demoMode) return _demoFetch(method,table,opts);
+  if(window._kioskBlocked && !Sess.get()) throw new Error(t('kiosk.blkWaitT')||'This tablet is not approved.');
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),10000);
   try{
@@ -5230,6 +5228,7 @@ async function supaFetch(method,table,opts={},_retried){
         sessionId:sess?.id||null,
         sessionToken:opts.token||sess?.token||null,
         kioskSiteId:(!sess&&ctx?.site?.id)?ctx.site.id:null,
+        ...((!sess&&ctx?.site?.id)?_kioskCred():{}),
         kioskV:2,
         pinToken:(!sess&&window._kioskPinProof&&Date.now()<window._kioskPinProof.exp)?window._kioskPinProof.proof:null
       }),
@@ -5255,6 +5254,7 @@ async function supaFetch(method,table,opts={},_retried){
         try{ document.body.classList.remove('role-admin','role-manager'); updateNav(); showLanding(); }catch(_){}
         showToast(t('msg.sessionExpired')||'Your session has expired. Please log in again.','error');
       }
+      if(res.status===401 && !Sess.get()) _kioskDeviceRefused(text);
       const err=new Error(friendlyError(text,res.status)); err._raw=text; throw err;
     }
     const text=await res.text();
@@ -11634,9 +11634,10 @@ async function kioskVerifyPin(empId,pin){
     const res=await fetch(`${SUPA_URL}/functions/v1/secure-db`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY},
-      body:JSON.stringify({action:'kiosk_verify_pin',kioskV:2,kioskSiteId:ctx?.site?.id||null,body:{employee_id:empId,pin}})
+      body:JSON.stringify({action:'kiosk_verify_pin',kioskV:2,kioskSiteId:ctx?.site?.id||null,..._kioskCred(),body:{employee_id:empId,pin}})
     });
     const out=await res.json().catch(()=>null);
+    if(out && _kioskDeviceRefused(out)) return {ok:false,blocked:true};
     if(out&&out.ok&&out.proof){
       window._kioskPinProof={proof:out.proof,exp:Date.now()+Math.max(10000,(out.ttl||120000)-5000)};
       return {ok:true};
@@ -11751,6 +11752,55 @@ function getDeviceId(){
   }catch(_){ return null; }
 }
 
+// The tablet's own secret (32 random bytes, kept only here). The server stores its SHA-256 at check-in and compares
+// it on every kiosk request: a removed tablet is refused, and where a site requires approval only an approved one
+// gets through (secure-db, 2026-12-20). Clearing the browser's data makes a new tablet that must be approved again.
+function getDeviceSecret(){
+  try{
+    let sec = localStorage.getItem('pc_device_secret');
+    if(!sec || !/^[A-Za-z0-9_-]{43}$/.test(sec)){
+      const b = crypto.getRandomValues(new Uint8Array(32));
+      sec = btoa(String.fromCharCode.apply(null, Array.from(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      localStorage.setItem('pc_device_secret', sec);
+    }
+    return sec;
+  }catch(_){ return null; }
+}
+function _kioskCred(){
+  const id = getDeviceId(), sec = getDeviceSecret();
+  return (id && sec) ? {deviceId:id, deviceSecret:sec} : {};
+}
+async function _sha256Hex(text){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(d), x=>x.toString(16).padStart(2,'0')).join('');
+}
+// The short code an owner sees next to this tablet in the Kiosk shortcut list.
+function kioskTabletCode(deviceId){ return String(deviceId||'').slice(-6).toUpperCase(); }
+// The server refused this tablet: cover the punch screen with what to do, stop asking the server, and (when it is only
+// waiting for approval) look again every five minutes. Returns false when the answer was not a tablet refusal.
+function _kioskDeviceRefused(raw){
+  let code = '';
+  try{ const j = typeof raw==='string' ? JSON.parse(raw) : raw; code = (j && (j.error||j.code)) || ''; }catch(_){ code = String(raw||''); }
+  if(code==='device_required') code='device_not_approved';
+  if(code!=='device_removed' && code!=='device_not_approved') return false;
+  window._kioskBlocked = code;
+  let el = document.getElementById('kioskBlockedOverlay');
+  if(!el){
+    el = document.createElement('div'); el.id='kioskBlockedOverlay'; el.setAttribute('role','alertdialog'); el.setAttribute('aria-modal','true');
+    el.style.cssText='position:fixed;inset:0;z-index:100000;background:var(--bg,#0f1115);color:var(--text,#fff);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center';
+    document.body.appendChild(el);
+  }
+  const rem = code==='device_removed';
+  el.innerHTML = '<div style="max-width:480px">'
+    + '<h2 style="margin:0 0 12px;font-size:22px">'+esc(t(rem?'kiosk.blkRemovedT':'kiosk.blkWaitT'))+'</h2>'
+    + '<p style="color:var(--text2);line-height:1.6;margin:0 0 14px">'+esc(t(rem?'kiosk.blkRemovedB':'kiosk.blkWaitB'))+'</p>'
+    + '<p style="color:var(--text3);font-size:14px;margin:0 0 20px">'+esc(t('kw.code')).replace('{code}','<strong>'+esc(kioskTabletCode(getDeviceId()))+'</strong>')+'</p>'
+    + '<button class="btn-primary" style="width:auto;padding:10px 22px" onclick="location.reload()">'+esc(t('kiosk.blkRetry'))+'</button></div>';
+  const lo = document.getElementById('loadingOverlay'); if(lo) lo.classList.add('hidden');
+  if(!rem && !window._kioskBlockedTimer) window._kioskBlockedTimer = setTimeout(()=>location.reload(), 300000);
+  return true;
+}
+
 // What the browser will tell us about the hardware, so an owner can tell their devices apart. The
 // user-agent alone can't: an Android tablet in "desktop site" mode reports plain "X11; Linux x86_64".
 // `model` only exists on Chromium for Android in mobile mode, so it is a bonus, not something to rely on.
@@ -11782,34 +11832,10 @@ async function kioskCheckIn(siteId){
   try{
     await DB.rpc('kiosk_device_checkin',{
       p_site_id: siteId, p_device_id: deviceId, p_user_agent: navigator.userAgent.slice(0,200),
-      p_info: await _kioskDeviceInfo()
+      p_info: await _kioskDeviceInfo(),
+      p_secret_hash: getDeviceSecret() ? await _sha256Hex(getDeviceSecret()) : null
     });
   }catch(_){ /* visibility only — never block clocking in */ }
-}
-
-function checkDeviceToken(siteId){
-  if(!siteId) return true;
-  try{
-    const tokens = JSON.parse(localStorage.getItem('pc_device_tokens')||'{}');
-    return !!(tokens[siteId]);
-  }catch(e){ return false; }
-}
-
-function registerDeviceToken(siteId){
-  try{
-    const tokens = JSON.parse(localStorage.getItem('pc_device_tokens')||'{}');
-    tokens[siteId] = {registered: new Date().toISOString(), ua: navigator.userAgent.slice(0,80)};
-    localStorage.setItem('pc_device_tokens', JSON.stringify(tokens));
-    return true;
-  }catch(e){ return false; }
-}
-
-function revokeDeviceToken(siteId){
-  try{
-    const tokens = JSON.parse(localStorage.getItem('pc_device_tokens')||'{}');
-    delete tokens[siteId];
-    localStorage.setItem('pc_device_tokens', JSON.stringify(tokens));
-  }catch(e){}
 }
 
 // ─── Site modal geo UI helpers ─────────────────────────────────────────────
@@ -12203,18 +12229,7 @@ async function executePunch(empId,type,isBreak,opts){
 
     const site = ctx.site ? C.sites.find(s=>s.id===ctx.site.id) : null;
 
-    // ── Device token check ─────────────────────────────────────────────────
-    if(site?.require_device_token){
-      const hasToken = checkDeviceToken(site.id);
-      if(!hasToken){
-        showPunchMsg(
-          `${t('geo.deviceNotRegistered')||'This device is not registered for'} <strong>${esc(site.name)}</strong>. ${t('geo.askAdmin')||'Ask your manager to register this device using the Kiosk Shortcut button.'}`,
-          'error'
-        );
-        document.getElementById('empSelect').value='';
-        return;
-      }
-    }
+    // Which tablets may clock people in is decided by the server (secure-db, tablet approval, 2026-12-20).
 
     // ── Geofence check ─────────────────────────────────────────────────────
     let geoResult = {ok:true, status:'skipped', distance:null, lat:null, lng:null, accuracy:null};
@@ -18669,38 +18684,98 @@ async function openKioskShortcut(siteId){
   const first = await fetchKioskDevices(siteId);
   first.forEach(d=>_kwSeenBefore.add(d.device_id));
   renderKioskDevices(first, siteId);
-  if(first.length) setKioskWizStatus(true, first[0], true);
+  const firstLive = first.filter(d=>!d.revoked);
+  if(firstLive.length) setKioskWizStatus(true, firstLive[0], true);
 
   if(_kwPoll) clearInterval(_kwPoll);
   _kwPoll = setInterval(async ()=>{
     if(!document.getElementById('kioskShortcutModal').classList.contains('open')) return closeKioskWizard();
-    const devs = await fetchKioskDevices(siteId);
-    renderKioskDevices(devs, siteId);
+    const all = await fetchKioskDevices(siteId);
+    renderKioskDevices(all, siteId);
+    const devs = all.filter(d=>!d.revoked);
     const fresh = devs.find(d=>!_kwSeenBefore.has(d.device_id));
     if(fresh){ _kwSeenBefore.add(fresh.device_id); setKioskWizStatus(true, fresh); }
     else if(devs.length) setKioskWizStatus(true, devs[0], true);
   }, 3000);
 }
 
-// The device-token step reflects THIS browser, not the tablet — the token lives in the device's
-// own storage — so the copy has to be explicit that it must be done on the tablet.
+// Step 4 of the kiosk wizard: the site's "only approved tablets" switch. Owners and co-admins only (the server refuses
+// managers too); the switch itself is enforced by secure-db, not by this page.
 function renderKioskTokenStep(site){
   const step = document.getElementById('kwTokenStep');
   if(!step) return;
-  if(!site.require_device_token){ step.style.display='none'; return; }
+  if(isManager() || !site || !site.id){ step.style.display='none'; return; }
   step.style.display='';
-  const ok = checkDeviceToken(site.id);
+  const on = !!site.require_device_token;
   const status = document.getElementById('kwTokenStatus');
-  status.className = 'kw-status' + (ok ? ' ok' : '');
-  status.innerHTML = '<span class="kw-dot"></span><span>' +
-    (ok ? (t('kw.tokenOk')||'This device is authorised.')
-        : (t('kw.tokenNo')||'This device is not authorised yet.')) + '</span>';
-  const reg = document.getElementById('kioskRegisterBtn');
-  const rev = document.getElementById('kioskRevokeBtn');
-  reg.textContent = t('kw.authorise')||'Authorise this device';
-  rev.textContent = t('kw.deauthorise')||'Remove authorisation';
-  reg.style.display = ok ? 'none' : '';
-  rev.style.display = ok ? '' : 'none';
+  status.className = 'kw-status' + (on ? ' ok' : '');
+  status.innerHTML = '<span class="kw-dot"></span><span>' + esc(t(on ? 'kw.apprOn' : 'kw.apprOff')) + '</span>';
+  document.getElementById('kioskRegisterBtn').textContent = t(on ? 'kw.turnOff' : 'kw.turnOn');
+}
+
+async function toggleApprovalRequired(){
+  const siteId = window._currentKioskSiteId;
+  const site = C.sites.find(s=>s.id===siteId);
+  if(!site || isManager()) return;
+  if(site.require_device_token){
+    if(!(await uiConfirm(t('kw.offConfirm'), {danger:false}))) return;
+    return _setApprovalRequired(site, false);
+  }
+  const devs = (await fetchKioskDevices(siteId)).filter(d=>!d.revoked);
+  const ids = await _pickTabletsToApprove(devs);
+  if(ids === null) return;
+  try{
+    if(ids.length) await _kioskDeviceSet('approve', ids);
+    await _setApprovalRequired(site, true);
+  }catch(e){ showToast(e.message,'error'); }
+}
+
+async function _setApprovalRequired(site, on){
+  try{
+    await DB.update('sites', `id=eq.${site.id}`, {require_device_token:on});
+    site.require_device_token = on;
+    renderKioskTokenStep(site);
+    renderKioskDevices(await fetchKioskDevices(site.id), site.id);
+    showToast(t(on ? 'kw.apprOnToast' : 'kw.apprOffToast'), 'success');
+  }catch(e){ showToast(e.message,'error'); }
+}
+
+// Asks which tablets to approve when the switch goes on. Tablets used in the last 7 days come ticked (his decision,
+// 2026-12-19); approved ones are shown ticked and fixed. Resolves to the ids to approve, or null on Cancel / Escape.
+function _pickTabletsToApprove(devs){
+  return new Promise(res=>{
+    let el = document.getElementById('kwApproveDlg');
+    if(!el){ el=document.createElement('div'); el.id='kwApproveDlg'; el.className='modal-overlay'; el.setAttribute('data-no-dismiss',''); document.body.appendChild(el); }
+    const week = Date.now() - 7*24*3600*1000;
+    const rows = devs.map(d=>{
+      const done = !!d.approved_at, recent = d.last_seen && new Date(d.last_seen).getTime() >= week;
+      return `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--border);cursor:pointer">
+        <input type="checkbox" data-kw-pick="${esc(d.id)}" ${done||recent?'checked':''} ${done?'disabled':''} style="margin-top:3px">
+        <span><span>${esc(deviceLabel(d))} · ${esc(t('kw.code').replace('{code}', kioskTabletCode(d.device_id)))}</span>
+        <span class="kw-dev-meta" style="display:block">${esc(done ? t('kw.stApproved') : (t('kw.lastSeen')||'').replace('{when}', sinceLabel(d.last_seen)))}</span></span></label>`;
+    }).join('');
+    el.innerHTML = `<div class="modal" style="max-width:480px" role="alertdialog" aria-modal="true" aria-labelledby="kwApproveTitle">
+      <h3 id="kwApproveTitle" style="margin:0 0 8px;font-size:16px">${esc(t('kw.onTitle'))}</h3>
+      <p style="color:var(--text2);font-size:13.5px;line-height:1.55;margin:0 0 12px">${esc(t(devs.length ? 'kw.onBody' : 'kw.onNone'))}</p>
+      <div style="max-height:300px;overflow:auto;margin:0 0 18px">${rows}</div>
+      <div style="display:flex;gap:9px;justify-content:flex-end">
+        <button class="btn-secondary" data-kw-dlg="no" style="width:auto;padding:8px 16px">${esc(t('common.cancel')||'Cancel')}</button>
+        <button class="btn-primary" data-kw-dlg="yes" style="width:auto;padding:8px 16px">${esc(t('kw.turnOn'))}</button>
+      </div></div>`;
+    const done = v => { el.classList.remove('open'); document.removeEventListener('keydown', onKey, true); res(v); };
+    const onKey = e => { if(e.key==='Escape'){ e.preventDefault(); done(null); } };
+    el.querySelector('[data-kw-dlg="no"]').onclick = ()=>done(null);
+    el.querySelector('[data-kw-dlg="yes"]').onclick = ()=>done(Array.from(el.querySelectorAll('input[data-kw-pick]')).filter(i=>i.checked && !i.disabled).map(i=>i.getAttribute('data-kw-pick')));
+    document.addEventListener('keydown', onKey, true);
+    el.classList.add('open');
+    setTimeout(()=>{ const b=el.querySelector('[data-kw-dlg="no"]'); if(b) b.focus(); }, 30);
+  });
+}
+
+async function _kioskDeviceSet(op, ids){
+  const r = await supaFetch('POST', 'kiosk_devices', {action:'kiosk_device_set', body:{op, ids}});
+  if(!r || r.ok !== true) throw new Error((r && r.error) || 'Could not update the tablet');
+  return r;
 }
 
 function closeKioskWizard(){
@@ -18714,7 +18789,7 @@ function closeKioskWizard(){
 async function fetchKioskDevices(siteId){
   if(window._demoMode) return [];
   try{
-    return await DB.all('kiosk_devices', `site_id=eq.${siteId}&revoked=eq.false&order=last_seen.desc`) || [];
+    return await DB.all('kiosk_devices', `site_id=eq.${siteId}&order=last_seen.desc&limit=100`) || [];
   }catch(_){ return []; }
 }
 
@@ -18805,47 +18880,46 @@ function renderKioskDevices(devs, siteId){
   const el = document.getElementById('kwDevices');
   if(!el) return;
   if(!devs.length){ el.innerHTML=''; return; }
+  const site = C.sites.find(s=>s.id===siteId) || {};
+  const canEdit = !isManager();
+  const state = d => d.revoked ? 'removed' : (d.approved_at ? 'approved' : 'waiting');
+  const sorted = devs.slice().sort((a,b)=>(a.revoked?1:0)-(b.revoked?1:0));
+  const chip = st => {
+    const col = st==='approved' ? 'var(--green)' : st==='removed' ? 'var(--red,#e5484d)' : 'var(--amber,#f5a524)';
+    const txt = st==='approved' ? t('kw.stApproved') : st==='removed' ? t('kw.stRemoved') : t(site.require_device_token ? 'kw.stWaiting' : 'kw.stNotApproved');
+    return `<span style="font-size:11px;font-weight:600;color:${col}">${esc(txt)}</span>`;
+  };
+  const btn = (op, id, cls) => `<button class="${cls}" style="padding:4px 10px;font-size:11px;width:auto" data-kw-op="${op}" data-kw-id="${esc(id)}">${esc(t('kw.'+op))}</button>`;
   el.innerHTML = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin:14px 0 8px">'
-    + (t('kw.connectedTablets')||'Connected tablets') + '</div>'
-    + devs.map(d=>`<div class="kw-dev">
-        <svg style="width:15px;height:15px;color:var(--green);flex-shrink:0"><use href="#i-monitor"/></svg>
-        <div style="min-width:0"><div>${esc(deviceLabel(d))}</div>
+    + esc(t('kw.connectedTablets')||'Connected tablets') + '</div>'
+    + (canEdit ? '' : `<div class="kw-dev-meta" style="margin:-4px 0 8px">${esc(t('kw.mgrNote'))}</div>`)
+    + sorted.map(d=>{ const st = state(d); return `<div class="kw-dev"${st==='removed'?' style="opacity:.7"':''}>
+        <svg style="width:15px;height:15px;color:${st==='approved'?'var(--green)':'var(--text3)'};flex-shrink:0"><use href="#i-monitor"/></svg>
+        <div style="min-width:0"><div>${esc(deviceLabel(d))} · ${esc(t('kw.code').replace('{code}', kioskTabletCode(d.device_id)))} ${chip(st)}</div>
           ${deviceDetailLines(d).map(l=>`<div class="kw-dev-meta">${esc(l)}</div>`).join('')}
           <div class="kw-dev-meta">${(t('kw.lastSeen')||'last active {when}').replace('{when}', sinceLabel(d.last_seen))}</div></div>
-        <button class="btn-danger" style="margin-left:auto;padding:4px 10px;font-size:11px" data-kw-revoke="${d.id}">${t('kw.unlink')||'Unlink'}</button>
-      </div>`).join('');
+        ${canEdit ? `<div style="margin-left:auto;display:flex;gap:6px;flex-shrink:0">${
+          st==='waiting' ? btn('approve', d.id, 'btn-secondary') + btn('remove', d.id, 'btn-danger')
+          : st==='approved' ? btn('remove', d.id, 'btn-danger') : btn('restore', d.id, 'btn-secondary')}</div>` : ''}
+      </div>`; }).join('');
 }
 
-async function revokeKioskDevice(id){
-  if(!(await uiConfirm(t('kw.confirmUnlink')||'Unlink this tablet? It will stop appearing in this list.'))) return;
+async function kioskDeviceOp(op, id){
+  if(isManager()) return;
+  if(op==='remove' && !(await uiConfirm(t('kw.confirmRemove')))) return;
+  if(op==='restore' && !(await uiConfirm(t('kw.confirmRestore'), {danger:false}))) return;
   try{
-    await DB.update('kiosk_devices', `id=eq.${id}`, {revoked:true});
+    await _kioskDeviceSet(op, [id]);
     const sid = window._currentKioskSiteId;
     renderKioskDevices(await fetchKioskDevices(sid), sid);
   }catch(e){ showToast(e.message,'error'); }
 }
 
 document.addEventListener('click', function(e){
-  const r = e.target.closest('[data-kw-revoke]');
-  if(r) revokeKioskDevice(r.getAttribute('data-kw-revoke'));
+  const b = e.target.closest('[data-kw-op]');
+  if(b) kioskDeviceOp(b.getAttribute('data-kw-op'), b.getAttribute('data-kw-id'));
 });
 
-function registerThisDevice(){
-  const siteId = window._currentKioskSiteId;
-  if(!siteId) return;
-  registerDeviceToken(siteId);
-  showToast(t('kw.tokenAdded')||'Device authorised. Staff can now clock in here.','success');
-  renderKioskTokenStep(C.sites.find(s=>s.id===siteId)||{});
-}
-
-async function revokeThisDevice(){
-  const siteId = window._currentKioskSiteId;
-  if(!siteId) return;
-  if(!(await uiConfirm(t('kw.tokenConfirmRemove')||'Remove this device\'s authorisation? Staff will no longer be able to clock in from it.'))) return;
-  revokeDeviceToken(siteId);
-  showToast(t('kw.tokenRemoved')||'Authorisation removed.','info');
-  renderKioskTokenStep(C.sites.find(s=>s.id===siteId)||{});
-}
 
 // Discreet on-screen reset for a kiosk-bound device (confirm-gated so employees can't exit by
 // accident). Clears the binding and reloads to the bare URL → normal landing/login.
@@ -19402,7 +19476,8 @@ async function init(){
       let boot;
       try{
         const _br=await fetch(`${SUPA_URL}/functions/v1/secure-db`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY},
-          body:JSON.stringify({action:'kiosk_bootstrap',kioskV:2,kioskSiteId})});
+          body:JSON.stringify({action:'kiosk_bootstrap',kioskV:2,kioskSiteId,..._kioskCred()})});
+        if(_br.status===401){ const _bj=await _br.json().catch(()=>null); if(_kioskDeviceRefused(_bj)) return; }
         if(!_br.ok) throw new Error('bootstrap '+_br.status);
         boot=await _br.json();
         if(!boot||typeof boot!=='object'||typeof boot.ok!=='boolean'||(boot.ok&&!boot.site)) throw new Error('bootstrap shape');
@@ -19410,6 +19485,7 @@ async function init(){
         try{ boot = await DB.rpc('get_kiosk_bootstrap_v2',{p_site_id:kioskSiteId}); }
         catch(_v2){ boot = await DB.rpc('get_kiosk_bootstrap',{p_site_id:kioskSiteId}); }
       }
+      if(boot && boot.ok===false && _kioskDeviceRefused(boot)) return;
       const site = (boot&&boot.ok) ? boot.site : null;
       if(!site){
         document.getElementById('loadingOverlay').classList.add('hidden');
@@ -21468,8 +21544,26 @@ en:{
 'kw.aDevice':'A tablet','kw.connectedTablets':'Connected tablets','kw.lastSeen':'last active {when}','kw.touchscreen':'touchscreen','kw.firstSeen':'first seen {when}',
 'kw.unlink':'Unlink','kw.confirmUnlink':'Unlink this tablet? It will stop appearing in this list.',
 'kw.justNow':'just now','kw.minsAgo':'{n} min ago','kw.hrsAgo':'{n}h ago','kw.daysAgo':'{n}d ago',
-'kw.s4':'Authorise this device.',
-'kw.s4sub':'This site only accepts punches from devices you approve. Do this step on the tablet itself, signed in as an admin.',
+'kw.s4':'Only approved tablets can clock people in.',
+'kw.s4sub':'When this is on, a tablet works only after you approve it in the list below. A tablet you remove stops working either way.',
+'kw.apprOn':'On: only approved tablets work at this site.','kw.apprOff':'Off: any tablet with the link works, except removed ones.',
+'kw.turnOn':'Turn on','kw.turnOff':'Turn off',
+'kw.apprOnToast':'Only approved tablets can clock people in here now.','kw.apprOffToast':'Any tablet with the link can clock people in again.',
+'kw.onTitle':'Only approved tablets?',
+'kw.onBody':'Tick the tablets to approve now. Any other tablet stops clocking people in until you approve it here, including a tablet that is not in this list yet.',
+'kw.onNone':'No tablet has connected to this site yet. After you turn this on, open the link on the tablet, then approve it here.',
+'kw.offConfirm':'Turn this off? Any tablet with the link will be able to clock people in again. Removed tablets stay blocked.',
+'kw.stApproved':'Approved','kw.stWaiting':'Waiting for approval','kw.stNotApproved':'Not approved','kw.stRemoved':'Removed',
+'kw.approve':'Approve','kw.remove':'Remove','kw.restore':'Allow again',
+'kw.confirmRemove':'Remove this tablet? It stops clocking people in within a minute.',
+'kw.confirmRestore':'Allow this tablet again? If approval is on, you will need to approve it again.',
+'kw.code':'Tablet {code}',
+'kw.mgrNote':'Only the account owner or an admin can approve or remove tablets.',
+'kiosk.blkRemovedT':'This tablet was removed',
+'kiosk.blkRemovedB':'The account owner removed this tablet, so staff cannot clock in here. It can be allowed again on the Sites page (Kiosk Shortcut).',
+'kiosk.blkWaitT':'This tablet is waiting for approval',
+'kiosk.blkWaitB':'Ask the account owner to approve it: Sites page, Kiosk Shortcut, then Approve next to the code below. This screen checks again every 5 minutes.',
+'kiosk.blkRetry':'Try again',
 'kw.tokenOk':'This device is authorised.','kw.tokenNo':'This device is not authorised yet.',
 'kw.authorise':'Authorise this device','kw.deauthorise':'Remove authorisation',
 'kw.tokenAdded':'Device authorised. Staff can now clock in here.','kw.tokenRemoved':'Authorisation removed.',
@@ -22732,8 +22826,26 @@ fr:{
 'kw.aDevice':'Une tablette','kw.connectedTablets':'Tablettes connectées','kw.lastSeen':'dernière activité {when}','kw.touchscreen':'écran tactile','kw.firstSeen':'vue pour la première fois le {when}',
 'kw.unlink':'Délier','kw.confirmUnlink':'Délier cette tablette? Elle n’apparaîtra plus dans cette liste.',
 'kw.justNow':'à l’instant','kw.minsAgo':'il y a {n} min','kw.hrsAgo':'il y a {n} h','kw.daysAgo':'il y a {n} j',
-'kw.s4':'Autoriser cet appareil.',
-'kw.s4sub':'Ce site n’accepte que les pointages provenant d’appareils que vous approuvez. Faites cette étape sur la tablette elle-même, connecté comme admin.',
+'kw.s4':'Seules les tablettes approuvées peuvent pointer.',
+'kw.s4sub':'Quand cette option est activée, une tablette ne fonctionne qu’une fois approuvée dans la liste ci-dessous. Une tablette retirée cesse de fonctionner dans tous les cas.',
+'kw.apprOn':'Activé : seules les tablettes approuvées fonctionnent à ce site.','kw.apprOff':'Désactivé : toute tablette qui a le lien fonctionne, sauf les tablettes retirées.',
+'kw.turnOn':'Activer','kw.turnOff':'Désactiver',
+'kw.apprOnToast':'Seules les tablettes approuvées peuvent maintenant pointer ici.','kw.apprOffToast':'Toute tablette qui a le lien peut de nouveau pointer.',
+'kw.onTitle':'Seulement les tablettes approuvées?',
+'kw.onBody':'Cochez les tablettes à approuver maintenant. Toute autre tablette cessera de pointer jusqu’à ce que vous l’approuviez ici, y compris une tablette qui n’est pas encore dans cette liste.',
+'kw.onNone':'Aucune tablette ne s’est encore connectée à ce site. Après l’activation, ouvrez le lien sur la tablette, puis approuvez-la ici.',
+'kw.offConfirm':'Désactiver? Toute tablette qui a le lien pourra de nouveau pointer. Les tablettes retirées restent bloquées.',
+'kw.stApproved':'Approuvée','kw.stWaiting':'En attente d’approbation','kw.stNotApproved':'Non approuvée','kw.stRemoved':'Retirée',
+'kw.approve':'Approuver','kw.remove':'Retirer','kw.restore':'Autoriser de nouveau',
+'kw.confirmRemove':'Retirer cette tablette? Elle cessera de pointer d’ici une minute.',
+'kw.confirmRestore':'Autoriser de nouveau cette tablette? Si l’approbation est activée, il faudra l’approuver de nouveau.',
+'kw.code':'Tablette {code}',
+'kw.mgrNote':'Seul le propriétaire du compte ou un admin peut approuver ou retirer des tablettes.',
+'kiosk.blkRemovedT':'Cette tablette a été retirée',
+'kiosk.blkRemovedB':'Le propriétaire du compte a retiré cette tablette : les employés ne peuvent pas pointer ici. Elle peut être autorisée de nouveau à la page Sites (Raccourci kiosque).',
+'kiosk.blkWaitT':'Cette tablette attend d’être approuvée',
+'kiosk.blkWaitB':'Demandez au propriétaire du compte de l’approuver : page Sites, Raccourci kiosque, puis Approuver à côté du code ci-dessous. Cet écran vérifie de nouveau toutes les 5 minutes.',
+'kiosk.blkRetry':'Réessayer',
 'kw.tokenOk':'Cet appareil est autorisé.','kw.tokenNo':'Cet appareil n’est pas encore autorisé.',
 'kw.authorise':'Autoriser cet appareil','kw.deauthorise':'Retirer l’autorisation',
 'kw.tokenAdded':'Appareil autorisé. Le personnel peut maintenant pointer ici.','kw.tokenRemoved':'Autorisation retirée.',
