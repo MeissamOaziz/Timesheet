@@ -43,7 +43,8 @@ const PROTECTED_TABLES = new Set([
 // Every table the app may touch through this function: the protected set (each with its own access
 // rules below) and the announcements feed (public to read, super admin only to write).
 // Deliberately NOT here (deny by default, reached only through their own actions): mcp_*, calendar_feeds, referral_*,
-// admin_watch_sessions and admin_punch_follows (the admin watch actions, see "Admin Apple Watch" below).
+// admin_watch_sessions and admin_punch_follows (the admin watch actions, see "Admin Apple Watch" below),
+// qbo_* (QuickBooks keys, sign-in states, matches and sent hours: only the qbo edge function touches them).
 const APP_TABLES = new Set<string>([...PROTECTED_TABLES, 'announcements']);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

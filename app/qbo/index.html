@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://uziwymrwaeojhqaagqcm.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>PunchClock Crew | QuickBooks</title><link rel="icon" href="/favicon.ico">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1B2A5C;color:#fff;font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;padding:32px 20px;text-align:center}main{max-width:420px}img{width:72px;height:72px;border-radius:18px}h1{font-size:24px;line-height:1.25;margin:16px 0 8px}p{color:#c9d2ec;line-height:1.55;margin:0 0 22px}a{display:inline-block;background:#fff;color:#1B2A5C;font-weight:700;text-decoration:none;border-radius:12px;padding:13px 22px}a:hover,a:focus-visible{background:#FFB020}</style></head>
+<body><main><img src="/icon-192.png" alt=""><h1 id="h">Connecting QuickBooks…</h1><p id="p">One moment.</p><a id="b" href="/?qbo=open" hidden>Back to PunchClock Crew</a></main>
+<script>
+// Intuit sends the owner back here with ?code=…&state=…&realmId=… (or ?error=…). No third-party script runs on this
+// page, the address is cleaned at once (the code never stays in history or a referrer), and the code goes straight to
+// the qbo function with the owner's own session: the server checks that the sign-in was started by this owner.
+(function(){
+  var q=new URLSearchParams(location.search);
+  try{ history.replaceState(null,'',location.pathname); }catch(_){}
+  var fr=false;
+  try{ var l=localStorage.getItem('pc_admin_lang'); fr=l?l==='fr':/^fr/i.test(navigator.language||''); }catch(_){}
+  var T=fr?{
+    wait:'Connexion à QuickBooks…', one:'Un instant.', ok:'QuickBooks est connecté', okP:'Associez maintenant vos employés à ceux de QuickBooks.',
+    no:'Connexion annulée', noP:'QuickBooks n’a pas été connecté. Vous pouvez réessayer quand vous voulez.',
+    err:'La connexion n’a pas abouti', errP:'Le lien a expiré ou a déjà servi. Recommencez depuis PunchClock Crew.',
+    sess:'Connectez-vous d’abord', sessP:'Ouvrez PunchClock Crew dans ce navigateur, connectez-vous, puis recommencez.', back:'Retour à PunchClock Crew'
+  }:{
+    wait:'Connecting QuickBooks…', one:'One moment.', ok:'QuickBooks is connected', okP:'Next, match your employees with the ones in QuickBooks.',
+    no:'Connection cancelled', noP:'QuickBooks was not connected. You can try again any time.',
+    err:'The connection did not go through', errP:'The link expired or was already used. Start again from PunchClock Crew.',
+    sess:'Sign in first', sessP:'Open PunchClock Crew in this browser, sign in, then start again.', back:'Back to PunchClock Crew'
+  };
+  document.documentElement.lang=fr?'fr':'en';
+  var h=document.getElementById('h'), p=document.getElementById('p'), b=document.getElementById('b');
+  h.textContent=T.wait; p.textContent=T.one; b.textContent=T.back;
+  function show(a,c){ h.textContent=a; p.textContent=c; b.hidden=false; }
+  if(q.get('error')){ show(T.no,T.noP); return; }
+  var code=q.get('code')||'', state=q.get('state')||'', realm=q.get('realmId')||'';
+  if(!code||!state||!realm){ show(T.err,T.errP); return; }
+  var sess=null;
+  try{ sess=JSON.parse(localStorage.getItem('pc_sess'))||JSON.parse(sessionStorage.getItem('pc_sess')); }catch(_){}
+  if(!sess||!sess.token){ show(T.sess,T.sessP); return; }
+  fetch('https://uziwymrwaeojhqaagqcm.supabase.co/functions/v1/qbo',{
+    method:'POST', headers:{'Content-Type':'application/json'}, referrerPolicy:'no-referrer',
+    body:JSON.stringify({action:'connect_finish', sessionToken:sess.token, code:code, state:state, realmId:realm})
+  }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(j){
+    if(j&&j.ok){ show(T.ok,T.okP); setTimeout(function(){ location.replace('/?qbo=open'); },1200); }
+    else if(j&&j.error==='unauthorized') show(T.sess,T.sessP);
+    else show(T.err,T.errP);
+  }).catch(function(){ show(T.err,T.errP); });
+})();
+</script></body></html>

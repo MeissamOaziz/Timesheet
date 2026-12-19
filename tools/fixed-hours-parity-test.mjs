@@ -125,8 +125,12 @@ if (spsOld) {
   const baseHasOldPairing = (gitShow('supabase/functions/send-period-summary/index.ts') || '').includes('const byDay = {};');
   for (const sc of [scenario(BASE_DAY), scenario('2026-11-30').map((p) => ({ ...p, is_switch: undefined }))]) {
     if (!baseHasOldPairing) {
-      const a = spsOld.totalsForPunches(sc, totOpts(0)), b = spsNew.totalsForPunches(sc, totOpts(0));
+      // dayHours / openDates (added for the QuickBooks hours) are extra per-day detail: the totals must not move.
+      const pick = (x) => ({ regular: x.regular, overtime: x.overtime, total: x.total, openPunches: x.openPunches, days: x.days });
+      const a = pick(spsOld.totalsForPunches(sc, totOpts(0))), b = pick(spsNew.totalsForPunches(sc, totOpts(0)));
       ok('summary without the rule = base', JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+      const full = spsNew.totalsForPunches(sc, totOpts(0));
+      if (full.dayHours) ok('per-day hours add up to the total', Math.abs(Object.values(full.dayHours).reduce((s, h) => s + h, 0) - full.total) < 1e-9, JSON.stringify(full));
       ok('employee email without the rule = base (same HTML)', spsOld.buildEmailHtml(emailParams(sc, 0)) === spsNew.buildEmailHtml(emailParams(sc, 0)));
       continue;
     }

@@ -2509,6 +2509,14 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
             <div style="font-size:10px;color:var(--text3);margin-top:1px" data-i18n="ga.menuSub">For you and your employees</div>
           </div>
         </button>
+        <!-- QuickBooks hours: account owner only, shown only where the preview is switched on, see qboOn() -->
+        <button class="user-dd-item" id="ddQboBtn" onclick="closeUserMenu();openQbo()" style="display:none">
+          <div class="dd-icon" style="background:rgba(46,160,67,.14)"><svg style="width:16px;height:16px;color:var(--green)"><use href="#i-dollar"/></svg></div>
+          <div>
+            <div data-i18n="qbo.menu">QuickBooks</div>
+            <div style="font-size:10px;color:var(--text3);margin-top:1px" data-i18n="qbo.menuSub">Send hours to payroll</div>
+          </div>
+        </button>
         <!-- AI apps (Claude / ChatGPT connector): shown only where the preview is switched on, see aiAppsOn() -->
         <button class="user-dd-item" id="ddAiAppsBtn" onclick="closeUserMenu();openAiApps()" style="display:none">
           <div class="dd-icon" style="background:rgba(124,92,191,.14)"><svg style="width:16px;height:16px;color:var(--accent2)"><use href="#i-sparkle"/></svg></div>
@@ -3262,6 +3270,17 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     <div id="referBody"></div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeModal('referModal')" data-i18n="ref.close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- QUICKBOOKS MODAL (hours to QuickBooks Online, owner only): drawn by renderQbo() -->
+<div class="modal-overlay" id="qboModal">
+  <div class="modal" style="max-width:640px">
+    <h3 style="display:flex;align-items:center;gap:8px"><svg style="width:18px;height:18px;color:var(--green)"><use href="#i-dollar"/></svg><span data-i18n="qbo.title">QuickBooks</span></h3>
+    <div id="qboBody"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('qboModal')" data-i18n="ai.close">Close</button>
     </div>
   </div>
 </div>
@@ -5646,6 +5665,180 @@ function aiAppsCopy(){
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(inp.value).then(done,()=>{ inp.select(); }); }
     else { inp.select(); document.execCommand('copy'); done(); }
   }catch(_){ inp.select(); }
+}
+
+// ── QuickBooks Online: hours per employee per day, owner only ──────────────────────────────────────────────
+// Everything goes to the qbo edge function with the session token. The server decides who may do what, computes
+// the hours itself (same rule as the payroll summary) and checks every id; this code only draws what it answers.
+// Preview: the menu entry appears only in a browser where ?qbo=1 was opened once (?qbo=0 hides it again);
+// ?qbo=open (the QuickBooks return page) also opens the window.
+var _qboOpenAfterLoad=false;
+function qboOn(){
+  try{
+    const q=new URLSearchParams(window.location.search).get('qbo');
+    if(q==='1'||q==='open'){ localStorage.setItem('pc_qbo','1'); if(q==='open') _qboOpenAfterLoad=true; }
+    else if(q==='0') localStorage.removeItem('pc_qbo');
+    if(q!==null&&window.history&&history.replaceState){ const u=new URL(window.location.href); u.searchParams.delete('qbo'); history.replaceState(null,'',u.pathname+u.search+u.hash); }
+    return localStorage.getItem('pc_qbo')==='1';
+  }catch(_){ return false; }
+}
+function qboIsOwner(){ const s=Sess.get(); return !!s&&!isDemo()&&!isSuperAdmin()&&!isManager()&&!s.parent_admin_id; }
+function qboCompanyId(){ return (Ctx.get()?.co?.id)||((C.companies&&C.companies[0])||{}).id||null; }
+let _qbo={st:null,emps:null,prev:null,start:'',end:'',busy:false,result:null};
+async function qboCall(action,extra){
+  const res=await fetch(`${SUPA_URL}/functions/v1/qbo`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${SUPA_KEY}`},
+    body:JSON.stringify(Object.assign({action,sessionToken:Sess.get()?.token||null,companyId:qboCompanyId()},extra||{}))});
+  let j=null; try{ j=await res.json(); }catch(_){}
+  if(!j||!j.ok){ const e=new Error((j&&j.error)||'error'); e.code=(j&&j.error)||'error'; throw e; }
+  return j;
+}
+function qboErr(code){
+  const k='qbo.e.'+String(code||'error').split(':')[0];
+  const v=t(k); return v===k?t('qbo.e.error'):v;
+}
+function qboDefaultPeriod(){
+  const co=(Ctx.get()?.co)||(C.companies&&C.companies[0])||{};
+  const d=new Date(); d.setHours(12,0,0,0);
+  const back=co.week_start==='sunday'?d.getDay():((d.getDay()+6)%7);
+  const end=new Date(d); end.setDate(d.getDate()-back-1);           // last day of the last full week
+  const start=new Date(end); start.setDate(end.getDate()-(co.payroll_frequency==='biweekly'?13:6));
+  return {start:start.toLocaleDateString('en-CA'),end:end.toLocaleDateString('en-CA')};
+}
+async function openQbo(){
+  if(!qboIsOwner()) return;
+  openModal('qboModal');
+  if(!_qbo.start){ const p=qboDefaultPeriod(); _qbo.start=p.start; _qbo.end=p.end; }
+  _qbo.emps=null; _qbo.prev=null; _qbo.result=null;
+  const body=document.getElementById('qboBody');
+  if(body) body.innerHTML=`<p style="color:var(--text2);font-size:13px">${esc(t('ai.loading'))}</p>`;
+  try{ _qbo.st=await qboCall('status'); }
+  catch(e){ _qbo.st=null; if(body) body.innerHTML=`<div class="msg error">${esc(qboErr(e.code))}</div>`; return; }
+  renderQbo();
+}
+function qboHours(min){ const m=Math.max(0,Math.round(Number(min)||0)); return Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); }
+function qboDate(d){ const x=new Date(d+'T12:00:00'); return isNaN(x)?d:x.toLocaleDateString(_appLang==='fr'?'fr-CA':'en-CA',{weekday:'short',month:'short',day:'numeric'}); }
+function renderQbo(){
+  const body=document.getElementById('qboBody'); const st=_qbo.st;
+  if(!body||!st) return;
+  const small='font-size:12.5px;color:var(--text2);line-height:1.5';
+  const head=(k)=>`<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin:18px 0 8px">${esc(t(k))}</div>`;
+  let h=`<p style="font-size:13.5px;color:var(--text2);line-height:1.55;margin:0 0 14px">${esc(t('qbo.intro'))}</p>`;
+  if(!st.available){ body.innerHTML=h+`<div class="msg info">${esc(t('qbo.notAvailable'))}</div>`; return; }
+  if(!st.plan_ok){
+    body.innerHTML=h+`<div class="msg info" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span style="flex:1;min-width:200px">${esc(t('qbo.planNote'))}</span><button class="btn-primary" style="width:auto;padding:6px 12px;font-size:12px" onclick="closeModal('qboModal');showUpgradePlans()">${esc(t('profile.upgrade'))}</button></div>`
+      +(st.connected||st.needs_reconnect?`<button class="btn-danger" style="width:auto;padding:8px 14px;font-size:12px;margin-top:12px" onclick="qboDisconnect()">${esc(t('qbo.disconnect'))}</button>`:'');
+    return;
+  }
+  if(!st.connected){
+    if(st.needs_reconnect) h+=`<div class="msg error">${esc(t('qbo.reconnectNote'))}</div>`;
+    h+=`<ul style="${small};margin:0 0 16px;padding-left:18px"><li>${esc(t('qbo.need1'))}</li><li>${esc(t('qbo.need2'))}</li><li>${esc(t('qbo.need3'))}</li></ul>
+      <button class="btn-primary" style="width:auto;padding:10px 18px" onclick="qboConnect(this)">${esc(t(st.needs_reconnect?'qbo.reconnect':'qbo.connect'))}</button>`;
+    if(st.needs_reconnect) h+=` <button class="btn-secondary" style="width:auto;padding:10px 14px;font-size:12px" onclick="qboDisconnect()">${esc(t('qbo.disconnect'))}</button>`;
+    body.innerHTML=h; return;
+  }
+  const when=st.connected_at?new Date(st.connected_at).toLocaleDateString(_appLang==='fr'?'fr-CA':'en-CA',{year:'numeric',month:'short',day:'numeric'}):'';
+  h+=`<div class="msg success" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${esc(t('qbo.connected'))}${when?' · '+esc(when):''}${st.environment==='sandbox'?' · '+esc(t('qbo.sandbox')):''}</span>
+    <button class="btn-danger" style="width:auto;padding:6px 12px;font-size:12px" onclick="qboDisconnect()">${esc(t('qbo.disconnect'))}</button></div>`;
+  // 1. matches
+  h+=head('qbo.step1');
+  if(!_qbo.emps){
+    h+=`<button class="btn-secondary" style="width:auto;padding:8px 14px;font-size:12.5px" onclick="qboLoadEmps(this)">${esc(t('qbo.loadEmps'))}</button>`;
+  } else {
+    const q=_qbo.emps.qbo_employees||[]; const cur=new Map((_qbo.emps.mappings||[]).map(m=>[m.emp_id,m.qbo_employee_id]));
+    const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+    const byName=new Map(q.map(x=>[norm(x.name),x.id]));
+    const used=new Set(cur.values());
+    h+=`<p style="${small};margin:0 0 8px">${esc(t('qbo.matchHelp'))}</p><div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-md)">`;
+    // Active people first; inactive ones stay matchable (their past hours may still need sending) but get no suggestion.
+    const emps=(_qbo.emps.employees||[]).slice().sort((a,b)=>(a.active===false)-(b.active===false));
+    h+=emps.map(e=>{
+      let sel=cur.get(e.id)||'';
+      let guess=false;
+      if(!sel&&e.active!==false){ const g=byName.get(norm(e.name)); if(g&&!used.has(g)){ sel=g; guess=true; used.add(g); } }
+      return `<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-top:1px solid var(--border)"><span style="flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere">${esc(e.name)}${e.active===false?` <span style="font-size:11px;color:var(--text2)">${esc(t('qbo.inactive'))}</span>`:''}</span>
+        <select class="qbo-map" data-emp="${esc(e.id)}" style="max-width:55%;padding:5px 8px;font-size:12.5px">`
+        +`<option value="">${esc(t('qbo.noMatch'))}</option>`
+        +q.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('')
+        +`</select>${guess?`<span style="font-size:10.5px;color:var(--amber)">${esc(t('qbo.suggested'))}</span>`:''}</div>`;
+    }).join('');
+    h+=`</div><button class="btn-primary" style="width:auto;padding:8px 14px;font-size:12.5px;margin-top:10px" onclick="qboSaveMap(this)">${esc(t('qbo.saveMap'))}</button>`;
+    if(!q.length) h+=`<p style="${small};margin:8px 0 0">${esc(t('qbo.noQboEmps'))}</p>`;
+  }
+  // 2. hours
+  h+=head('qbo.step2');
+  h+=`<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="${small}">${esc(t('qbo.from'))}<br><input type="date" id="qboStart" value="${esc(_qbo.start)}" style="padding:6px 8px"></label>
+    <label style="${small}">${esc(t('qbo.to'))}<br><input type="date" id="qboEnd" value="${esc(_qbo.end)}" style="padding:6px 8px"></label>
+    <button class="btn-secondary" style="width:auto;padding:8px 14px;font-size:12.5px" onclick="qboPreview(this)">${esc(t('qbo.preview'))}</button></div>`;
+  const p=_qbo.prev;
+  if(p){
+    const rows=p.rows||[];
+    const cnt=k=>rows.filter(r=>r.status===k).length;
+    const label={new:'qbo.s.new',changed:'qbo.s.changed',same:'qbo.s.same',remove:'qbo.s.remove',held:'qbo.s.held',unmapped:'qbo.s.unmapped'};
+    const color={new:'var(--green)',changed:'var(--amber)',same:'var(--text3)',remove:'var(--red)',held:'var(--red)',unmapped:'var(--text3)'};
+    if(p.track_overtime&&p.overtime_hours>0) h+=`<div class="msg info" style="margin-top:10px">${esc(t('qbo.otNote').replace('{h}',_appLang==='fr'?String(p.overtime_hours).replace('.',','):String(p.overtime_hours)))}</div>`;
+    if(cnt('held')) h+=`<div class="msg error" style="margin-top:10px">${esc(t('qbo.heldNote'))}</div>`;
+    if(cnt('unmapped')) h+=`<div class="msg info" style="margin-top:10px">${esc(t('qbo.unmappedNote'))}</div>`;
+    if(!rows.length) h+=`<p style="${small};margin:10px 0 0">${esc(t('qbo.noHours'))}</p>`;
+    else h+=`<div style="max-height:280px;overflow:auto;margin-top:10px;border:1px solid var(--border);border-radius:var(--r-md)"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <thead><tr style="text-align:left;color:var(--text2)"><th style="padding:6px 8px">${esc(t('qbo.colEmp'))}</th><th style="padding:6px 8px">${esc(t('qbo.colDay'))}</th><th style="padding:6px 8px;text-align:right">${esc(t('qbo.colHours'))}</th><th style="padding:6px 8px">${esc(t('qbo.colWhat'))}</th></tr></thead><tbody>`
+      +rows.map(r=>`<tr style="border-top:1px solid var(--border)"><td style="padding:6px 8px;overflow-wrap:anywhere">${esc(r.name)}</td><td style="padding:6px 8px;white-space:nowrap">${esc(qboDate(r.date))}</td>
+        <td style="padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums">${r.status==='held'?'–':esc(qboHours(r.minutes))}${r.status==='changed'&&r.sent_minutes!=null?` <span style="color:var(--text3)">(${esc(qboHours(r.sent_minutes))})</span>`:''}</td>
+        <td style="padding:6px 8px;color:${color[r.status]||'var(--text2)'};white-space:nowrap">${esc(t(label[r.status]||'qbo.s.same'))}</td></tr>`).join('')+`</tbody></table></div>`;
+    const todo=cnt('new')+cnt('changed')+cnt('remove');
+    h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span style="${small}">${esc(t('qbo.summary').replace('{n}',cnt('new')).replace('{c}',cnt('changed')).replace('{r}',cnt('remove')).replace('{s}',cnt('same')))}</span>
+      <button class="btn-primary" style="width:auto;padding:9px 16px" ${todo?'':'disabled'} onclick="qboSend(this)">${esc(t('qbo.send'))}</button></div>`;
+  }
+  if(_qbo.result){
+    const r=_qbo.result;
+    h+=`<div class="msg ${r.failed?'error':'success'}" style="margin-top:12px">${esc(t('qbo.done').replace('{c}',r.created).replace('{u}',r.updated).replace('{r}',r.removed).replace('{f}',r.failed))}${r.stopped?' '+esc(qboErr(r.stopped)):''}${r.more?' '+esc(t('qbo.more')):''}</div>`;
+  }
+  body.innerHTML=h;
+}
+async function qboConnect(btn){
+  if(btn) btn.disabled=true;
+  try{ const j=await qboCall('connect_start'); if(typeof j.url==='string'&&j.url.indexOf('https://appcenter.intuit.com/')===0) window.location.href=j.url; else throw new Error('error'); }
+  catch(e){ if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
+}
+async function qboLoadEmps(btn){
+  if(btn) btn.disabled=true;
+  try{ _qbo.emps=await qboCall('employees'); renderQbo(); }
+  catch(e){ if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
+}
+async function qboSaveMap(btn){
+  const mappings=[...document.querySelectorAll('#qboBody select.qbo-map')].map(s=>({emp_id:s.dataset.emp,qbo_employee_id:s.value||null}));
+  const picked=mappings.map(m=>m.qbo_employee_id).filter(Boolean);
+  if(new Set(picked).size!==picked.length){ showToast(t('qbo.e.duplicate'),'error'); return; }
+  if(btn) btn.disabled=true;
+  try{ await qboCall('map_set',{mappings}); showToast(t('qbo.mapSaved'),'success'); _qbo.emps=await qboCall('employees'); _qbo.prev=null; renderQbo(); }
+  catch(e){ if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
+}
+async function qboPreview(btn){
+  _qbo.start=document.getElementById('qboStart')?.value||''; _qbo.end=document.getElementById('qboEnd')?.value||'';
+  if(btn) btn.disabled=true;
+  _qbo.result=null;
+  try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); renderQbo(); }
+  catch(e){ if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
+}
+async function qboSend(btn){
+  const p=_qbo.prev; if(!p||_qbo.busy) return;
+  const ok=await uiConfirm(t('qbo.confirmMsg'),{title:t('qbo.confirmTitle'),confirmLabel:t('qbo.send'),danger:false});
+  if(!ok) return;
+  _qbo.busy=true; if(btn) btn.disabled=true;
+  try{
+    _qbo.result=await qboCall('send',{start:_qbo.start,end:_qbo.end,fingerprint:p.fingerprint});
+    try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){ _qbo.prev=null; }
+    renderQbo();
+  }catch(e){
+    if(e.code==='changed'){ showToast(t('qbo.e.changed'),'error'); try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){} renderQbo(); }
+    else { if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
+  }finally{ _qbo.busy=false; }
+}
+async function qboDisconnect(){
+  const ok=await uiConfirm(t('qbo.disconnectMsg'),{title:t('qbo.disconnectTitle'),confirmLabel:t('qbo.disconnect'),danger:true});
+  if(!ok) return;
+  try{ const j=await qboCall('disconnect'); showToast(t(j&&j.revoked===false?'qbo.notRevoked':'qbo.disconnected'),j&&j.revoked===false?'info':'success'); }
+  catch(e){ showToast(qboErr(e.code),'error'); }
+  await openQbo();
 }
 
 // HTML-escape for values interpolated into innerHTML. This used to exist only as a local inside
@@ -8625,6 +8818,10 @@ function updateNav(){
       if(ddGa) ddGa.style.display=(!isSuperAdmin()&&!isDemo())?'':'none';
       const ddAi=document.getElementById('ddAiAppsBtn');
       if(ddAi) ddAi.style.display=(aiAppsOn()&&!isSuperAdmin()&&!isDemo())?'':'none';
+      // QuickBooks: the account owner only (the server refuses everyone else too), while the preview is on
+      const ddQbo=document.getElementById('ddQboBtn');
+      if(ddQbo) ddQbo.style.display=(qboOn()&&qboIsOwner())?'':'none';
+      if(qboOn()&&qboIsOwner()&&_qboOpenAfterLoad){ _qboOpenAfterLoad=false; setTimeout(openQbo,300); }
       // Refer a business: owners and co-admins, while the referral program runs
       const ddRef=document.getElementById('ddReferBtn');
       if(ddRef) ddRef.style.display=(referralPanelOn()&&!isSuperAdmin()&&!isDemo()&&!isManager())?'':'none';
@@ -21150,6 +21347,34 @@ en:{
 'land.f.appsWatch':'Admin app on Apple Watch',
 'apps.banner':'Our apps are here, for you and your team','apps.dismiss':'Hide',
 'ref.menu':'Refer a business','ref.menuSub':'They save 10%, you earn a credit','ref.title':'Refer a business','ref.close':'Close','ref.loading':'Loading…','ref.error':'Could not load your referral code. Please try again.','ref.intro':'Know a business that still tracks hours on paper? Give them your code. They get {pct}% off their first paid month, and you get a {amt} credit: the price of one month of Starter.','ref.yourCode':'Your referral code','ref.copy':'Copy code','ref.copyLink':'Copy sign-up link','ref.copied':'Code copied','ref.linkCopied':'Link copied','ref.window':'For new accounts created from 1 to 31 December 2026. Credits for up to 10 referred businesses.','ref.notOpen':'The referral offer is for new accounts created from 1 to 31 December 2026. It is not open right now. Your code and your credits stay here.','ref.howTitle':'How and when you are paid','ref.how1':'{half1} when the business you referred pays for its first month on a paid plan.','ref.how2':'{half2} when it pays for its second month.','ref.how3':'Each amount is added to your account as a credit and comes off your next PunchClock Crew invoice automatically. There is nothing to claim.','ref.howFree':'You are on the Free plan, so there is no invoice to reduce yet. Your credit is kept and applied when you move to a paid plan, within 12 months of being earned.','ref.waitingExpires':'Your oldest waiting credit expires on {date} if you have not moved to a paid plan by then.','ref.statsTitle':'Your referrals','ref.none':'Nobody has used your code yet.','ref.statSigned':'Signed up, not paying yet','ref.statFirst':'First month paid','ref.statDone':'Two months paid','ref.creditApplied':'Credit added to your account','ref.creditWaiting':'Credit waiting for your upgrade','ref.enterTitle':'Did another business refer you?','ref.enterHelp':'Enter their code before your first payment to get {pct}% off your first paid month.','ref.apply':'Apply code','ref.applied':'Referral code applied: 10% off your first paid month.','ref.notApplied':'Your account is ready, but the referral code could not be applied. You can add it under Refer a business, before your first payment.','ref.mineUsed':'You joined with a referral code. Your {pct}% discount was applied to your first paid month.','ref.minePending':'You joined with a referral code: {pct}% off your first paid month, applied automatically at checkout.','ref.mineVoid':'The referral code on this account could not be counted.','ref.termsTitle':'Conditions','ref.terms':'For new PunchClock Crew accounts created from 1 December 2026 at 12:00 a.m. to 31 December 2026 at 11:59 p.m. (Eastern Time) that enter a valid referral code before their first payment. One code per account. The new account gets 10% off its first monthly payment for a Starter, Growth or Business plan. Add-ons are not included and the discount cannot be combined with another promotional code. The referrer gets a credit of $19.49 CAD per referred account, in two parts: $9.75 after the referred account\'s first monthly plan payment, made within 90 days of sign-up, and $9.74 after its second monthly plan payment, made 25 to 75 days after the first. If the referred account cancels or does not pay for a second month, the second part is not earned. A referrer earns credits for at most 10 referred accounts; further referred accounts still get their own discount. Credits are applied automatically to the referrer\'s next PunchClock Crew invoices. For a referrer on the Free plan they are kept and applied once the account moves to a paid plan; a credit kept this way expires 12 months after it is earned if the account has not moved to a paid plan by then. Credits have no cash value and cannot be refunded, transferred or exchanged. Referring yourself, an account of your own organisation (same email domain) or an account paid with the same payment card does not count. We may withhold or reverse a credit in case of abuse, a disputed payment or an error, and may end the offer for new sign-ups at any time. Credits already earned are kept. All payments remain final and non-refundable (Terms of Service, section 4).','ref.err.invalid':'That code is not valid. Check it with the person who gave it to you.','ref.err.own_code':'You cannot use your own code.','ref.err.same_domain':'This code belongs to someone in your own organisation, so it cannot be used here.','ref.err.already_used':'This account already has a referral code.','ref.err.already_paid':'A referral code can only be added before the first payment.','ref.err.not_eligible':'The referral offer is for accounts created from 1 to 31 December 2026.','ref.err.closed':'The referral offer is not open right now.','ref.err.not_owner':'Only the account owner can add a referral code.','ref.err.other':'Could not apply the code. Please try again.','ref.regLabel':'Referral code (optional)','ref.regHelp':'Have a code from another business? You get 10% off your first paid month.','ref.regInvalid':'That referral code is not valid. Correct it, or clear the field to continue without one.','ref.banLand':'Holiday offer, 1 to 31 December: sign up with a referral code from a business you know and get 10% off your first paid month.','ref.banLandCta':'Start for free','ref.banApp':'Holiday offer until 31 December: refer a business. They get 10% off their first paid month, you get a $19.49 credit.','ref.banAppCta':'Get my code','ref.banDismiss':'Hide',
+'qbo.menu':'QuickBooks','qbo.menuSub':'Send hours to payroll','qbo.title':'QuickBooks',
+'qbo.intro':'Send each employee\'s paid hours to QuickBooks Online, one entry per day, ready for payroll. The hours are the same as in your payroll report.',
+'qbo.notAvailable':'The QuickBooks connection is not available for this account yet.',
+'qbo.planNote':'The QuickBooks connection is part of a higher plan.',
+'qbo.need1':'QuickBooks Online Essentials or higher.','qbo.need2':'In QuickBooks, each employee needs "Use time entries to pay this employee" switched on.','qbo.need3':'Only you, the account owner, can connect and send.',
+'qbo.connect':'Connect QuickBooks','qbo.reconnect':'Connect again','qbo.reconnectNote':'QuickBooks ended the connection. Connect again to keep sending hours.',
+'qbo.connected':'Connected to QuickBooks','qbo.sandbox':'test company','qbo.disconnect':'Disconnect',
+'qbo.disconnectTitle':'Disconnect QuickBooks?','qbo.disconnectMsg':'PunchClock Crew will lose access to your QuickBooks company at once. Hours already sent stay in QuickBooks.','qbo.disconnected':'QuickBooks disconnected','qbo.notRevoked':'Disconnected here. QuickBooks did not confirm: to be sure, remove PunchClock Crew under Apps in QuickBooks.','qbo.inactive':'(inactive)',
+'qbo.step1':'1. Match your employees','qbo.loadEmps':'Show employees','qbo.matchHelp':'Pick the QuickBooks employee for each person. Nobody\'s hours are sent without a match.',
+'qbo.noMatch':'Not matched','qbo.suggested':'suggested','qbo.saveMap':'Save matches','qbo.mapSaved':'Matches saved','qbo.noQboEmps':'No active employees were found in QuickBooks.',
+'qbo.step2':'2. Send hours','qbo.from':'From','qbo.to':'To','qbo.preview':'Preview',
+'qbo.colEmp':'Employee','qbo.colDay':'Day','qbo.colHours':'Hours','qbo.colWhat':'On Send',
+'qbo.s.new':'Add','qbo.s.changed':'Update','qbo.s.same':'Already sent','qbo.s.remove':'Remove','qbo.s.held':'Missing punch','qbo.s.unmapped':'Not matched',
+'qbo.otNote':'This period has {h} h of overtime. QuickBooks receives total hours only: set the overtime pay in QuickBooks.',
+'qbo.heldNote':'Days with a missing punch are held back. Correct them, then preview again.',
+'qbo.unmappedNote':'Some employees are not matched yet: their hours are not sent.',
+'qbo.noHours':'No hours in this period.','qbo.summary':'{n} to add, {c} to update, {r} to remove, {s} already sent',
+'qbo.send':'Send to QuickBooks','qbo.confirmTitle':'Send these hours?','qbo.confirmMsg':'The hours shown go to QuickBooks now. Sending again later updates the same entries, it never adds them twice.',
+'qbo.done':'Done: {c} added, {u} updated, {r} removed, {f} failed.','qbo.more':'More days are waiting: press Send again.',
+'qbo.e.error':'Something went wrong. Try again in a moment.','qbo.e.unauthorized':'Your session ended. Sign in again.','qbo.e.owner_only':'Only the account owner can use the QuickBooks connection.',
+'qbo.e.forbidden':'This company is not part of your account.','qbo.e.plan':'The QuickBooks connection is part of a higher plan.','qbo.e.not_available':'The QuickBooks connection is not available for this account yet.',
+'qbo.e.not_connected':'QuickBooks is not connected.','qbo.e.reconnect':'QuickBooks ended the connection. Connect again.','qbo.e.too_many':'Too many attempts. Wait a while, then try again.',
+'qbo.e.busy':'A send is already running. Wait a moment.','qbo.e.changed':'Hours changed since the preview. Check the new preview, then send.','qbo.e.preview_first':'Preview the period first.',
+'qbo.e.bad_period':'Choose a valid period.','qbo.e.period_too_long':'Choose a period of 31 days or less.','qbo.e.period_in_future':'The period cannot end in the future.',
+'qbo.e.bad_mappings':'Those matches could not be saved. Show the employees again.','qbo.e.already_matched':'That QuickBooks employee is already matched to someone else.','qbo.e.duplicate':'Each QuickBooks employee can be matched once.',
+'qbo.e.qbo_forbidden':'QuickBooks refused: check that your plan includes time entries.','qbo.e.qbo_rejected':'QuickBooks refused some entries. Check the employee is set to be paid from time entries.',
+'qbo.e.qbo_busy':'QuickBooks is busy. Try again in a minute.','qbo.e.qbo_unavailable':'QuickBooks did not answer. Try again in a moment.','qbo.e.unavailable':'PunchClock Crew could not finish. Try again in a moment.',
+'qbo.e.not_configured':'The QuickBooks connection is not set up yet.','qbo.e.qbo_client_rejected':'The QuickBooks connection is not set up yet.',
 'ai.menu':'AI apps','ai.menuSub':'Claude & ChatGPT (read-only)','ai.title':'AI apps','ai.close':'Close','ai.loading':'Loading…',
 'ai.intro':'Ask Claude or ChatGPT about your own PunchClock Crew data: who is clocked in, hours, time off, schedules. Read-only: an AI app can never change anything.',
 'ai.planNote':'The connector is included from the Growth plan. On your current plan an AI app can connect, but it will only be told that an upgrade is needed.',
@@ -22386,6 +22611,34 @@ fr:{
 'land.f.appsWatch':'Application Admin sur Apple Watch',
 'apps.banner':'Nos applications sont arrivées, pour vous et votre équipe','apps.dismiss':'Masquer',
 'ref.menu':'Recommander une entreprise','ref.menuSub':'Elle économise 10 %, vous gagnez un crédit','ref.title':'Recommander une entreprise','ref.close':'Fermer','ref.loading':'Chargement…','ref.error':'Impossible de charger votre code de parrainage. Veuillez réessayer.','ref.intro':'Vous connaissez une entreprise qui note encore ses heures sur papier? Donnez-lui votre code. Elle obtient {pct} % de rabais sur son premier mois payé, et vous recevez un crédit de {amt} : le prix d\'un mois du forfait Débutant.','ref.yourCode':'Votre code de parrainage','ref.copy':'Copier le code','ref.copyLink':'Copier le lien d\'inscription','ref.copied':'Code copié','ref.linkCopied':'Lien copié','ref.window':'Pour les nouveaux comptes créés du 1er au 31 décembre 2026. Crédits pour au plus 10 entreprises recommandées.','ref.notOpen':'L\'offre de parrainage s\'adresse aux nouveaux comptes créés du 1er au 31 décembre 2026. Elle n\'est pas en cours en ce moment. Votre code et vos crédits restent ici.','ref.howTitle':'Comment et quand vous êtes payé','ref.how1':'{half1} lorsque l\'entreprise recommandée paie son premier mois d\'un forfait payant.','ref.how2':'{half2} lorsqu\'elle paie son deuxième mois.','ref.how3':'Chaque montant est ajouté à votre compte sous forme de crédit et se déduit automatiquement de votre prochaine facture PunchClock Crew. Vous n\'avez rien à réclamer.','ref.howFree':'Vous êtes au forfait Gratuit : il n\'y a donc pas encore de facture à réduire. Votre crédit est conservé et appliqué dès que vous passez à un forfait payant, dans les 12 mois suivant son obtention.','ref.waitingExpires':'Votre plus ancien crédit en attente expire le {date} si vous n\'êtes pas passé à un forfait payant d\'ici là.','ref.statsTitle':'Vos recommandations','ref.none':'Personne n\'a encore utilisé votre code.','ref.statSigned':'Inscrites, pas encore payantes','ref.statFirst':'Premier mois payé','ref.statDone':'Deux mois payés','ref.creditApplied':'Crédit ajouté à votre compte','ref.creditWaiting':'Crédit en attente de votre passage à un forfait payant','ref.enterTitle':'Une autre entreprise vous a recommandé?','ref.enterHelp':'Entrez son code avant votre premier paiement pour obtenir {pct} % de rabais sur votre premier mois payé.','ref.apply':'Appliquer le code','ref.applied':'Code de parrainage appliqué : 10 % de rabais sur votre premier mois payé.','ref.notApplied':'Votre compte est prêt, mais le code de parrainage n\'a pas pu être appliqué. Vous pouvez l\'ajouter dans Recommander une entreprise, avant votre premier paiement.','ref.mineUsed':'Vous vous êtes inscrit avec un code de parrainage. Votre rabais de {pct} % a été appliqué à votre premier mois payé.','ref.minePending':'Vous vous êtes inscrit avec un code de parrainage : {pct} % de rabais sur votre premier mois payé, appliqué automatiquement au paiement.','ref.mineVoid':'Le code de parrainage de ce compte n\'a pas pu être pris en compte.','ref.termsTitle':'Conditions','ref.terms':'Pour les nouveaux comptes PunchClock Crew créés du 1er décembre 2026 à 0 h au 31 décembre 2026 à 23 h 59 (heure de l\'Est) qui entrent un code de parrainage valide avant leur premier paiement. Un seul code par compte. Le nouveau compte obtient 10 % de rabais sur son premier paiement mensuel d\'un forfait Débutant, Croissance ou Entreprise. Les compléments ne sont pas inclus et le rabais ne peut pas être combiné à un autre code promotionnel. Le parrain reçoit un crédit de 19,49 $ CA par compte recommandé, en deux parties : 9,75 $ après le premier paiement mensuel du forfait par le compte recommandé, effectué dans les 90 jours suivant l\'inscription, et 9,74 $ après son deuxième paiement mensuel, effectué de 25 à 75 jours après le premier. Si le compte recommandé annule ou ne paie pas un deuxième mois, la deuxième partie n\'est pas acquise. Un parrain obtient des crédits pour au plus 10 comptes recommandés; les comptes recommandés au-delà obtiennent quand même leur propre rabais. Les crédits sont appliqués automatiquement aux prochaines factures PunchClock Crew du parrain. Pour un parrain au forfait Gratuit, ils sont conservés et appliqués dès que le compte passe à un forfait payant; un crédit ainsi conservé expire 12 mois après son obtention si le compte n\'est pas passé à un forfait payant d\'ici là. Les crédits n\'ont aucune valeur en argent et ne peuvent être ni remboursés, ni transférés, ni échangés. Se recommander soi-même, recommander un compte de sa propre organisation (même domaine de courriel) ou un compte payé avec la même carte de paiement ne compte pas. Nous pouvons retenir ou annuler un crédit en cas d\'abus, de paiement contesté ou d\'erreur, et mettre fin à l\'offre pour les nouvelles inscriptions en tout temps. Les crédits déjà acquis sont conservés. Tous les paiements demeurent finaux et non remboursables (Conditions d\'utilisation, article 4).','ref.err.invalid':'Ce code n\'est pas valide. Vérifiez-le auprès de la personne qui vous l\'a donné.','ref.err.own_code':'Vous ne pouvez pas utiliser votre propre code.','ref.err.same_domain':'Ce code appartient à une personne de votre propre organisation : il ne peut pas être utilisé ici.','ref.err.already_used':'Ce compte a déjà un code de parrainage.','ref.err.already_paid':'Un code de parrainage ne peut être ajouté qu\'avant le premier paiement.','ref.err.not_eligible':'L\'offre de parrainage s\'adresse aux comptes créés du 1er au 31 décembre 2026.','ref.err.closed':'L\'offre de parrainage n\'est pas en cours en ce moment.','ref.err.not_owner':'Seul le propriétaire du compte peut ajouter un code de parrainage.','ref.err.other':'Impossible d\'appliquer le code. Veuillez réessayer.','ref.regLabel':'Code de parrainage (facultatif)','ref.regHelp':'Vous avez le code d\'une autre entreprise? Vous obtenez 10 % de rabais sur votre premier mois payé.','ref.regInvalid':'Ce code de parrainage n\'est pas valide. Corrigez-le, ou videz le champ pour continuer sans code.','ref.banLand':'Offre des Fêtes, du 1er au 31 décembre : inscrivez-vous avec le code de parrainage d\'une entreprise que vous connaissez et obtenez 10 % de rabais sur votre premier mois payé.','ref.banLandCta':'Commencer gratuitement','ref.banApp':'Offre des Fêtes jusqu\'au 31 décembre : recommandez une entreprise. Elle obtient 10 % de rabais sur son premier mois payé, vous recevez un crédit de 19,49 $.','ref.banAppCta':'Obtenir mon code','ref.banDismiss':'Masquer',
+'qbo.menu':'QuickBooks','qbo.menuSub':'Envoyer les heures à la paie','qbo.title':'QuickBooks',
+'qbo.intro':'Envoyez les heures payées de chaque employé à QuickBooks en ligne, une entrée par jour, prêtes pour la paie. Ce sont les mêmes heures que dans votre rapport de paie.',
+'qbo.notAvailable':'La connexion QuickBooks n\'est pas encore offerte pour ce compte.',
+'qbo.planNote':'La connexion QuickBooks fait partie d\'un forfait supérieur.',
+'qbo.need1':'QuickBooks en ligne Essentials ou plus.','qbo.need2':'Dans QuickBooks, chaque employé doit avoir l\'option « Utiliser les feuilles de temps pour payer cet employé » activée.','qbo.need3':'Seul vous, le propriétaire du compte, pouvez connecter et envoyer.',
+'qbo.connect':'Connecter QuickBooks','qbo.reconnect':'Reconnecter','qbo.reconnectNote':'QuickBooks a mis fin à la connexion. Reconnectez-le pour continuer à envoyer les heures.',
+'qbo.connected':'Connecté à QuickBooks','qbo.sandbox':'entreprise test','qbo.disconnect':'Déconnecter',
+'qbo.disconnectTitle':'Déconnecter QuickBooks?','qbo.disconnectMsg':'PunchClock Crew perdra l\'accès à votre entreprise QuickBooks dès maintenant. Les heures déjà envoyées restent dans QuickBooks.','qbo.disconnected':'QuickBooks déconnecté','qbo.notRevoked':'Déconnecté ici. QuickBooks n\'a pas confirmé : pour en être sûr, retirez PunchClock Crew dans Applications, dans QuickBooks.','qbo.inactive':'(inactif)',
+'qbo.step1':'1. Associez vos employés','qbo.loadEmps':'Afficher les employés','qbo.matchHelp':'Choisissez l\'employé QuickBooks de chaque personne. Aucune heure n\'est envoyée sans association.',
+'qbo.noMatch':'Non associé','qbo.suggested':'suggéré','qbo.saveMap':'Enregistrer','qbo.mapSaved':'Associations enregistrées','qbo.noQboEmps':'Aucun employé actif trouvé dans QuickBooks.',
+'qbo.step2':'2. Envoyer les heures','qbo.from':'Du','qbo.to':'Au','qbo.preview':'Aperçu',
+'qbo.colEmp':'Employé','qbo.colDay':'Jour','qbo.colHours':'Heures','qbo.colWhat':'À l\'envoi',
+'qbo.s.new':'Ajouter','qbo.s.changed':'Mettre à jour','qbo.s.same':'Déjà envoyé','qbo.s.remove':'Retirer','qbo.s.held':'Pointage manquant','qbo.s.unmapped':'Non associé',
+'qbo.otNote':'Cette période compte {h} h supplémentaires. QuickBooks reçoit le total seulement : réglez la paie des heures supplémentaires dans QuickBooks.',
+'qbo.heldNote':'Les jours avec un pointage manquant sont retenus. Corrigez-les, puis refaites l\'aperçu.',
+'qbo.unmappedNote':'Certains employés ne sont pas encore associés : leurs heures ne sont pas envoyées.',
+'qbo.noHours':'Aucune heure dans cette période.','qbo.summary':'{n} à ajouter, {c} à mettre à jour, {r} à retirer, {s} déjà envoyées',
+'qbo.send':'Envoyer à QuickBooks','qbo.confirmTitle':'Envoyer ces heures?','qbo.confirmMsg':'Les heures affichées partent vers QuickBooks maintenant. Un nouvel envoi met à jour les mêmes entrées, sans jamais les doubler.',
+'qbo.done':'Terminé : {c} ajoutées, {u} mises à jour, {r} retirées, {f} en échec.','qbo.more':'D\'autres jours attendent : appuyez de nouveau sur Envoyer.',
+'qbo.e.error':'Un problème est survenu. Réessayez dans un instant.','qbo.e.unauthorized':'Votre session a pris fin. Reconnectez-vous.','qbo.e.owner_only':'Seul le propriétaire du compte peut utiliser la connexion QuickBooks.',
+'qbo.e.forbidden':'Cette entreprise ne fait pas partie de votre compte.','qbo.e.plan':'La connexion QuickBooks fait partie d\'un forfait supérieur.','qbo.e.not_available':'La connexion QuickBooks n\'est pas encore offerte pour ce compte.',
+'qbo.e.not_connected':'QuickBooks n\'est pas connecté.','qbo.e.reconnect':'QuickBooks a mis fin à la connexion. Reconnectez-le.','qbo.e.too_many':'Trop de tentatives. Attendez un peu, puis réessayez.',
+'qbo.e.busy':'Un envoi est déjà en cours. Attendez un instant.','qbo.e.changed':'Les heures ont changé depuis l\'aperçu. Vérifiez le nouvel aperçu, puis envoyez.','qbo.e.preview_first':'Faites d\'abord l\'aperçu de la période.',
+'qbo.e.bad_period':'Choisissez une période valide.','qbo.e.period_too_long':'Choisissez une période de 31 jours ou moins.','qbo.e.period_in_future':'La période ne peut pas finir dans le futur.',
+'qbo.e.bad_mappings':'Ces associations n\'ont pas pu être enregistrées. Affichez de nouveau les employés.','qbo.e.already_matched':'Cet employé QuickBooks est déjà associé à quelqu\'un d\'autre.','qbo.e.duplicate':'Chaque employé QuickBooks ne peut être associé qu\'une fois.',
+'qbo.e.qbo_forbidden':'QuickBooks a refusé : vérifiez que votre forfait inclut les feuilles de temps.','qbo.e.qbo_rejected':'QuickBooks a refusé certaines entrées. Vérifiez que l\'employé est payé selon ses feuilles de temps.',
+'qbo.e.qbo_busy':'QuickBooks est occupé. Réessayez dans une minute.','qbo.e.qbo_unavailable':'QuickBooks n\'a pas répondu. Réessayez dans un instant.','qbo.e.unavailable':'PunchClock Crew n\'a pas pu terminer. Réessayez dans un instant.',
+'qbo.e.not_configured':'La connexion QuickBooks n\'est pas encore configurée.','qbo.e.qbo_client_rejected':'La connexion QuickBooks n\'est pas encore configurée.',
 'ai.menu':'Applications IA','ai.menuSub':'Claude et ChatGPT (lecture seule)','ai.title':'Applications IA','ai.close':'Fermer','ai.loading':'Chargement…',
 'ai.intro':'Posez vos questions à Claude ou à ChatGPT sur vos propres données PunchClock Crew : qui est présent, les heures, les congés, les horaires. En lecture seule : une application IA ne peut jamais rien modifier.',
 'ai.planNote':'Le connecteur est inclus à partir du forfait Croissance. Avec votre forfait actuel, une application IA peut se connecter, mais elle saura seulement qu’un forfait supérieur est nécessaire.',

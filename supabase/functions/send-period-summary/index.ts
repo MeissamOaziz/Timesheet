@@ -482,7 +482,8 @@ function totalsForPunches(punches, opts) {
   // as open, as it was when it was the last IN of its day.
   // A clock-out more than the forgot-clock-out limit later, on another day, does not close the shift (see
   // suspectPair): the clock-in stays open and is listed for correction, and nothing is paid for it.
-  const openAt = (p) => { if (inPeriod(p.punch_date)) openPunches++; };
+  const openDates = new Set();
+  const openAt = (p) => { if (inPeriod(p.punch_date)) { openPunches++; openDates.add(p.punch_date); } };
   let openIn = null;
   for (const p of list) {
     if (p.type === 'IN') { if (openIn) openAt(openIn); openIn = p; }
@@ -507,7 +508,7 @@ function totalsForPunches(punches, opts) {
   for (const date of Object.keys(dayHoursMap)) if (dayHoursMap[date] > 0) days++;
   for (const run of fx.runs) {
     if (!inPeriod(run.date)) continue;
-    if (run.open) { openPunches++; continue; }
+    if (run.open) { openPunches++; openDates.add(run.date); continue; }
     if (!(dayHoursMap[run.date] > 0)) days++;
     dayHoursMap[run.date] = (dayHoursMap[run.date] || 0) + run.paidHours;
   }
@@ -535,7 +536,9 @@ function totalsForPunches(punches, opts) {
     regular += Math.max(0, reg);
     overtime += Math.max(0, ot);
   }
-  return { regular, overtime, total: regular + overtime, openPunches, days };
+  // dayHours / openDates: the same figures per day, for the QuickBooks hours (one entry per employee per day; a day
+  // with an unclosed punch is held back). Nothing else reads them.
+  return { regular, overtime, total: regular + overtime, openPunches, days, dayHours: { ...dayHoursMap }, openDates: [...openDates].sort() };
 }
 
 function csvEscape(v) {
@@ -782,6 +785,46 @@ Deno.serve(async (req)=>{
       const body = await req.json().catch(()=>({}));
       if (body && body.action === 'auth_probe') {
         return new Response(JSON.stringify({ ok: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      // QuickBooks hours (the qbo function, service key only, see isAuthorised above): paid hours per employee per day
+      // for one company and period, from totalsForPunches, the same rule as the payroll summary. Nothing is sent from
+      // here. Returns ids and numbers only.
+      if (body && body.action === 'day_totals') {
+        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const D = /^\d{4}-\d{2}-\d{2}$/;
+        if (typeof body.company_id !== 'string' || !UUID.test(body.company_id)) throw new Error('Invalid company');
+        if (typeof body.start_date !== 'string' || !D.test(body.start_date) || typeof body.end_date !== 'string' || !D.test(body.end_date) || body.start_date > body.end_date) throw new Error('Invalid dates');
+        const { data: co, error: cErr } = await supabase.from('companies').select('*').eq('id', body.company_id).single();
+        if (cErr || !co) throw new Error('Company not found');
+        // Every employee, in pages: a silent 1000-row cap would make missing people's sent days look deleted.
+        const emps = [];
+        for (let from = 0; from < 100000; from += 1000) {
+          const { data: page, error: eErr } = await supabase.from('employees').select('id,fixed_paid_minutes,fixed_paid_from')
+            .eq('company_id', co.id).order('id', { ascending: true }).range(from, from + 999);
+          if (eErr) throw eErr;
+          emps.push(...(page || []));
+          if (!page || page.length < 1000) break;
+        }
+        const employees = [];
+        for (const e of emps || []) {
+          const { data: punches, error: pErr } = await allPunches('type,punch_date,punched_at,is_break,is_switch', e.id, body.start_date, dayAfter(body.end_date));
+          if (pErr) throw pErr;
+          const tot = totalsForPunches(punches || [], {
+            roundMin: co.punch_rounding || 0,
+            dailyCap: co.ot_daily_hours || 8,
+            weeklyCap: co.ot_weekly_hours || 40,
+            weekStartsSunday: co.week_start === 'sunday',
+            breakCapMinutes: paidBreakMinutes(co),
+            fixedRule: fixedRuleOf(e),
+            forgotOutHours: co.forgot_out_hours || 14,
+            periodEnd: body.end_date,
+          });
+          const days = {};
+          for (const [d, h] of Object.entries(tot.dayHours)) if (d >= body.start_date && d <= body.end_date && h > 0) days[d] = h;
+          const open = tot.openDates.filter((d) => d >= body.start_date && d <= body.end_date);
+          if (Object.keys(days).length || open.length) employees.push({ emp_id: e.id, days, open_dates: open, overtime: tot.overtime });
+        }
+        return new Response(JSON.stringify({ ok: true, track_overtime: co.track_overtime !== false, employees }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
       // "Send a test now" from the recipients panel: same email the cron would send, for the
       // period the admin picked, so a typo'd address gets caught before payroll day. Runs as if
