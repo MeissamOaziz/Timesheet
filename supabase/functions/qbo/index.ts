@@ -43,8 +43,8 @@ const QBO_ID_RE = /^[0-9]{1,20}$/;
 const STATE_RE = /^[A-Za-z0-9_-]{43}$/;
 const CODE_RE = /^[A-Za-z0-9._~-]{10,512}$/;
 
-// Plan rank from admin_plan_rank (0 free, 1 starter, 2 growth, 3 business, 4 unlimited). PENDING Meissam's decision:
-// the plan proposed Growth and up. One constant, so the decision is one line.
+// Plan rank from admin_plan_rank (0 free, 1 starter, 2 growth, 3 business, 4 unlimited). Growth and up
+// (decided by Meissam 2026-12-19). Pricing page, help and playbook must say the same at launch.
 export const QBO_MIN_RANK = 2;
 const MAX_PERIOD_DAYS = 31;
 const STATES_PER_OWNER_HOUR = 10;

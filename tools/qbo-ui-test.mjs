@@ -136,7 +136,7 @@ console.log('\n── not connected ──');
 {
   const { page, ctx } = await openApp(OWNER, { query: '?qbo=1', status: { ok: true, available: true, plan_ok: false, connected: false } });
   await page.evaluate(() => openQbo()); await page.waitForTimeout(300);
-  ok('a plan without it: upgrade note, no Connect button', /higher plan/.test(await body(page)) && !(await page.$('text=Connect QuickBooks')));
+  ok('a plan without it: upgrade note, no Connect button', /from the Growth plan/.test(await body(page)) && !(await page.$('text=Connect QuickBooks')));
   await shot(page, 'en-0-plan');
   await ctx.close();
 }
