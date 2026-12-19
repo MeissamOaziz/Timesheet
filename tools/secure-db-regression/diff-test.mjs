@@ -229,7 +229,7 @@ function makeFetch() {
     }
     if (p.kind === 'fn') { if (dryHdr) { let b = {}; try { b = JSON.parse(init.body); } catch { } return j({ success: true, dry: true, to: b.email, subject: 'S', html: '<html>' + (b.type || '') + '</html>' }); } return j({ success: true, sent: true }); }
     if (p.kind === 'rest' && p.name.startsWith('rpc/')) {
-      if (p.name === 'rpc/get_kiosk_bootstrap_v2') return j({ ok: true, site: { id: SITE_UUID, company_id: 'cK' }, company: { id: 'cK', name: 'Kiosk Co', logo_url: PUB + '/logos/kiosk-logo-1.png' },
+      if (p.name === 'rpc/get_kiosk_bootstrap_v2' || p.name === 'rpc/_kiosk_bootstrap_core') return j({ ok: true, site: { id: SITE_UUID, company_id: 'cK' }, company: { id: 'cK', name: 'Kiosk Co', logo_url: PUB + '/logos/kiosk-logo-1.png' },
         employees: [{ id: 'k1', name: 'K One', photo_url: PUB + '/avatars/kiosk-photo-1.png', has_pin: true }, { id: 'k2', name: 'K Two', photo_url: null, has_pin: false }] });
       if (p.name === 'rpc/issue_email_code') return j({ ok: true, exists: true, code: '123456', email: 'x@y.z', name: 'N' });
       if (p.name === 'rpc/kiosk_recent_punches') { let b = {}; try { b = JSON.parse(init.body); } catch { } return b.p_site_id === 's8' ? j({ message: 'function not found' }, 404) : j(tables.punches.slice(0, 12)); }
@@ -256,6 +256,13 @@ function makeFetch() {
     // ---- kiosk integrity (added 2026-12-19): a retried punch hits the unique (emp_id, client_op_id) index ----
     if (t === 'punches' && method === 'POST') { let b = {}; try { b = JSON.parse(init.body || '{}'); } catch { } if (b && b.client_op_id === OP_DUP) return j({ code: '23505', message: 'duplicate key value violates unique constraint "punches_emp_client_op_uidx"' }, 409); }
     if (t === 'sites' && method === 'GET' && p.q.get('select') === 'name' && eq('id') === 's1') return j([{ name: 'Main' }]);
+    // ---- tablet approval (added 2026-12-20) ----
+    if (t === 'sites' && method === 'GET' && p.q.get('select') === 'require_device_token') return eq('id') === 'sDown' ? j({ message: 'unavailable' }, 503) : j([{ require_device_token: eq('id') === 'sQ' || eq('id') === SQ_UUID }]);
+    if (t === 'kiosk_devices' && method === 'GET' && p.q.get('select') === 'secret_hash,revoked,approved_at') { const r = devRows[eq('site_id') + '|' + decodeURIComponent(eq('device_id'))]; return j(r ? [r] : []); }
+    if (t === 'kiosk_devices' && method === 'PATCH' && (p.q.get('id') || '').startsWith('in.(')) {
+      const ids = p.q.get('id').slice(4, -1).split(','); const cos = (p.q.get('company_id') || '').slice(4, -1).split(',');
+      return j(ids.filter(id => kdCompany[id] && cos.includes(kdCompany[id])).map(id => ({ id, secret_hash: 'x'.repeat(64) })));
+    }
     if (t === 'punches' && method === 'GET' && p.q.get('client_op_id') === 'eq.' + OP_DUP) return j([{ id: 'pDup', emp_id: eq('emp_id'), client_op_id: OP_DUP, site_id: 's1', type: 'IN', source: 'kiosk' }]);
     // ---- admin Apple Watch (added 2026-11-28): only queries the watch code makes ----
     if (t === 'admin_watch_sessions' && method === 'DELETE') return j([{ admin_id: eq('admin_id') }]);
@@ -433,8 +440,66 @@ const sameKeys = (o, keys) => !!o && Object.keys(o).sort().join() === [...keys].
 // ---------- request corpus ----------
 const S1 = 's1';
 const R = (group, name, payload, expect) => ({ group, name, payload, expect });
+// ---- tablet approval (added 2026-12-20) ----
+// Site sQ requires approval; every other site does not. Tablets: dOk (s1, secret claimed), dRem (s1, removed),
+// dNoHash (s1, checked in before secrets existed), dApp (sQ, approved), dWait (sQ, not approved yet).
+const SQ_UUID = '66666666-6666-4666-8666-666666666699';
+const DEV_SECRET = 'S'.repeat(43), DEV_WRONG = 'W'.repeat(43);
+const DEV_HASH = (await import('node:crypto')).createHash('sha256').update(DEV_SECRET).digest('hex');
+const devRows = {
+  's1|dOk00001': { secret_hash: DEV_HASH, revoked: false, approved_at: null },
+  's1|dRem0001': { secret_hash: DEV_HASH, revoked: true, approved_at: '2026-12-01T00:00:00Z' },
+  's1|dNoHash1': { secret_hash: null, revoked: false, approved_at: null },
+  'sQ|dApp0001': { secret_hash: DEV_HASH, revoked: false, approved_at: '2026-12-01T00:00:00Z' },
+  [SQ_UUID + '|dApp0001']: { secret_hash: DEV_HASH, revoked: false, approved_at: '2026-12-01T00:00:00Z' },
+  'sQ|dWait001': { secret_hash: DEV_HASH, revoked: false, approved_at: null },
+};
+const KD_A = '77777777-7777-4777-8777-7777777777a1', KD_B = '77777777-7777-4777-8777-7777777777a2', KD_FOREIGN = '77777777-7777-4777-8777-7777777777f1';
+const kdCompany = { [KD_A]: 'c1', [KD_B]: 'c1', [KD_FOREIGN]: 'c9' };
+const dev = (id, secret = DEV_SECRET) => ({ deviceId: id, deviceSecret: secret });
 const own = { sessionToken: 'tokOwner' }, mgr = { sessionToken: 'tokMgr' }, sup = { sessionToken: 'tokSuper' }, other = { sessionToken: 'tokOther' };
 const cases = [
+  // ---- tablet approval (added 2026-12-20) ----
+  R('kiosk-device', 'legacy tablet (no credential) at a site without approval: served as before', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.status === 201),
+  R('kiosk-device', 'claimed tablet with its secret: served', { ...KI, ...dev('dOk00001'), body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.status === 201),
+  R('kiosk-device', 'tablet checked in before secrets existed: served while approval is off', { ...KI, ...dev('dNoHash1'), body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.status === 201),
+  R('kiosk-device', 'unknown tablet (not checked in yet) at a site without approval: served', { ...KI, ...dev('dNew0001'), body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.status === 201),
+  R('kiosk-device', 'removed tablet: punch refused even with approval off', { ...KI, ...dev('dRem0001'), body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.status === 401 && r.obj?.error === 'device_removed' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'removed tablet: PIN check refused', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 's1', ...dev('dRem0001') }, r => r.status === 401 && r.obj?.error === 'device_removed' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'removed tablet: bootstrap refused', { action: 'kiosk_bootstrap', kioskV: 2, kioskSiteId: 's1', ...dev('dRem0001') }, r => r.status === 401 && r.obj?.error === 'device_removed' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'removed tablet: board read refused', { table: 'punches', method: 'GET', filter: '', kioskSiteId: 's1', ...dev('dRem0001') }, r => r.status === 401 && r.obj?.error === 'device_removed' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'someone else using a claimed device id with a wrong secret: refused', { ...KI, ...dev('dOk00001', DEV_WRONG), body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'approval required, no credential: refused', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sQ' }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'approval required, bootstrap without credential: refused', { action: 'kiosk_bootstrap', kioskV: 2, kioskSiteId: 'sQ' }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'approval required, tablet waiting: refused', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sQ', ...dev('dWait001') }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'approval required, tablet not checked in: refused', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sQ', ...dev('dNew0001') }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'approval required, approved tablet with a wrong secret: refused', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sQ', ...dev('dApp0001', DEV_WRONG) }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'approval required, approved tablet: gets through to the PIN check', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sQ', ...dev('dApp0001') }, r => r.obj?.error !== 'device_not_approved' && r.calls.some(c => /sites\?id=eq\.sQ&select=id&/.test(c))),
+  R('kiosk-device', 'approved tablet: bootstrap goes through the server-only function', { action: 'kiosk_bootstrap', kioskV: 2, kioskSiteId: SQ_UUID, ...dev('dApp0001') }, r => r.status === 200 && r.calls.some(c => /rpc\/_kiosk_bootstrap_core/.test(c)) && !r.calls.some(c => /rpc\/get_kiosk_bootstrap_v2/.test(c))),
+  R('kiosk-device', 'a malformed credential counts as none (approval required: refused)', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sQ', deviceId: 'dApp0001', deviceSecret: 'short' }, r => r.status === 401 && r.obj?.error === 'device_not_approved' && !r.calls.some(c => /employees|rpc\/|punches/.test(c))),
+  R('kiosk-device', 'a device id with query syntax is not sent upstream', { ...KI, deviceId: 'x&site_id=eq.sQ', deviceSecret: DEV_SECRET, body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => !r.calls.some(c => /kiosk_devices\?/.test(c))),
+  R('kiosk-device', 'the site cannot be read: 503, nothing else happens', { action: 'kiosk_verify_pin', kioskV: 2, body: { employee_id: '00000000-0000-4000-8000-000000000001', pin: '1234' }, kioskSiteId: 'sDown' }, r => r.status === 503 && !r.calls.some(c => /employees|rpc\//.test(c))),
+  R('kiosk-device', 'a refusal is written to the audit log', { ...KI, ...dev('dRem0001'), body: { emp_id: 'e1', type: 'IN', site_id: 's1', ...wallAt(0) } }, r => r.audit.some(a => /^POST .*audit_log/.test(a))),
+  R('kiosk-device', 'owner approves two tablets', { action: 'kiosk_device_set', body: { op: 'approve', ids: [KD_A, KD_B] }, ...own },
+    r => r.status === 200 && r.obj?.changed?.length === 2 && r.calls.some(c => /^PATCH \/rest\/v1\/kiosk_devices\?id=in\.\(.*\)&company_id=in\.\(c1\)&revoked=eq\.false .*"approved_at":"20.*"approved_by":"a1"/.test(c)) && !/secret_hash/.test(r.body)),
+  R('kiosk-device', 'co-admin removes a tablet: approval cleared', { action: 'kiosk_device_set', body: { op: 'remove', ids: [KD_A] }, sessionToken: 'tokCoAdmin' },
+    r => r.status === 200 && r.calls.some(c => /^PATCH \/rest\/v1\/kiosk_devices\?.* \{"revoked":true,"approved_at":null,"approved_by":null\}/.test(c))),
+  R('kiosk-device', 'allow again: only a removed tablet, secret and approval cleared', { action: 'kiosk_device_set', body: { op: 'restore', ids: [KD_A] }, ...own },
+    r => r.status === 200 && r.calls.some(c => /^PATCH \/rest\/v1\/kiosk_devices\?.*&revoked=eq\.true .*"revoked":false,"secret_hash":null,"approved_at":null/.test(c))),
+  R('kiosk-device', 'another account\'s tablet is never changed', { action: 'kiosk_device_set', body: { op: 'approve', ids: [KD_FOREIGN] }, ...own }, r => r.status === 200 && r.obj?.changed?.length === 0 && r.calls.some(c => /company_id=in\.\(c1\)/.test(c))),
+  R('kiosk-device', 'a manager cannot approve', { action: 'kiosk_device_set', body: { op: 'approve', ids: [KD_A] }, ...mgr }, r => r.status === 403 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-device', 'a terminal cannot approve itself', { action: 'kiosk_device_set', body: { op: 'approve', ids: [KD_A] }, kioskSiteId: 's1', ...dev('dOk00001') }, r => r.status === 401 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-device', 'unknown operation refused', { action: 'kiosk_device_set', body: { op: 'delete', ids: [KD_A] }, ...own }, r => r.status === 400),
+  R('kiosk-device', 'ids must be uuids (no query syntax)', { action: 'kiosk_device_set', body: { op: 'approve', ids: [KD_A + ',' + KD_FOREIGN] }, ...own }, r => r.status === 400 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-device', 'at most 50 tablets at once', { action: 'kiosk_device_set', body: { op: 'approve', ids: Array(51).fill(KD_A) }, ...own }, r => r.status === 400),
+  R('kiosk-device', 'direct write: un-removing a tablet is refused', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd1', body: { revoked: false }, ...own }, r => r.status === 403 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-device', 'direct write: approval and secret cannot be set', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd1', body: { approved_at: '2026-01-01T00:00:00Z', secret_hash: 'a'.repeat(64) }, ...own }, r => r.status === 403 && !r.calls.some(c => /^PATCH /.test(c))),
+  R('kiosk-device', 'direct write: owner removing a tablet still works (cached admin pages)', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd1', body: { revoked: true }, ...own }, r => r.status === 200),
+  R('kiosk-device', 'reads never carry the secret hash', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=in.(' + KD_A + ')', body: { label: 'Desk' }, ...own }, r => !/secret_hash/.test(r.body)),
+  R('kiosk-device', 'nobody filters on the secret hash', { table: 'kiosk_devices', method: 'GET', filter: 'secret_hash=like.a*', ...own }, r => r.status === 400 && r.calls.every(c => !/kiosk_devices/.test(c))),
+  R('kiosk-device', '...not even encoded', { table: 'kiosk_devices', method: 'GET', filter: 'secret%5Fhash=like.a*', ...own }, r => r.status === 400 && r.calls.every(c => !/kiosk_devices/.test(c))),
+  R('kiosk-device', '...nor orders on it', { table: 'kiosk_devices', method: 'GET', filter: 'order=secret_hash.asc', ...own }, r => r.status === 400),
+
   // kiosk
   R('kiosk_recent', 'read punches (now served by kiosk_recent_punches: intended difference)', { table: 'punches', method: 'GET', filter: 'order=punched_at.asc', kioskSiteId: S1 }, r => r.status === 200 && Array.isArray(r.rawBody)),
   R('kiosk', 'read employees', { table: 'employees', method: 'GET', filter: '', kioskSiteId: S1 }),
@@ -1047,7 +1112,8 @@ const cases = [
         r => r.status === 200 && !r.calls.some(c => c.startsWith('GET /rest/v1/shifts?') && /site_id=in\./.test(c))),
       R(G, 'super admin reads are not narrowed', { table: 'punches', method: 'GET', filter: 'punch_date=gte.2026-11-01', ...sup },
         r => r.status === 200 && !r.calls.some(c => c.startsWith('GET /rest/v1/punches?') && /site_id=in\./.test(c))),
-      R(G, 'manager edits a tablet at own site', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd1', body: { label: 'Front desk' }, ...mgr }, r => r.status === 200),
+      // since 2026-12-20 (his decision): tablets are changed by owners and co-admins only
+      R(G, 'manager cannot edit a tablet, even at own site', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd1', body: { label: 'Front desk' }, ...mgr }, r => r.status === 403 && !r.calls.some(c => /^PATCH \/rest\/v1\/kiosk_devices/.test(c))),
       R(G, 'manager cannot revoke a tablet at another site', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd2', body: { revoked: true }, ...mgr }, r => r.status === 403 && !r.calls.some(c => /^PATCH \/rest\/v1\/kiosk_devices/.test(c))),
       R(G, 'owner revokes any tablet', { table: 'kiosk_devices', method: 'PATCH', filter: 'id=eq.kd2', body: { revoked: true }, ...own }, r => r.status === 200),
     ];
@@ -1107,7 +1173,7 @@ const cases = [
     r => r.status === 200 && r.obj[0].photo_url.includes('/object/sign/avatars/') && r.obj.every(e => !('pin' in e))),
   R('images', 'terminal bootstrap: company logo and employee photos signed, no photo for k2', { action: 'kiosk_bootstrap', kioskV: 2, kioskSiteId: SITE_UUID },
     r => r.status === 200 && r.obj.ok === true && r.obj.company.logo_url.includes('/object/sign/logos/kiosk-logo-1.png?token=T14400') && r.obj.employees[0].photo_url.includes('/object/sign/avatars/kiosk-photo-1.png?token=T14400') && r.obj.employees[1].photo_url === null
-      && r.calls.filter(c => /^POST .*rpc\/get_kiosk_bootstrap_v2/.test(c)).length === 1),
+      && r.calls.filter(c => /^POST .*rpc\/(get_kiosk_bootstrap_v2|_kiosk_bootstrap_core)/.test(c)).length === 1),
   R('images', 'terminal bootstrap needs a site', { action: 'kiosk_bootstrap', kioskV: 2 }, r => r.status === 401 && r.calls.length === 0),
   R('images', 'terminal bootstrap: a signed-in admin is not a terminal', { action: 'kiosk_bootstrap', kioskV: 2, kioskSiteId: SITE_UUID, ...own }, r => r.status === 401 && r.calls.every(c => !/get_kiosk_bootstrap/.test(c))),
   R('images', 'terminal bootstrap: site id is not query syntax', { action: 'kiosk_bootstrap', kioskV: 2, kioskSiteId: 'x&select=*' }, r => r.status === 401),

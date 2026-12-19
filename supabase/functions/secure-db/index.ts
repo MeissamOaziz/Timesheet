@@ -98,6 +98,60 @@ async function verifySite(siteId: string): Promise<boolean> {
   return Array.isArray(rows) && rows.length > 0;
 }
 
+// ── Tablet approval (WP1c, 2026-12-20) ─────────────────────────────────────────────────────────
+// Each tablet keeps a random secret and sent only its SHA-256 at check-in (kiosk_device_checkin, first claim wins).
+// Every kiosk request may carry deviceId + deviceSecret. A removed tablet, or one whose secret does not match, is
+// refused. On a site that requires approval (sites.require_device_token) only a tablet an owner or co-admin approved
+// on the Sites page gets through. A request with no credential at a site that does not require approval is served as
+// before, so pages cached before this change keep working until they reload.
+const DEVICE_ID_RE = /^[A-Za-z0-9_.:-]{8,64}$/;
+const DEVICE_SECRET_RE = /^[A-Za-z0-9_-]{32,128}$/;
+const DEVICE_GATE_TTL_MS = 60_000; // load budget: at most one lookup per tablet per minute per isolate
+const deviceGateCache = new Map<string, { at: number; v: unknown }>();
+async function deviceGateCached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = deviceGateCache.get(key);
+  if (hit && Date.now() - hit.at < DEVICE_GATE_TTL_MS) return hit.v as T;
+  const v = await load();
+  if (v !== null) {
+    if (deviceGateCache.size > 2000) deviceGateCache.clear();
+    deviceGateCache.set(key, { at: Date.now(), v });
+  }
+  return v;
+}
+async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(d), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+function sameHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+// null = allowed; otherwise the reason: 'device_removed' | 'device_not_approved' | 'unavailable'.
+async function kioskDeviceRefusal(siteId: string, deviceId: unknown, deviceSecret: unknown): Promise<string | null> {
+  const hasCred = typeof deviceId === 'string' && DEVICE_ID_RE.test(deviceId) &&
+    typeof deviceSecret === 'string' && DEVICE_SECRET_RE.test(deviceSecret);
+  const site = await deviceGateCached(`site:${siteId}`, async () => {
+    const r = await restJson(`sites?id=eq.${siteId}&select=require_device_token&limit=1`);
+    return r === null ? null : { required: !!r[0]?.require_device_token };
+  });
+  if (site === null) return 'unavailable';
+  if (!hasCred) return site.required ? 'device_not_approved' : null;
+  const hash = await sha256Hex(deviceSecret as string);
+  const dev = await deviceGateCached(`dev:${siteId}:${deviceId}`, async () => {
+    const r = await restJson(`kiosk_devices?site_id=eq.${siteId}&device_id=eq.${encodeURIComponent(deviceId as string)}&select=secret_hash,revoked,approved_at&limit=1`);
+    return r === null ? null : { row: r[0] ?? null };
+  });
+  if (dev === null) return 'unavailable';
+  const row = dev.row as { secret_hash: string | null; revoked: boolean; approved_at: string | null } | null;
+  if (!row) return site.required ? 'device_not_approved' : null; // not checked in yet
+  if (row.revoked) return 'device_removed';
+  if (row.secret_hash && !sameHex(row.secret_hash, hash)) return 'device_not_approved';
+  if (site.required && (!row.secret_hash || !row.approved_at)) return 'device_not_approved';
+  return null;
+}
+
 // Resolve the caller from an opaque session token (admin_sessions): returns their admin id,
 // primary admin id (the parent for co-admins/managers — the tenant owner), and role, or null
 // if the token is missing/expired or the admin isn't active/pending_invite. Token-only.
@@ -1804,7 +1858,11 @@ async function roleViolation(
       // Tablets register themselves through kiosk_device_checkin; the app only revokes or renames.
       if (method !== 'PATCH') return 'Forbidden';
       if (!keysIn(KIOSK_DEVICE_FIELDS)) return 'Forbidden: that field cannot be changed';
-      return isMgr ? await managerScopeViolation(table, method, rows, filter, caller) : null;
+      // Since 2026-12-20 tablets are approved and removed by owners and co-admins (kiosk_device_set); a removed
+      // tablet comes back only through "Allow again", which also clears its secret and approval.
+      if (isMgr) return 'Forbidden: only the owner or a co-admin can change tablets';
+      if (rows.some(r => r.revoked !== undefined && r.revoked !== true)) return 'Forbidden: use Allow again';
+      return null;
     case 'employee_portal':
       if (method === 'POST' || method === 'PATCH') {
         if (!keysIn(PORTAL_WRITE_FIELDS)) return 'Forbidden: that field cannot be changed';
@@ -2733,7 +2791,8 @@ Deno.serve(async (req: Request) => {
       sessionToken: string | null,
       kioskSiteId: string | null, action: string | null,
       pinProof: string | null, kioskStrict: boolean,
-      watchToken: unknown, hasSession: boolean;
+      watchToken: unknown, hasSession: boolean,
+      deviceId: unknown, deviceSecret: unknown;
   try {
     const p = await req.json();
     table        = p.table;
@@ -2745,6 +2804,8 @@ Deno.serve(async (req: Request) => {
     hasSession   = p.sessionToken !== undefined && p.sessionToken !== null;
     watchToken   = p.watchToken ?? null;
     kioskSiteId  = p.kioskSiteId  || null;
+    deviceId     = p.deviceId ?? null;
+    deviceSecret = p.deviceSecret ?? null;
     action       = p.action || null;
     pinProof     = typeof p.pinToken === 'string' ? p.pinToken : null;
     kioskStrict  = p.kioskV === 2 || Date.now() >= await kioskStrictFrom();
@@ -2771,6 +2832,11 @@ Deno.serve(async (req: Request) => {
     return errResp('Invalid filter', 400);
   }
   filter = sanitizeSelect(filter);
+  if (table === 'kiosk_devices') {
+    let plain = '';
+    try { plain = decodeURIComponent(filter); } catch { return errResp('Invalid filter', 400); }
+    if (/secret_hash/i.test(plain) || /secret_hash/i.test(filter)) return errResp('Invalid filter', 400);
+  }
   // Identifiers that are interpolated into upstream URLs must be plain tokens, never query syntax.
   if (sessionToken !== null && (typeof sessionToken !== 'string' || !TOKEN_RE.test(sessionToken))) sessionToken = null;
   if (kioskSiteId !== null && (typeof kioskSiteId !== 'string' || !TOKEN_RE.test(kioskSiteId))) return errResp('Unauthorized', 401);
@@ -2787,6 +2853,16 @@ Deno.serve(async (req: Request) => {
   }
   // ...and the watch-only actions need a watch token (watch_signout is also the phone's, with its session).
   if (action !== null && WATCH_ACTIONS.has(action) && action !== 'watch_signout') return watchNo('Forbidden', 403);
+
+  // ── Tablet approval: every request that speaks for a kiosk site is checked here, before any route ─────────
+  if (kioskSiteId !== null) {
+    const why = await kioskDeviceRefusal(kioskSiteId, deviceId, deviceSecret);
+    if (why === 'unavailable') return errResp('The server is temporarily unavailable', 503);
+    if (why) {
+      logAudit(null, 'kiosk_device_refused', `site:${kioskSiteId}`, why, '');
+      return jsonResp({ ok: false, error: why, code: why }, 401);
+    }
+  }
 
   // ── Server-side actions (non-CRUD) ──────────────────────────────────────
   // Same shape as request_reset_code below, for the employee portal. Kept separate rather
@@ -2985,7 +3061,9 @@ Deno.serve(async (req: Request) => {
   // photo and logo urls in them are swapped for short-lived signed ones here, because the buckets are private.
   if (action === 'kiosk_bootstrap') {
     if (caller || !kioskSiteId || !UUID_RE.test(kioskSiteId)) return errResp('Unauthorized', 401);
-    const br = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_kiosk_bootstrap_v2`, {
+    // _kiosk_bootstrap_core is service-role only; the tablet was checked above (get_kiosk_bootstrap_v2, the anon
+    // fallback, refuses a site that requires approval).
+    const br = await fetch(`${SUPABASE_URL}/rest/v1/rpc/_kiosk_bootstrap_core`, {
       method: 'POST',
       headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_site_id: kioskSiteId }),
@@ -2997,6 +3075,34 @@ Deno.serve(async (req: Request) => {
       if (Array.isArray(boot.employees)) await signImageFields(boot.employees, 'photo_url');
     }
     return jsonResp(boot);
+  }
+
+  // Tablets on the Sites page: approve, remove, allow again. Owners and co-admins only (his decision, 2026-12-19).
+  if (action === 'kiosk_device_set') {
+    if (!caller) return errResp('Unauthorized', 401);
+    if (caller.role === 'manager') return errResp('Forbidden: only the owner or a co-admin can approve or remove tablets', 403);
+    const kb = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const op = kb.op;
+    const ids = Array.isArray(kb.ids) ? kb.ids : [];
+    if (!['approve', 'remove', 'restore'].includes(String(op))) return errResp('Invalid operation', 400);
+    if (!ids.length || ids.length > 50 || !ids.every((i) => typeof i === 'string' && UUID_RE.test(i))) return errResp('Invalid tablets', 400);
+    const cos = (await ownedCompanyIds(caller.primaryAdminId)).filter((c) => TOKEN_RE.test(c));
+    if (!cos.length) return errResp('Forbidden', 403);
+    const patch = op === 'approve' ? { approved_at: new Date().toISOString(), approved_by: caller.adminId }
+      : op === 'remove' ? { revoked: true, approved_at: null, approved_by: null }
+      // allowed again: the tablet claims its secret again at its next check-in and waits for approval
+      : { revoked: false, secret_hash: null, approved_at: null, approved_by: null };
+    const only = op === 'approve' ? '&revoked=eq.false' : op === 'restore' ? '&revoked=eq.true' : '';
+    const ur = await fetch(`${SUPABASE_URL}/rest/v1/kiosk_devices?id=in.(${(ids as string[]).map((i) => i.toLowerCase()).join(',')})&company_id=in.(${cos.join(',')})${only}`, {
+      method: 'PATCH',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify(patch),
+    });
+    if (!ur.ok) return errResp('Could not update the tablets', 502);
+    const changed = await ur.json().catch(() => []);
+    deviceGateCache.clear();
+    logAudit(caller.adminId, `kiosk_device_${op}`, 'kiosk_devices', 'PATCH', `n:${Array.isArray(changed) ? changed.length : 0}`);
+    return jsonResp({ ok: true, changed: Array.isArray(changed) ? changed.map((d: any) => d.id) : [] });
   }
 
   if (action === 'send_email') {
@@ -3467,6 +3573,9 @@ Deno.serve(async (req: Request) => {
     }
     if (table === 'employee_portal' && Array.isArray(data)) {
       data = stripPortalRows(data);
+    }
+    if (table === 'kiosk_devices' && Array.isArray(data)) {
+      data = data.map((d: any) => { if (d && typeof d === 'object') { const r = { ...d }; delete r.secret_hash; return r; } return d; });
     }
     // Employee photos and company logos live in private buckets: reads (and the rows a write sends back)
     // carry short-lived signed urls, never the bare storage address.
