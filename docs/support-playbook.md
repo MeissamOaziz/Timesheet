@@ -517,6 +517,26 @@ Cause: the plan was right on the server. The browser kept the plan it saved on t
 - On Starter, the plan and the Scheduling add-on are two separate purchases: Starter alone does not open the Schedule
   tab. Growth and Business include Scheduling (from 2026-11-26), so there is nothing extra to buy there.
 
+## Account on hold after a failed payment (billing link)
+
+Symptom: the owner cannot sign in, or a co-admin or manager says they see "The account owner needs to update billing".
+
+What happens: when a subscription payment fails, the owner's account is put on hold. The owner cannot sign in. Co-admins and managers who try to sign in see "The account owner needs to update billing". Kiosk tablets, the employee portal and the employee phone apps keep recording punches during the hold.
+
+How the owner fixes it:
+1. On the sign-in page, click "Account on hold after a failed payment?" (French: "Compte en pause après un paiement refusé?").
+2. Enter their email and click "Email me a billing link" (French: "M’envoyer un lien de facturation"). The page answers the same way for any address.
+3. The email goes only to the owner's address on file, and only when the account really is on hold for a failed payment.
+4. The link works once and for 30 minutes. It opens Stripe's secure page for the unpaid invoice, where the owner pays with another card. If there is no open invoice, it opens Stripe's "update payment method" page.
+5. Once the payment goes through, the account reopens by itself within a few minutes. The owner signs in as usual.
+
+Limits: 3 link requests an hour per address, and at most 5 billing emails a day per owner. A link that expired or was already used: ask for a new one from the sign-in page.
+
+- Only the account owner can fix billing. A co-admin should ask the owner.
+- If the owner gets no email, check spam first. Support cannot send the link for them.
+- Escalate to the owner of PunchClock if a payment went through but the account is still on hold after 15 minutes.
+- Help centre and FAQ entry: faq.q39 / faq.a39 (English and French).
+
 ## What managers can do with punches (owner switches, since 2026-12-16)
 
 Settings > **Managers and alerts** > "What managers can do" (owner and co-admins only), three switches, all on by
