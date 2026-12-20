@@ -676,13 +676,13 @@ async function handlePortal(body) {
 //                                 so a mail scanner that opens links does not use it up.
 // Eligible = an owner (no parent_admin_id), verified, status 'suspended', whose Stripe customer has a subscription
 // Stripe reports as past_due / unpaid / incomplete (a payment problem, not any other hold).
-// Limits (auth_attempts, counted before judging, fail closed): all requests 300 an hour, per IP 10 an hour, per
-// address 3 an hour (only counted once the IP is within its limit), at most 5 mails a day per owner (audit_log),
-// opens 20 an hour per IP. Each mail and each use is written to audit_log.
+// Limits (auth_attempts, counted before judging, fail closed), judged in this order: per IP 10 an hour, then all
+// requests 300 an hour, then per address 3 an hour; at most 5 mails a day per owner (audit_log); opens 20 an hour
+// per IP and 300 in all. Each mail and each use is written to audit_log.
 const BILLING_LINK_TTL_MS = 30 * 60 * 1000;
 const BILLING_RETURN_URL = "https://www.punchclock.ca/?billing=done";
 const BILLING_MIN_MS = 1200;
-const EMAIL_RE = /^[^\s@<>"'`\\]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+const EMAIL_RE = /^[^\s@<>"'`\\*%]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;   // no * or %: wildcards in ilike
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAYMENT_PROBLEM = new Set(["past_due", "unpaid", "incomplete"]);
 const HOUR = 60 * 60 * 1000;
@@ -730,7 +730,12 @@ async function readBillingToken(token: unknown): Promise<{ a: string; n: string 
 }
 // The address the platform's edge saw. cf-connecting-ip is set by the edge itself; the first x-forwarded-for hop
 // is only a fallback (a client can prepend to it), which is why every limit below also has a cap that needs no IP.
+let _ipHeadersLogged = false;
 function clientIp(req: Request): string {
+  if (!_ipHeadersLogged) {
+    _ipHeadersLogged = true;
+    console.log(`billing ip headers: ${["cf-connecting-ip", "x-real-ip", "x-forwarded-for"].filter((h) => req.headers.has(h)).join(",") || "none"}`);
+  }
   const v = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0]).trim();
   return /^[0-9A-Fa-f:.]{2,64}$/.test(v) ? v : "unknown";
 }
@@ -807,24 +812,31 @@ async function sendBillingLink(raw: string): Promise<void> {
   try {
     const owner = await eligibleOwner({ email: raw });
     if (!owner) return;
+    // At most 5 a day per owner: the row is written first, then counted (parallel requests cannot all pass, and a
+    // failed write sends nothing).
+    if (!(await auditBilling(owner.id, "billing_link_sent", {}))) return;
     const { count, error } = await supabase.from("audit_log").select("id", { count: "exact", head: true })
       .eq("admin_id", owner.id).eq("event", "billing_link_sent").gt("at", new Date(Date.now() - 24 * HOUR).toISOString());
-    if (error || typeof count !== "number" || count >= 5) return;
+    if (error || typeof count !== "number" || count > 5) return;
     const token = await signBillingToken(owner.id);
-    // The fragment (#) never reaches a server, a log or the offline cache.
+    // The fragment (#) never reaches a server or a log.
     const m = billingLinkMail(owner.lang, `https://www.punchclock.ca/#billing=${token}`);
-    if (await sendMail(owner.email, m.subject, m.html)) await auditBilling(owner.id, "billing_link_sent", {});   // address on file, never the one typed
+    if (!(await sendMail(owner.email, m.subject, m.html))) console.error("billing_link: mail not accepted");   // address on file, never the one typed
   } catch (e) { console.error("billing_link:", (e as Error).message); }
+}
+// Order of the limits: the IP first; only a request within its IP limit counts toward the global cap and then
+// toward the address. So one client can neither shut the door for everybody nor keep a real owner locked out.
+async function billingLimited(req: Request, prefix: string, ipMax: number, allMax: number, addr?: string): Promise<boolean> {
+  if (await overLimit(`${prefix}-ip:${clientIp(req)}`, ipMax, HOUR)) return true;
+  if (await overLimit(`${prefix}-all`, allMax, HOUR)) { console.warn(`${prefix}: global hourly cap reached`); return true; }
+  return addr ? await overLimit(`${prefix}:${addr}`, 3, HOUR) : false;
 }
 async function handleBillingLink(req: Request, body: any): Promise<Response> {
   const started = Date.now();
   const pad = async () => { const left = BILLING_MIN_MS - (Date.now() - started); if (left > 0) await new Promise((r) => setTimeout(r, left)); };
   const raw = typeof body?.email === "string" ? body.email.trim() : "";
   if (!raw || raw.length > 254 || !EMAIL_RE.test(raw)) { await pad(); return json({ error: "bad_request" }, 400); }
-  // The IP is judged before the address is counted, so a stranger's flood cannot keep a real owner locked out.
-  if (await overLimit("bl-all", 300, HOUR) || await overLimit(`bl-ip:${clientIp(req)}`, 10, HOUR) || await overLimit(`bl:${raw.toLowerCase()}`, 3, HOUR)) {
-    await pad(); return json({ error: "too_many" }, 429);
-  }
+  if (await billingLimited(req, "bl", 10, 300, raw.toLowerCase())) { await pad(); return json({ error: "too_many" }, 429); }
   // The lookup and the mail run after the answer, so every address is answered at the same moment.
   const work = sendBillingLink(raw);
   const rt = (globalThis as any).EdgeRuntime;
@@ -833,7 +845,7 @@ async function handleBillingLink(req: Request, body: any): Promise<Response> {
   return json({ ok: true });
 }
 async function handleBillingLinkOpen(req: Request, body: any): Promise<Response> {
-  if (await overLimit("blo-all", 300, HOUR) || await overLimit(`blo-ip:${clientIp(req)}`, 20, HOUR)) return json({ error: "too_many" }, 429);
+  if (await billingLimited(req, "blo", 20, 300)) return json({ error: "too_many" }, 429);
   const tok = await readBillingToken(body?.token);
   if (!tok) return json({ error: "expired" }, 410);
   // Single use. Check-then-write: two opens of the same link within one round trip could both pass; both would
@@ -841,25 +853,29 @@ async function handleBillingLinkOpen(req: Request, body: any): Promise<Response>
   const { data: used, error: usedErr } = await supabase.from("audit_log").select("id")
     .eq("event", "billing_link_used").eq("detail->>n", tok.n).limit(1);
   if (usedErr || (Array.isArray(used) && used.length)) return json({ error: "expired" }, 410);
-  if (!(await auditBilling(tok.a, "billing_link_used", { n: tok.n }))) return json({ error: "unavailable" }, 503);
   try {
+    // Read first, use up the link only once there is a page to give (a Stripe hiccup here leaves the link alive).
     const owner = await eligibleOwner({ id: tok.a });
     if (!owner) return json({ error: "expired" }, 410);   // paid meanwhile, no longer suspended, or not a payment hold
+    let url: string | null = null;
     if (owner.invoice) {
       const inv = await stripeGetQuick(`invoices/${owner.invoice}`);
       if (inv?.status === "open" && inv?.customer === owner.customer && typeof inv?.hosted_invoice_url === "string"
-          && /^https:\/\/invoice\.stripe\.com\//.test(inv.hosted_invoice_url)) {
-        return json({ url: inv.hosted_invoice_url });
-      }
+          && /^https:\/\/invoice\.stripe\.com\//.test(inv.hosted_invoice_url)) url = inv.hosted_invoice_url;
     }
-    const session = await stripePost("billing_portal/sessions", {
-      customer: owner.customer,
-      return_url: BILLING_RETURN_URL,
-      "flow_data[type]": "payment_method_update",
-      "flow_data[after_completion][type]": "redirect",
-      "flow_data[after_completion][redirect][return_url]": BILLING_RETURN_URL,
-    });
-    return json({ url: session.url });
+    if (!(await auditBilling(tok.a, "billing_link_used", { n: tok.n }))) return json({ error: "unavailable" }, 503);
+    if (!url) {
+      // No open invoice to show: the portal, opened on its "update payment method" flow only.
+      const session = await stripePost("billing_portal/sessions", {
+        customer: owner.customer,
+        return_url: BILLING_RETURN_URL,
+        "flow_data[type]": "payment_method_update",
+        "flow_data[after_completion][type]": "redirect",
+        "flow_data[after_completion][redirect][return_url]": BILLING_RETURN_URL,
+      });
+      url = session.url;
+    }
+    return json({ url });
   } catch (e) {
     console.error("billing_link_open:", (e as Error).message);
     return json({ error: "unavailable" }, 503);

@@ -218,8 +218,10 @@ ok('...no billing page is opened at this step', portalCalls(r).length === 0 && !
 ok('the mails are written to audit_log', sentTo(LATE) === 2);
 r = await call('billing_link', { email: 'mixed.case@acme.test' }, ip());
 ok('an address stored in mixed case is found from lower case', r.mail.length === 1 && JSON.stringify(r.mail[0].to) === '["Mixed.Case@Acme.test"]');
-r = await call('billing_link', { email: 'late%@acme.test' }, ip());
-ok('a % in the address is matched literally, not as a wildcard', r.status === 200 && r.mail.length === 0);
+for (const wild of ['late%@acme.test', '*@acme.test', 'l*te@acme.test', '%@acme.test']) {
+  r = await call('billing_link', { email: wild }, ip());
+  ok(`a wildcard address (${wild}) is refused before any lookup, nothing sent`, r.status === 400 && r.mail.length === 0);
+}
 const tok = linkOf(mail);
 r = await call('billing_link_open', { token: tok, returnUrl: 'https://evil.example' }, ip());
 ok('opening the link: the hosted page of the unpaid invoice, nothing else', r.status === 200 && r.json?.url === 'https://invoice.stripe.com/i/acct_x/test_late' && portalCalls(r).length === 0);
@@ -260,10 +262,13 @@ for (const [who, id] of [['an owner who is active again (paid meanwhile)', 'aaaa
   r = await call('billing_link_open', { token: await mint(id) }, ip());
   ok(`a valid link for ${who}: refused`, r.status === 410 && portalCalls(r).length === 0);
 }
+const keep = await mint(LATE);
 stripeListFails = true;
-r = await call('billing_link_open', { token: await mint(LATE) }, ip());
+r = await call('billing_link_open', { token: keep }, ip());
 stripeListFails = false;
 ok('Stripe failing at open: a plain 503, no Stripe text, nothing opened', r.status === 503 && r.json?.error === 'unavailable' && portalCalls(r).length === 0);
+r = await call('billing_link_open', { token: keep }, ip());
+ok('...and the link was not used up: it works once Stripe answers', r.status === 200 && /invoice\.stripe\.com/.test(r.json?.url || ''));
 // limits: exact counts
 tables.audit_log = tables.audit_log.filter(x => x.event !== 'billing_link_sent');
 for (const e of ['quota@acme.test']) tables.admins.push({ id: 'aaaaaaaa-0000-4000-8000-000000000007', email: e, lang: 'en', verified: true, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_LATE' });
@@ -271,11 +276,19 @@ const sent = [];
 for (let i = 0; i < 4; i++) sent.push(await call('billing_link', { email: 'quota@acme.test' }, ip()));
 ok('requests 1 to 3 for one address within the hour each send a mail', sent.slice(0, 3).every(x => x.status === 200 && x.mail.length === 1));
 ok('the 4th is refused, nothing sent', sent[3].status === 429 && sent[3].mail.length === 0);
+const allCount = (k) => tables.auth_attempts.filter(x => x.key === k).length;
+const allBefore = allCount('bl-all');
 const oneIp = { 'cf-connecting-ip': '192.0.2.99' };
 const fromIp = [];
 for (let i = 0; i < 11; i++) fromIp.push(await call('billing_link', { email: `x${i}@nowhere.test` }, oneIp));
 ok('10 requests from one IP within the hour are answered, the 11th is refused', fromIp.slice(0, 10).every(x => x.status === 200) && fromIp[10].status === 429);
 ok('...and the refused one did not count against that address', !tables.auth_attempts.some(x => x.key === 'bl:x10@nowhere.test'));
+ok('...nor toward the global cap (one client cannot shut the door for everybody)', allCount('bl-all') - allBefore === 10);
+const filler = Array.from({ length: 300 }, () => ({ key: 'bl-all', at: new Date().toISOString() }));
+tables.auth_attempts.push(...filler);
+r = await call('billing_link', { email: 'late@acme.test' }, ip());
+ok('300 requests an hour from many places: the door closes for the hour (fails closed)', r.status === 429 && r.mail.length === 0);
+tables.auth_attempts = tables.auth_attempts.filter(x => !filler.includes(x));
 const spoof = { 'cf-connecting-ip': '192.0.2.99', 'x-forwarded-for': '10.9.9.9' };
 r = await call('billing_link', { email: 'y@nowhere.test' }, spoof);
 ok('a forged x-forwarded-for does not escape the per-IP limit', r.status === 429);
@@ -284,10 +297,12 @@ tables.auth_attempts = tables.auth_attempts.filter(x => !x.key.startsWith('bl:')
 for (let i = 0; i < 2; i++) await call('billing_link', { email: 'quota@acme.test' }, ip());
 tables.auth_attempts = tables.auth_attempts.filter(x => !x.key.startsWith('bl:'));
 r = await call('billing_link', { email: 'quota@acme.test' }, ip());
-ok('at most 5 mails a day to one owner', sentTo('aaaaaaaa-0000-4000-8000-000000000007') === 5 && r.status === 200 && r.mail.length === 0);
+ok('at most 5 mails a day to one owner (the 6th is counted, not sent)', sentTo('aaaaaaaa-0000-4000-8000-000000000007') === 6 && r.status === 200 && r.mail.length === 0);
+const bloBefore = tables.auth_attempts.filter(x => x.key === 'blo-all').length;
 const opens = [];
 for (let i = 0; i < 21; i++) opens.push(await call('billing_link_open', { token: 'x' }, { 'cf-connecting-ip': '192.0.2.200' }));
 ok('20 opens from one IP within the hour are judged, the 21st is refused', opens.slice(0, 20).every(x => x.status === 410) && opens[20].status === 429);
+ok('...and only the 20 judged ones count toward the global open cap', tables.auth_attempts.filter(x => x.key === 'blo-all').length - bloBefore === 20);
 console.log('\n── test email ──');
 r = await call('test_payment_email', {});
 ok('anonymous caller cannot make us mail the owner', r.status === 401 && r.mail.length === 0);

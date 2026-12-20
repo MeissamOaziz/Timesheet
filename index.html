@@ -19506,10 +19506,11 @@ async function init(){
   }
 
   // Billing link for an owner on hold after a failed payment (see showBillingLinkForm). Single use, 30 minutes.
+  const _billingLanding = /^#billing=/.test(window.location.hash||'') || _kqp.has('billing');
   {
     const _bh = /^#billing=([A-Za-z0-9_.-]{1,520})$/.exec(window.location.hash||'');
     if(_bh || _kqp.has('billing')){
-      const _bt = _bh ? _bh[1] : _kqp.get('billing');
+      const _bt = _bh ? _bh[1] : (_kqp.get('billing')==='done' ? 'done' : '');   // a token is only ever read from the fragment
       window.history.replaceState({},'',window.location.pathname);
       openBillingLink(_bt);
     }
@@ -19525,7 +19526,7 @@ async function init(){
     window.history.replaceState({},'',window.location.pathname);
     kioskSiteId = null;
     showToast("Cet appareil n'est plus configuré comme kiosque. / This device is no longer set up as a kiosk.",'success');
-  } else if(!kioskSiteId && !_kqp.has('survey') && !_kqp.has('invite') && !_kqp.has('billing')){
+  } else if(!kioskSiteId && !_kqp.has('survey') && !_kqp.has('invite') && !_billingLanding){
     // Only auto-return to a saved kiosk when the URL has NO explicit deep-link — a ?survey= or
     // ?invite= link must take priority over the passive saved-kiosk redirect.
     try { kioskSiteId = localStorage.getItem('pc_kiosk_device') || null; } catch(_){}
