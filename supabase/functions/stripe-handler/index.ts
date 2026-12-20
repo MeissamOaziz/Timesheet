@@ -659,6 +659,164 @@ async function handlePortal(body) {
     url: session.url
   });
 }
+// ── Billing link for an owner suspended for non-payment (audit E-09) ─────────────────────────────────────
+// A suspended account cannot sign in (mint_admin_session and verify_admin_login refuse it), and that stays so:
+// this door never issues a session and never touches the password, two-step or login throttle. Instead the owner
+// asks for a link by email; the link opens Stripe's billing page once, within 30 minutes, for that one customer.
+// Proof of identity = the mailbox on file (the same proof as a password reset, and as Stripe's own portal login).
+//  * billing_link       {email, lang?}  always answers {ok:true} after the same minimum time, whether or not the
+//                                        address belongs to an eligible owner, so it reveals nothing.
+//  * billing_link_open  {token}         a signed, expiring, single-use token -> {url} of a Stripe portal session.
+// Eligible = an owner (no parent_admin_id), verified, status 'suspended', with a Stripe customer that has a
+// subscription Stripe itself reports as past_due / unpaid / incomplete (a payment problem, not any other hold).
+// Rate limits use auth_attempts (insert first, then count): per address 3 an hour, per IP 10 an hour (request) and
+// 20 an hour (open). Each mail and each use is written to audit_log.
+const BILLING_LINK_TTL_MS = 30 * 60 * 1000;
+const BILLING_RETURN_URL = "https://www.punchclock.ca/?billing=done";
+const BILLING_MIN_MS = 1200;
+const EMAIL_RE = /^[^\s@<>"'`\\]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAYMENT_PROBLEM = new Set(["past_due", "unpaid", "incomplete"]);
+function b64uEnc(bytes: Uint8Array): string {
+  let s = ""; for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64uDec(s: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9_-]{1,400}$/.test(s)) return null;
+  try {
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  } catch (_e) { return null; }
+}
+// The signing key is derived from the service key, which only this server holds; a separate label keeps it from
+// ever equalling a key used for anything else.
+let _billingKey: CryptoKey | null = null;
+async function billingKey(): Promise<CryptoKey> {
+  if (_billingKey) return _billingKey;
+  if (!SUPABASE_SERVICE_KEY) throw new Error("not configured");
+  const raw = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("punchclock-billing-link-v1:" + SUPABASE_SERVICE_KEY)));
+  _billingKey = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  return _billingKey;
+}
+async function signBillingToken(adminId: string): Promise<string> {
+  const nonce = b64uEnc(crypto.getRandomValues(new Uint8Array(16)));
+  const body = b64uEnc(new TextEncoder().encode(JSON.stringify({ a: adminId, e: Date.now() + BILLING_LINK_TTL_MS, n: nonce })));
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await billingKey(), new TextEncoder().encode("bl1." + body)));
+  return `${body}.${b64uEnc(sig)}`;
+}
+async function readBillingToken(token: unknown): Promise<{ a: string; n: string } | null> {
+  if (typeof token !== "string" || token.length > 500) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const body = b64uDec(parts[0]), sig = b64uDec(parts[1]);
+  if (!body || !sig) return null;
+  // crypto.subtle.verify compares in constant time
+  const good = await crypto.subtle.verify("HMAC", await billingKey(), sig, new TextEncoder().encode("bl1." + parts[0]));
+  if (!good) return null;
+  let p: any = null;
+  try { p = JSON.parse(new TextDecoder().decode(body)); } catch (_e) { return null; }
+  if (!p || typeof p.a !== "string" || !UUID_RE.test(p.a) || typeof p.n !== "string" || !/^[A-Za-z0-9_-]{16,40}$/.test(p.n)) return null;
+  if (typeof p.e !== "number" || !(p.e > Date.now()) || p.e > Date.now() + BILLING_LINK_TTL_MS + 60_000) return null;
+  return { a: p.a, n: p.n };
+}
+function clientIp(req: Request): string {
+  const v = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  return /^[0-9A-Fa-f:.]{2,64}$/.test(v) ? v : "unknown";
+}
+// Counts the request first, then judges it, so parallel bursts cannot slip past. Fails closed.
+async function overLimit(key: string, max: number, windowMs: number): Promise<boolean> {
+  try {
+    const k = key.slice(0, 200);
+    const ins = await supabase.from("auth_attempts").insert({ key: k });
+    if (ins?.error) return true;
+    const { count, error } = await supabase.from("auth_attempts").select("key", { count: "exact", head: true })
+      .eq("key", k).gt("at", new Date(Date.now() - windowMs).toISOString());
+    if (error || typeof count !== "number") return true;
+    return count > max;
+  } catch (_e) { return true; }
+}
+async function auditBilling(adminId: string | null, event: string, detail: Record<string, unknown>): Promise<boolean> {
+  try { const r = await supabase.from("audit_log").insert({ admin_id: adminId, event, detail }); return !r?.error; }
+  catch (_e) { return false; }
+}
+type BillingOwner = { id: string; email: string; lang: string; customer: string };
+async function eligibleOwner(by: { email?: string; id?: string }): Promise<BillingOwner | null> {
+  let q = supabase.from("admins").select("id, email, lang, verified, status, parent_admin_id, stripe_customer_id");
+  q = by.id ? q.eq("id", by.id) : q.in("email", Array.from(new Set([by.email as string, (by.email as string).toLowerCase()])));
+  const { data, error } = await q.is("parent_admin_id", null).eq("status", "suspended").eq("verified", true).limit(2);
+  if (error || !Array.isArray(data) || data.length !== 1) return null;
+  const a = data[0];
+  if (typeof a.stripe_customer_id !== "string" || !/^cus_[A-Za-z0-9]+$/.test(a.stripe_customer_id)) return null;
+  const subs = await stripeGet(`subscriptions?customer=${a.stripe_customer_id}&status=all&limit=20`);
+  if (!(subs?.data || []).some((s: any) => PAYMENT_PROBLEM.has(String(s?.status)))) return null;
+  return { id: String(a.id), email: String(a.email), lang: a.lang === "fr" ? "fr" : "en", customer: a.stripe_customer_id };
+}
+function billingLinkMail(lang: string, link: string): { subject: string; html: string } {
+  const fr = lang === "fr";
+  const t = fr
+    ? { subject: "Mettre à jour votre paiement PunchClock Crew", title: "Votre compte est en pause",
+        p1: "Le dernier paiement de votre abonnement PunchClock Crew n’a pas été accepté, alors le compte est en pause. Vos tablettes et les applications des employés continuent d’enregistrer les heures.",
+        btn: "Mettre à jour le moyen de paiement",
+        p2: "Ce lien fonctionne une seule fois, pendant 30 minutes. Une fois le paiement accepté, le compte rouvre de lui-même en quelques minutes.",
+        p3: "Vous n’avez rien demandé ? Ignorez ce courriel, rien ne change." }
+    : { subject: "Update your PunchClock Crew payment", title: "Your account is on hold",
+        p1: "The last payment for your PunchClock Crew subscription did not go through, so the account is on hold. Your tablets and employee apps keep recording hours.",
+        btn: "Update payment method",
+        p2: "This link works once, for 30 minutes. Once the payment goes through, the account reopens by itself within a few minutes.",
+        p3: "Didn’t ask for this? Ignore this email; nothing changes." };
+  const href = escHtml(link).replace(/"/g, "&quot;");
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:28px 16px"><tr><td align="center">
+<table width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#fff;border-radius:14px;overflow:hidden">
+  <tr><td style="padding:22px 28px;border-bottom:1px solid #e2e8f0"><img src="https://www.punchclock.ca/icon-192.png" width="28" height="28" alt="" style="vertical-align:middle"> <span style="font-size:16px;font-weight:700;color:#1e293b;vertical-align:middle">PunchClock Crew</span></td></tr>
+  <tr><td style="padding:22px 28px;font-size:14px;line-height:1.55;color:#1e293b">
+    <div style="font-size:18px;font-weight:700;margin-bottom:10px">${escHtml(t.title)}</div>
+    <p style="margin:0 0 18px">${escHtml(t.p1)}</p>
+    <p style="margin:0 0 18px"><a href="${href}" style="display:inline-block;background:#22c55e;color:#fff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:8px">${escHtml(t.btn)}</a></p>
+    <p style="margin:0 0 10px;color:#475569;font-size:13px">${escHtml(t.p2)}</p>
+    <p style="margin:0;color:#64748b;font-size:12px">${escHtml(t.p3)}</p>
+  </td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: t.subject, html };
+}
+async function handleBillingLink(req: Request, body: any): Promise<Response> {
+  const started = Date.now();
+  const pad = async () => { const left = BILLING_MIN_MS - (Date.now() - started); if (left > 0) await new Promise((r) => setTimeout(r, left)); };
+  const raw = typeof body?.email === "string" ? body.email.trim() : "";
+  if (!raw || raw.length > 254 || !EMAIL_RE.test(raw)) { await pad(); return json({ error: "bad_request" }, 400); }
+  const ipOver = await overLimit(`bl-ip:${clientIp(req)}`, 10, 60 * 60 * 1000);
+  const mailOver = await overLimit(`bl:${raw.toLowerCase()}`, 3, 60 * 60 * 1000);
+  if (ipOver || mailOver) { await pad(); return json({ error: "too_many" }, 429); }
+  try {
+    const owner = await eligibleOwner({ email: raw });
+    if (owner) {
+      const token = await signBillingToken(owner.id);
+      const m = billingLinkMail(owner.lang, `https://www.punchclock.ca/?billing=${token}`);
+      await sendMail(owner.email, m.subject, m.html);   // the address on file, never the one typed
+      await auditBilling(owner.id, "billing_link_sent", {});
+    }
+  } catch (e) { console.error("billing_link:", (e as Error).message); }
+  await pad();
+  return json({ ok: true });
+}
+async function handleBillingLinkOpen(req: Request, body: any): Promise<Response> {
+  if (await overLimit(`blo-ip:${clientIp(req)}`, 20, 60 * 60 * 1000)) return json({ error: "too_many" }, 429);
+  const tok = await readBillingToken(body?.token);
+  if (!tok) return json({ error: "expired" }, 410);
+  const { data: used, error: usedErr } = await supabase.from("audit_log").select("id")
+    .eq("event", "billing_link_used").eq("detail->>n", tok.n).limit(1);
+  if (usedErr || (Array.isArray(used) && used.length)) return json({ error: "expired" }, 410);
+  if (!(await auditBilling(tok.a, "billing_link_used", { n: tok.n }))) return json({ error: "unavailable" }, 503);
+  try {
+    const owner = await eligibleOwner({ id: tok.a });
+    if (!owner) return json({ error: "expired" }, 410);   // paid meanwhile, no longer suspended, or not a payment hold
+    const session = await stripePost("billing_portal/sessions", { customer: owner.customer, return_url: BILLING_RETURN_URL });
+    return json({ url: session.url });
+  } catch (e) {
+    console.error("billing_link_open:", (e as Error).message);
+    return json({ error: "unavailable" }, 503);
+  }
+}
 // ── Webhook signature verification (pure Web Crypto, no SDK) ─────────────────
 async function verifyWebhookSignature(payload: Uint8Array, sigHeader: string, secret: string): Promise<{valid: boolean; reason: string}> {
   try {
@@ -853,7 +1011,9 @@ serve(async (req)=>{
     "portal",
     "webhook",
     "test_payment_email",
-    "referral_reconcile"
+    "referral_reconcile",
+    "billing_link",
+    "billing_link_open"
   ];
   const action = knownActions.includes(lastSegment) ? lastSegment : url.searchParams.get("action") ?? null;
   if (action === "webhook") return handleWebhook(req);
@@ -861,6 +1021,8 @@ serve(async (req)=>{
     const body = await req.json().catch(() => ({}));
     if (action === "checkout") return handleCheckout(body);
     if (action === "portal") return handlePortal(body);
+    if (action === "billing_link") return handleBillingLink(req, body);
+    if (action === "billing_link_open") return handleBillingLinkOpen(req, body);
     if (action === "test_payment_email") {
       // Server-to-server only: anyone else could otherwise make us mail the owner on demand.
       if (!bearerIsServiceKey(req)) return json({ error: "Unauthorized" }, 401);

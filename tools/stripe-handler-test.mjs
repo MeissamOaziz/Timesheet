@@ -30,17 +30,36 @@ const tables = {
     { id: 'a3', email: 'gone@acme.test', parent_admin_id: null, status: 'suspended', plan: 'free', stripe_customer_id: null },
     { id: 'u1', email: 'unpaid@acme.test', parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_U1' },
     { id: 'u2', email: 'removed@acme.test', parent_admin_id: 'u1', status: 'suspended', plan: 'starter', stripe_customer_id: null },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'late@acme.test', lang: 'fr', verified: true, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_LATE' },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000002', email: 'hold@acme.test', lang: 'en', verified: true, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_HOLD' },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'co-late@acme.test', lang: 'en', verified: true, parent_admin_id: 'aaaaaaaa-0000-4000-8000-000000000001', status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_LATE' },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000004', email: 'paid@acme.test', lang: 'en', verified: true, parent_admin_id: null, status: 'active', plan: 'starter', stripe_customer_id: 'cus_LATE' },
     { id: 'g1', email: 'growth@acme.test', parent_admin_id: null, status: 'active', plan: 'growth', stripe_customer_id: 'cus_G1', extra_seats: 0, scheduling_addon: false, stripe_subscription_id: 'sub_main' },
   ],
+  auth_attempts: [],
+  audit_log: [],
 };
 const updates = [];
+const field = (x, k) => { const m = /^(\w+)->>(\w+)$/.exec(k); return m ? (x[m[1]] ?? {})[m[2]] : x[k]; };
 const makeBuilder = (name) => {
-  const conds = []; let op = 'select', patch = null;
+  const conds = []; let op = 'select', patch = null, row = null;
+  const preds = [];
   const b = {
-    select() { return b; }, eq(k, v) { conds.push([k, v]); return b; }, is(k, v) { conds.push([k, v]); return b; },
-    update(p) { op = 'update'; patch = p; return b; }, upsert() { return b; }, insert() { return b; },
+    select() { return b; },
+    eq(k, v) { conds.push([k, v]); preds.push(x => field(x, k) === v); return b; },
+    is(k, v) { conds.push([k, v]); preds.push(x => (x[k] ?? null) === v); return b; },
+    in(k, arr) { preds.push(x => arr.includes(x[k])); return b; },
+    gt(k, v) { preds.push(x => x[k] > v); return b; },
+    limit() { return b; },
+    update(p) { op = 'update'; patch = p; return b; }, upsert() { return b; },
+    insert(r) { op = 'insert'; row = r; return b; },
     async maybeSingle() { const r = (tables[name] || []).filter(x => conds.every(([k, v]) => x[k] === v)); return { data: r[0] ?? null }; },
-    then(res) { if (op === 'update') updates.push({ name, patch, conds }); return Promise.resolve({ data: null }).then(res); },
+    then(res, rej) {
+      if (op === 'update') { updates.push({ name, patch, conds }); return Promise.resolve({ data: null }).then(res, rej); }
+      if (op === 'insert') { (tables[name] = tables[name] || []).push({ ...row, at: new Date().toISOString() }); return Promise.resolve({ data: null, error: null }).then(res, rej); }
+      const rows = (tables[name] || []).filter(x => preds.every(p => p(x)));
+      return Promise.resolve({ data: rows, count: rows.length, error: null }).then(res, rej);
+    },
   };
   return b;
 };
@@ -73,13 +92,15 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.startsWith('https://api.stripe.com/')) {
     const body = decodeURIComponent(String(init.body || ''));
     stripeCalls.push({ path: u.replace('https://api.stripe.com/v1/', ''), body, method: init.method || 'GET', idem: (init.headers || {})['Idempotency-Key'] });
+    if (u.includes('/v1/subscriptions?customer=cus_LATE&')) return new Response(JSON.stringify({ data: [{ id: 'sub_late', status: 'past_due', items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.includes('/v1/subscriptions?customer=cus_HOLD&')) return new Response(JSON.stringify({ data: [{ id: 'sub_hold', status: 'active', items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/v1/subscriptions?')) {
       if (stripeListFails) return new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500, headers: { 'content-type': 'application/json' } });
       return new Response(JSON.stringify(subList), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     return new Response(JSON.stringify({ id: 'cus_new', url: 'https://stripe.test/session' }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
-  if (u.includes('resend.com')) { mailCalls.push(u); return new Response('{}', { status: 200 }); }
+  if (u.includes('resend.com')) { mailCalls.push(JSON.parse(String(init.body || '{}'))); return new Response('{}', { status: 200 }); }
   return new Response('{}', { status: 200 });
 };
 await import(pathToFileURL(out).href + '?v=' + Date.now());
@@ -155,6 +176,79 @@ r = await call('checkout', { plan: 'growth', sessionToken: 'tokUnpaid' });
 ok('...but cannot start a checkout while suspended', r.status === 401 && r.stripe.length === 0);
 r = await call('portal', { sessionToken: 'tokRemovedCo' });
 ok('a removed (suspended) co-admin gets no portal', r.status === 401 && r.stripe.length === 0);
+
+console.log('\n── billing link for an owner on hold after a failed payment (E-09) ──');
+let ipN = 0;
+const ip = () => ({ 'x-forwarded-for': `203.0.113.${++ipN}` });
+const portalCalls = (x) => x.stripe.filter(c => c.path === 'billing_portal/sessions');
+const linkOf = (m) => { const h = /href="https:\/\/www\.punchclock\.ca\/\?billing=([A-Za-z0-9_.-]+)"/.exec(m?.html || ''); return h ? h[1] : null; };
+r = await call('billing_link', { email: 'not an email' }, ip());
+ok('a malformed address is refused, nothing sent', r.status === 400 && r.mail.length === 0);
+const t0 = Date.now();
+r = await call('billing_link', { email: 'nobody@acme.test' }, ip());
+const unknownMs = Date.now() - t0;
+ok('an unknown address: the same {ok:true}, nothing sent', r.status === 200 && JSON.stringify(r.json) === '{"ok":true}' && r.mail.length === 0);
+ok('...after the same minimum time (1.2 s)', unknownMs >= 1150);
+r = await call('billing_link', { email: 'owner@acme.test' }, ip());
+ok('an active owner: {ok:true}, nothing sent', r.status === 200 && r.json?.ok === true && r.mail.length === 0);
+r = await call('billing_link', { email: 'co-late@acme.test' }, ip());
+ok('a co-admin of the account on hold: nothing sent (only the owner fixes billing)', r.status === 200 && r.mail.length === 0);
+r = await call('billing_link', { email: 'hold@acme.test' }, ip());
+ok('an owner suspended for another reason (subscription healthy): nothing sent', r.status === 200 && r.mail.length === 0);
+r = await call('billing_link', { email: 'removed@acme.test' }, ip());
+ok('a removed co-admin: nothing sent', r.status === 200 && r.mail.length === 0);
+r = await call('billing_link', { email: '  LATE@acme.test ', returnUrl: 'https://evil.example' }, ip());
+const mail = r.mail[0];
+ok('the owner on hold: {ok:true}, exactly one mail', r.status === 200 && JSON.stringify(r.json) === '{"ok":true}' && r.mail.length === 1);
+ok('...sent to the address on file, not the one typed', mail && JSON.stringify(mail.to) === '["late@acme.test"]');
+ok('...in the owner\'s language (French)', mail && /paiement/.test(mail.subject));
+ok('...with a link on www.punchclock.ca', !!linkOf(mail));
+ok('...and no portal is opened at this step', portalCalls(r).length === 0);
+ok('the mail is written to audit_log', tables.audit_log.some(x => x.event === 'billing_link_sent' && x.admin_id === 'aaaaaaaa-0000-4000-8000-000000000001'));
+const tok = linkOf(mail);
+r = await call('billing_link_open', { token: tok, returnUrl: 'https://evil.example' }, ip());
+const pc = portalCalls(r)[0];
+ok('opening the link: the billing page of that customer', r.status === 200 && r.json?.url === 'https://stripe.test/session' && pc && pc.body.includes('customer=cus_LATE'));
+ok('...returning to our own fixed page, whatever the request says', pc && pc.body.includes('return_url=https://www.punchclock.ca/?billing=done') && !pc.body.includes('evil'));
+ok('...and no session of any kind is created', !tables.admin_sessions.some(x => x.admin_id === 'aaaaaaaa-0000-4000-8000-000000000001'));
+r = await call('billing_link_open', { token: tok }, ip());
+ok('the same link a second time: refused, no portal', r.status === 410 && portalCalls(r).length === 0);
+const [body0, sig0] = tok.split('.');
+const flip = (s) => s.slice(0, -2) + (s.slice(-2, -1) === 'A' ? 'B' : 'A') + s.slice(-1);
+r = await call('billing_link_open', { token: `${body0}.${flip(sig0)}` }, ip());
+ok('a tampered signature: refused', r.status === 410 && portalCalls(r).length === 0);
+const forgedBody = Buffer.from(JSON.stringify({ a: 'aaaaaaaa-0000-4000-8000-000000000002', e: Date.now() + 6e5, n: 'AAAAAAAAAAAAAAAAAAAAAA' })).toString('base64url');
+r = await call('billing_link_open', { token: `${forgedBody}.${sig0}` }, ip());
+ok('another account\'s id with a borrowed signature: refused', r.status === 410 && portalCalls(r).length === 0);
+for (const bad of ['', 'x', 'a.b.c', '.', 'a'.repeat(600), null, 42, { a: 1 }]) {
+  r = await call('billing_link_open', { token: bad }, ip());
+  ok(`junk token ${JSON.stringify(bad).slice(0, 20)}: refused`, r.status === 410 && portalCalls(r).length === 0);
+}
+// tokens signed with the real derivation, to test expiry and eligibility at open time
+const keyRaw = new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode('punchclock-billing-link-v1:svc-key')));
+const hk = await webcrypto.subtle.importKey('raw', keyRaw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+const mint = async (p) => { const bd = Buffer.from(JSON.stringify(p)).toString('base64url'); const sg = Buffer.from(await webcrypto.subtle.sign('HMAC', hk, new TextEncoder().encode('bl1.' + bd))).toString('base64url'); return `${bd}.${sg}`; };
+r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000001', e: Date.now() - 1000, n: 'BBBBBBBBBBBBBBBBBBBBBB' }) }, ip());
+ok('an expired link: refused', r.status === 410 && portalCalls(r).length === 0);
+r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000001', e: Date.now() + 864e5, n: 'CCCCCCCCCCCCCCCCCCCCCC' }) }, ip());
+ok('a link claiming a far-off expiry: refused', r.status === 410 && portalCalls(r).length === 0);
+r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000004', e: Date.now() + 6e5, n: 'DDDDDDDDDDDDDDDDDDDDDD' }) }, ip());
+ok('a valid link for an owner who is active again (paid meanwhile): refused', r.status === 410 && portalCalls(r).length === 0);
+r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000003', e: Date.now() + 6e5, n: 'EEEEEEEEEEEEEEEEEEEEEE' }) }, ip());
+ok('a valid link for a co-admin: refused', r.status === 410 && portalCalls(r).length === 0);
+r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000002', e: Date.now() + 6e5, n: 'FFFFFFFFFFFFFFFFFFFFFF' }) }, ip());
+ok('a valid link for an owner whose hold is not a payment problem: refused', r.status === 410 && portalCalls(r).length === 0);
+const late2 = { 'x-forwarded-for': '198.51.100.7' };
+for (let i = 0; i < 2; i++) await call('billing_link', { email: 'late@acme.test' }, { 'x-forwarded-for': `198.51.100.${10 + i}` });
+r = await call('billing_link', { email: 'Late@Acme.test' }, late2);
+ok('a 4th request for the same address within the hour: refused, nothing sent', r.status === 429 && r.mail.length === 0);
+const oneIp = { 'x-forwarded-for': '192.0.2.99' };
+let last = null;
+for (let i = 0; i < 11; i++) last = await call('billing_link', { email: `x${i}@nowhere.test` }, oneIp);
+ok('an 11th request from one address within the hour: refused', last.status === 429);
+let lastOpen = null;
+for (let i = 0; i < 21; i++) lastOpen = await call('billing_link_open', { token: 'x' }, { 'x-forwarded-for': '192.0.2.200' });
+ok('a 21st open from one address within the hour: refused', lastOpen.status === 429);
 
 console.log('\n── test email ──');
 r = await call('test_payment_email', {});

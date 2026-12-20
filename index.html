@@ -2804,6 +2804,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     <div class="emp-hint" style="margin:14px 0 18px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);font-size:13px;color:var(--text2);text-align:center;line-height:1.5"><span data-i18n="login.empHint">Employee? This is the admin sign-in.</span> <a href="employee.html" style="color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap" data-i18n="login.empLink">Open the employee portal &rarr;</a></div>
     <hr class="divider">
     <p style="text-align:center;color:var(--text2);font-size:13px"><span data-i18n="login.noAccount">No account?</span> <button class="link-btn" onclick="navigate('register')" data-i18n="login.register">Register</button></p>
+    <p style="text-align:center;margin-top:6px"><button class="link-btn" style="font-size:12px" onclick="showBillingLinkForm('loginMsg')" data-i18n="login.billingHold">Account on hold after a failed payment?</button></p>
   </div>
 </div>
 
@@ -8933,12 +8934,10 @@ async function doLogin(){
     const _tok=first.token||null; _minted=_tok;
     const dropTok=()=>{ if(_tok){ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:_tok})).catch(()=>{}); }catch(_){} } };
     const rows=_tok?await DB.rpc('verify_admin_login',{p_email:email,p_pass:pass}):[];
-    if(!rows||!rows.length){dropTok();showMsg('loginMsg',t('msg.invalidLogin')+'<div style="margin-top:6px;font-size:12px;opacity:.9">'+esc(t('msg.loginMaybeLocked'))+'</div><div style="margin-top:6px;font-size:12px;opacity:.9">'+t('login.empHint')+' <a href="employee.html" style="color:inherit;font-weight:600;text-decoration:underline">'+t('login.empLink')+'</a></div>','error');return;}
+    if(!rows||!rows.length){dropTok();showMsg('loginMsg',t('msg.invalidLogin')+'<div style="margin-top:6px;font-size:12px;opacity:.9">'+esc(t('msg.loginMaybeLocked'))+'</div><div style="margin-top:6px;font-size:12px;opacity:.9">'+t('login.empHint')+' <a href="employee.html" style="color:inherit;font-weight:600;text-decoration:underline">'+t('login.empLink')+'</a></div><div style="margin-top:6px;font-size:12px;opacity:.9"><a href="#" onclick="showBillingLinkForm(\'loginMsg\');return false" style="color:inherit;font-weight:600;text-decoration:underline">'+esc(t('login.billingHold'))+'</a></div>','error');return;}
     const admin=rows[0];
     if(admin.expires_at&&new Date(admin.expires_at)<new Date()){dropTok();showMsg('loginMsg','Your temporary access has expired.','error');return;}
-    // Check if suspended
-    // An owner suspended for non-payment may open the billing page and nothing else (E-09); a removed co-admin may not.
-    if(admin.status === 'suspended' && !admin.parent_admin_id && _tok){ showOwnerBillingOnly(_tok,'loginMsg'); _minted=null; return; }
+    // Check if suspended (an owner on hold for a failed payment uses the emailed billing link instead: showBillingLinkForm)
     if(admin.status === 'suspended'){dropTok();showMsg('loginMsg',t('msg.suspended'),'error');return;}
     if(admin.status === 'pending_invite'){
       // First login for co-admin — redirect to set password
@@ -9626,7 +9625,6 @@ async function providerEnter(token,adminId,msgId,opts){
   const rows=await _ownAdminRow(adminId,token);
   const full=rows&&rows[0];
   if(!full||full.id!==adminId){ drop(); showMsg(msgId,esc(t('msg.connError')),'error'); return false; }
-  if(full.status==='suspended' && !full.parent_admin_id){ showOwnerBillingOnly(token,msgId); return false; }
   if(full.status==='suspended'){ drop(); showMsg(msgId,esc(t('msg.suspended')),'error'); return false; }
   if(full.status&&full.status!=='active'){ drop(); showMsg(msgId,providerErrorText('account_not_ready'),'error'); return false; }
   Sess.clear();   // never leave an older session in the other store: Sess.get() would prefer it
@@ -10764,25 +10762,43 @@ function showUpgradePlans(){
   openModal('upgradePlansModal');
 }
 
-// The owner of an account suspended for non-payment signs in to one thing only: the Stripe billing page, to fix the
-// card (audit E-09). The session is not kept in Sess, so no other page or data loads; Sign out ends it.
-function showOwnerBillingOnly(token,msgId){
+// An owner whose account is on hold after a failed payment cannot sign in (audit E-09). They ask for a link by email
+// instead: stripe-handler billing_link mails a single-use, 30-minute link to the address on file, but only to an owner
+// whose Stripe subscription really is past due. The answer is the same for every address, so this reveals nothing.
+function showBillingLinkForm(msgId,email){
   const el=document.getElementById(msgId); if(!el) return;
-  el.innerHTML=`<div class="msg error">${esc(t('msg.ownerSuspended'))}<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">`
-    +`<button type="button" class="btn btn-primary" data-ob="go">${esc(t('btn.updateBilling'))}</button>`
-    +`<button type="button" class="btn" data-ob="out">${esc(t('btn.signOutPlain'))}</button></div></div>`;
-  const out=()=>{ try{ Promise.resolve(DB.rpc('admin_logout',{p_token:token})).catch(()=>{}); }catch(_){} el.innerHTML=''; };
-  el.querySelector('[data-ob="out"]').onclick=out;
-  el.querySelector('[data-ob="go"]').onclick=async(ev)=>{
-    const b=ev.currentTarget; b.disabled=true;
+  const pre=email||(document.getElementById('loginEmail')||{}).value||'';
+  el.innerHTML=`<div class="msg info">${esc(t('msg.billingLinkIntro'))}`
+    +`<input type="email" data-bl="email" autocomplete="email" maxlength="254" style="width:100%;margin-top:10px;padding:10px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);color:var(--text);font-family:inherit;font-size:14px" placeholder="admin@company.com">`
+    +`<button type="button" class="btn-primary" data-bl="go" style="margin-top:8px">${esc(t('btn.emailBillingLink'))}</button></div>`;
+  const inp=el.querySelector('[data-bl="email"]'); inp.value=String(pre).trim();
+  const go=el.querySelector('[data-bl="go"]');
+  const send=async()=>{
+    const addr=inp.value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)){ inp.focus(); return; }
+    go.disabled=true;
     try{
-      const res=await fetch(`${EDGE_URL}/portal`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY,'apikey':SUPA_KEY},
-        body:JSON.stringify({sessionToken:token,returnUrl:'https://www.punchclock.ca'})});
-      const data=await res.json().catch(()=>({}));
-      if(!res.ok||!data.url) throw new Error(data.error||'');
-      window.location.href=data.url;
-    }catch(e){ b.disabled=false; showToast(t('msg.ownerBillingPortalError'),'error'); }
+      const res=await fetch(`${EDGE_URL}/billing_link`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY,'apikey':SUPA_KEY},body:JSON.stringify({email:addr})});
+      if(res.status===429){ go.disabled=false; showMsg(msgId,esc(t('msg.billingLinkTooMany')),'error'); return; }
+      if(!res.ok) throw new Error(String(res.status));
+      showMsg(msgId,esc(t('msg.billingLinkSent')),'success');
+    }catch(_){ go.disabled=false; showToast(t('msg.connError'),'error'); }
   };
+  go.onclick=send;
+  inp.onkeydown=(e)=>{ if(e.key==='Enter') send(); };
+  if(!inp.value) inp.focus();
+}
+// The emailed link (?billing=<token>) lands here: the token is taken off the address bar at once, then traded once
+// for a Stripe billing page. ?billing=done is where Stripe sends the owner back.
+async function openBillingLink(token){
+  if(token==='done'){ showToast(t('msg.billingDone'),'success'); return; }
+  if(!/^[A-Za-z0-9_-]{1,400}\.[A-Za-z0-9_-]{1,100}$/.test(token||'')){ showToast(t('msg.billingLinkExpired'),'error'); return; }
+  try{
+    const res=await fetch(`${EDGE_URL}/billing_link_open`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY,'apikey':SUPA_KEY},body:JSON.stringify({token})});
+    const data=await res.json().catch(()=>({}));
+    if(res.ok&&typeof data.url==='string'&&/^https:\/\/billing\.stripe\.com\//.test(data.url)){ window.location.href=data.url; return; }
+    showToast(t(res.status===410?'msg.billingLinkExpired':'msg.ownerBillingPortalError'),'error');
+  }catch(_){ showToast(t('msg.ownerBillingPortalError'),'error'); }
 }
 
 async function openBillingPortal(){
@@ -19473,6 +19489,13 @@ async function init(){
       .catch(()=>showToast(t('unsub.bad')||'That unsubscribe link is no longer valid.','info'));
   }
 
+  // Billing link for an owner on hold after a failed payment (see showBillingLinkForm). Single use, 30 minutes.
+  if(_kqp.has('billing')){
+    const _bt = _kqp.get('billing');
+    window.history.replaceState({},'',window.location.pathname);
+    openBillingLink(_bt);
+  }
+
   let kioskSiteId = _kqp.get('kiosk');
   let kioskFromStorage = false;
   if(_kqp.has('nokiosk') || _kqp.has('exitkiosk')){
@@ -19483,7 +19506,7 @@ async function init(){
     window.history.replaceState({},'',window.location.pathname);
     kioskSiteId = null;
     showToast("Cet appareil n'est plus configuré comme kiosque. / This device is no longer set up as a kiosk.",'success');
-  } else if(!kioskSiteId && !_kqp.has('survey') && !_kqp.has('invite')){
+  } else if(!kioskSiteId && !_kqp.has('survey') && !_kqp.has('invite') && !_kqp.has('billing')){
     // Only auto-return to a saved kiosk when the URL has NO explicit deep-link — a ?survey= or
     // ?invite= link must take priority over the passive saved-kiosk redirect.
     try { kioskSiteId = localStorage.getItem('pc_kiosk_device') || null; } catch(_){}
@@ -22056,10 +22079,14 @@ en:{
 'msg.clockOutFirst':'Clock OUT first.','msg.errorSaving':'Error saving punch',
 'msg.invalidLogin':'Invalid credentials or account not verified.',
 'msg.suspended':'Your account has been suspended. Contact support.',
-'msg.ownerSuspended':'Your account is on hold because the last payment did not go through. Update your payment method to get back in. Your tablets and employee apps keep recording hours meanwhile.',
+'msg.billingLinkIntro':'If your account is on hold because the last payment did not go through, enter the account owner’s email. We’ll send a link to update the payment method. Your tablets and employee apps keep recording hours meanwhile.',
+'msg.billingLinkSent':'If that address belongs to an account on hold for a payment, a link is on its way. It works once, for 30 minutes. Check your spam folder too.',
+'msg.billingLinkTooMany':'Too many requests. Please wait an hour and try again, or contact support.',
+'msg.billingLinkExpired':'This billing link has expired or was already used. Ask for a new one from the sign-in page.',
+'msg.billingDone':'Thanks. Once the payment goes through, your account reopens within a few minutes. Then sign in as usual.',
+'login.billingHold':'Account on hold after a failed payment?','btn.emailBillingLink':'Email me a billing link',
 'msg.ownerBilling':'The account owner needs to update billing. Ask them to sign in and update the payment method.',
 'msg.ownerBillingPortalError':'The billing page could not be opened. Please try again, or contact support.',
-'btn.updateBilling':'Update payment method','btn.signOutPlain':'Sign out',
 'msg.connError':'Connection error',
 'msg.loginLocked':'Too many failed attempts. Please wait 15 minutes and try again, or use "Forgot password".','msg.shortPassword8':'Password must be at least 8 characters.',
 'msg.allRequired':'All fields required.','msg.shortPassword':'Password must be at least 8 characters.',
@@ -23344,10 +23371,14 @@ fr:{
 'msg.clockOutFirst':'Pointez SORTIE d\'abord.','msg.errorSaving':'Erreur lors de l\'enregistrement',
 'msg.invalidLogin':'Identifiants invalides ou compte non vérifié.',
 'msg.suspended':'Votre compte a été suspendu. Contactez le support.',
-'msg.ownerSuspended':'Votre compte est en pause parce que le dernier paiement n’a pas été accepté. Mettez à jour votre moyen de paiement pour y revenir. Vos tablettes et les applications des employés continuent d’enregistrer les heures entre-temps.',
+'msg.billingLinkIntro':'Si votre compte est en pause parce que le dernier paiement n’a pas été accepté, entrez le courriel du propriétaire du compte. Nous enverrons un lien pour mettre à jour le moyen de paiement. Vos tablettes et les applications des employés continuent d’enregistrer les heures entre-temps.',
+'msg.billingLinkSent':'Si cette adresse correspond à un compte en pause pour un paiement, un lien est en route. Il fonctionne une seule fois, pendant 30 minutes. Vérifiez aussi vos courriels indésirables.',
+'msg.billingLinkTooMany':'Trop de demandes. Attendez une heure et réessayez, ou contactez le support.',
+'msg.billingLinkExpired':'Ce lien de facturation est expiré ou a déjà servi. Demandez-en un nouveau à la page de connexion.',
+'msg.billingDone':'Merci. Une fois le paiement accepté, votre compte rouvre en quelques minutes. Connectez-vous ensuite comme d’habitude.',
+'login.billingHold':'Compte en pause après un paiement refusé?','btn.emailBillingLink':'M’envoyer un lien de facturation',
 'msg.ownerBilling':'Le propriétaire du compte doit mettre à jour la facturation. Demandez-lui de se connecter et de mettre à jour le moyen de paiement.',
 'msg.ownerBillingPortalError':'La page de facturation n’a pas pu s’ouvrir. Réessayez ou contactez le support.',
-'btn.updateBilling':'Mettre à jour le paiement','btn.signOutPlain':'Se déconnecter',
 'msg.connError':'Erreur de connexion',
 'msg.loginLocked':'Trop de tentatives échouées. Veuillez patienter 15 minutes puis réessayer, ou utiliser « Mot de passe oublié ».','msg.shortPassword8':'Le mot de passe doit contenir au moins 8 caractères.',
 'msg.allRequired':'Tous les champs sont requis.','msg.shortPassword':'Le mot de passe doit contenir au moins 8 caractères.',
