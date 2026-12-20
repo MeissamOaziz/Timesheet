@@ -786,12 +786,12 @@ function billingLinkMail(lang: string, link: string): { subject: string; html: s
     ? { subject: "Mettre à jour votre paiement PunchClock Crew", title: "Votre compte est en pause",
         p1: "Le dernier paiement de votre abonnement PunchClock Crew n’a pas été accepté, alors le compte est en pause. Vos tablettes et les applications des employés continuent d’enregistrer les heures.",
         btn: "Régler le paiement",
-        p2: "Ce lien fonctionne une seule fois, pendant 30 minutes. Une fois le paiement accepté, le compte rouvre de lui-même en quelques minutes.",
+        p2: "Ce lien fonctionne une seule fois, pendant 30 minutes. Une fois le paiement accepté, le compte rouvre de lui-même en quelques minutes. La carte utilisée servira aussi aux prochains renouvellements.",
         p3: "Vous n’avez rien demandé ? Ignorez ce courriel, rien ne change." }
     : { subject: "Update your PunchClock Crew payment", title: "Your account is on hold",
         p1: "The last payment for your PunchClock Crew subscription did not go through, so the account is on hold. Your tablets and employee apps keep recording hours.",
         btn: "Fix the payment",
-        p2: "This link works once, for 30 minutes. Once the payment goes through, the account reopens by itself within a few minutes.",
+        p2: "This link works once, for 30 minutes. Once the payment goes through, the account reopens by itself within a few minutes. The card you pay with is also used for the next renewals.",
         p3: "Didn’t ask for this? Ignore this email; nothing changes." };
   const href = escHtml(link).replace(/"/g, "&quot;");
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif">
@@ -879,6 +879,89 @@ async function handleBillingLinkOpen(req: Request, body: any): Promise<Response>
   } catch (e) {
     console.error("billing_link_open:", (e as Error).message);
     return json({ error: "unavailable" }, 503);
+  }
+}
+// ── An invoice paid by hand with another card: that card pays the next renewals too ──────────────────────────────
+// Each subscription keeps its own card (subscription.default_payment_method, set by Checkout), and Stripe charges it
+// before the customer's general card. When an owner on hold pays the overdue invoice with a new card (billing link,
+// hosted invoice page), Stripe leaves the old, declined card on the subscription, so next month fails again and the
+// account goes back on hold. Same rule as Stripe's own save_default_payment_method=on_subscription: when a
+// subscription's latest invoice was paid with a card other than the subscription's card, that card becomes the
+// subscription's card, and the customer's other running subscriptions (extra seats, the Scheduling add-on) that still
+// hold the replaced card move with it. Only a card already saved on the same customer is used; nothing is attached
+// or created. A subscription with no card of its own (it uses the customer's card) is left alone. Every Stripe call
+// has a timeout and the work runs after the webhook has answered. Never throws.
+const STRIPE_ID = (prefix: string) => new RegExp(`^${prefix}_[A-Za-z0-9]{6,64}$`);
+const CARD_SUB_LIVE = new Set(["active", "past_due", "unpaid", "trialing"]);
+async function stripePostQuick(path: string, params: Record<string, unknown>, idempotencyKey: string) {
+  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded", "Idempotency-Key": idempotencyKey },
+    body: flattenParams(params).join("&"), signal: AbortSignal.timeout(8000),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message || `Stripe error ${res.status}`);
+  return data;
+}
+async function adoptPayingCard(invoice: any): Promise<string> {
+  let differs = false;   // set once we know the invoice was paid with another card than the subscription's
+  try {
+    const invId = invoice?.id, cus = invoice?.customer;
+    const subId = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription;
+    if (typeof invId !== "string" || !STRIPE_ID("in").test(invId)) return "skip: no invoice id";
+    if (typeof cus !== "string" || !STRIPE_ID("cus").test(cus)) return "skip: no customer";
+    if (typeof subId !== "string" || !STRIPE_ID("sub").test(subId)) return "skip: not a subscription invoice";
+    if (invoice.status !== "paid" || !(Number(invoice.amount_paid) > 0)) return "skip: nothing paid";
+    const sub = await stripeGetQuick(`subscriptions/${subId}`);
+    if (sub?.customer !== cus) return "skip: subscription of another customer";
+    if (!CARD_SUB_LIVE.has(String(sub?.status))) return "skip: subscription " + sub?.status;
+    const latest = typeof sub?.latest_invoice === "string" ? sub.latest_invoice : sub?.latest_invoice?.id;
+    if (latest !== invId) return "skip: not the subscription's latest invoice";
+    const oldPm = sub?.default_payment_method;
+    if (typeof oldPm !== "string" || !STRIPE_ID("pm").test(oldPm)) return "skip: subscription uses the customer's card";
+    // Which payment settled this invoice (newer API: invoice payments; older: invoice.payment_intent)
+    let piId: unknown = typeof invoice.payment_intent === "string" ? invoice.payment_intent : undefined;
+    if (!piId) {
+      const pays = await stripeGetQuick(`invoice_payments?invoice=${invId}&limit=10`);
+      const paid = (pays?.data || []).find((p: any) => p?.status === "paid" && p?.payment?.type === "payment_intent");
+      piId = paid?.payment?.payment_intent;
+    }
+    if (typeof piId !== "string" || !STRIPE_ID("pi").test(piId)) return "skip: no card payment found";
+    const pi = await stripeGetQuick(`payment_intents/${piId}`);
+    if (pi?.status !== "succeeded" || pi?.customer !== cus) return "skip: payment not from this customer";
+    const pmId = pi?.payment_method;
+    if (typeof pmId !== "string" || !STRIPE_ID("pm").test(pmId)) return "skip: no payment method";
+    if (pmId === oldPm) return "skip: paid with the subscription's own card";
+    differs = true;
+    const pm = await stripeGetQuick(`payment_methods/${pmId}`);
+    if (pm?.customer !== cus) return "kept: the paying card is not saved on the customer";
+    await stripePostQuick(`subscriptions/${subId}`, { default_payment_method: pmId }, `adopt-card-${invId}-${pmId}`);
+    // The customer's other running subscriptions that still hold the replaced card move with it.
+    let moved = 0;
+    const all = await stripeGetQuick(`subscriptions?customer=${cus}&status=all&limit=100`);
+    for (const other of all?.data || []) {
+      if (other?.id === subId || other?.customer !== cus || !CARD_SUB_LIVE.has(String(other?.status))) continue;
+      if (other?.default_payment_method !== oldPm || typeof other?.id !== "string" || !STRIPE_ID("sub").test(other.id)) continue;
+      await stripePostQuick(`subscriptions/${other.id}`, { default_payment_method: pmId }, `adopt-card-${invId}-${pmId}-${other.id}`);
+      moved++;
+    }
+    return `card adopted (+${moved} other)`;
+  } catch (e) {
+    // Before the card is known to differ, a Stripe failure says nothing about the customer: log only, no alert.
+    return (differs ? "error: " : "unchecked: ") + (e as Error).message;
+  }
+}
+// The outcome is logged; when a card could not be moved the owner gets one short email, so a customer who will fail
+// again next month can be helped before it happens.
+async function adoptPayingCardAndReport(invoice: any): Promise<void> {
+  const r = await adoptPayingCard(invoice);
+  if (r.startsWith("skip:")) return;
+  if (r.startsWith("unchecked:")) { console.error(`invoice card: ${r}`); return; }
+  console.log(`invoice card: ${r}`);
+  if (r.startsWith("kept:") || r.startsWith("error:")) {
+    await sendOwnerEmail("Billing: next renewal may use the old card",
+      `<p>An invoice was paid by hand with another card, but that card could not be made the subscription's card (${escHtml(r)}).</p>` +
+      `<p>Customer ${escHtml(String(invoice?.customer ?? ""))}, invoice ${escHtml(String(invoice?.id ?? ""))}. Check the subscription's payment method in Stripe before the next renewal.</p>`);
   }
 }
 // ── Webhook signature verification (pure Web Crypto, no SDK) ─────────────────
@@ -1053,6 +1136,10 @@ async function handleWebhook(req: Request) {
         if (admin.plan && admin.plan !== "free") await deliverWaitingRewards(admin.id);
       } catch (e) { console.error("referral (payment) failed:", (e as Error).message); }
     }
+    // Runs after the answer when the runtime allows it (it reads Stripe a few times); awaited otherwise.
+    const cardWork = adoptPayingCardAndReport(invoice);
+    const rtw = (globalThis as any).EdgeRuntime;
+    if (rtw && typeof rtw.waitUntil === "function") rtw.waitUntil(cardWork); else await cardWork;
   }
 
   // Mark event as processed for idempotency

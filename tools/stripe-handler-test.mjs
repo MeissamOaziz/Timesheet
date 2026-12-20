@@ -90,12 +90,20 @@ const subList = { data: [
   { id: 'sub_mixed', status: 'active', cancel_at_period_end: false, items: { data: [{ price: { id: ADDON } }, { price: { id: SEAT } }] } },
 ] };
 let stripeListFails = false, stripeDelay = 0, invoiceStatus = 'open';
+// Exact Stripe paths answered from this table (the late-invoice card tests); null = Stripe answers an error.
+let stripeObjs = {};
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   if (u.startsWith('https://api.stripe.com/')) {
     const body = decodeURIComponent(String(init.body || ''));
     stripeCalls.push({ path: u.replace('https://api.stripe.com/v1/', ''), body, method: init.method || 'GET', idem: (init.headers || {})['Idempotency-Key'] });
     if (stripeDelay) await new Promise(r => setTimeout(r, stripeDelay));
+    const sp = u.replace('https://api.stripe.com/v1/', '');
+    if ((init.method || 'GET') === 'GET' && sp in stripeObjs) {
+      const o = stripeObjs[sp];
+      return o === null ? new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500, headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (stripeListFails && u.includes('/v1/subscriptions?')) return new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500, headers: { 'content-type': 'application/json' } });
     if (u.includes('/v1/subscriptions?customer=cus_LATE&')) return new Response(JSON.stringify({ data: [{ id: 'sub_late', status: 'past_due', latest_invoice: 'in_LATE1', items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/v1/subscriptions?customer=cus_NOINV&')) return new Response(JSON.stringify({ data: [{ id: 'sub_noinv', status: 'unpaid', latest_invoice: null, items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -356,5 +364,64 @@ ok('Stripe failing while ending the add-on never fails the webhook (no retry rep
 wh = await webhook('checkout.session.completed', { customer: 'cus_A1&status=all', subscription: 'sub_main', metadata: { adminId: 'a1', plan: 'growth' } });
 ok('a malformed customer id is never put in a Stripe URL', wh.status === 200 && !wh.stripe.some(c => c.path.startsWith('subscriptions')));
 
+
+console.log('\n── an invoice paid by hand with another card: that card pays the next renewals (2026-12-20) ──');
+const lateInv = (over = {}) => ({ id: 'in_LATE9X1', customer: 'cus_CARD1X1', status: 'paid', amount_paid: 7949, attempt_count: 1, billing_reason: 'subscription_cycle',
+  parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_CARD1X1' } }, lines: { data: [] }, ...over });
+const subMain = (over = {}) => ({ id: 'sub_CARD1X1', customer: 'cus_CARD1X1', status: 'past_due', latest_invoice: 'in_LATE9X1', default_payment_method: 'pm_OLDCARD1', ...over });
+const baseObjs = (over = {}) => ({
+  'subscriptions/sub_CARD1X1': subMain(),
+  'invoice_payments?invoice=in_LATE9X1&limit=10': { data: [{ status: 'paid', payment: { type: 'payment_intent', payment_intent: 'pi_PAID99' } }] },
+  'payment_intents/pi_PAID99': { id: 'pi_PAID99', status: 'succeeded', customer: 'cus_CARD1X1', payment_method: 'pm_NEWCARD1' },
+  'payment_methods/pm_NEWCARD1': { id: 'pm_NEWCARD1', customer: 'cus_CARD1X1' },
+  'subscriptions?customer=cus_CARD1X1&status=all&limit=100': { data: [
+    subMain(),
+    { id: 'sub_ADDON1X1', customer: 'cus_CARD1X1', status: 'active', default_payment_method: 'pm_OLDCARD1' },
+    { id: 'sub_SEAT1X1', customer: 'cus_CARD1X1', status: 'active', default_payment_method: 'pm_OTHERCARD' },
+    { id: 'sub_GONE1X1', customer: 'cus_CARD1X1', status: 'canceled', default_payment_method: 'pm_OLDCARD1' } ] },
+  ...over });
+const posts = (w) => w.stripe.filter(c => c.method === 'POST' && /^subscriptions\//.test(c.path));
+async function cardHook(inv, objs) { stripeObjs = objs; mailCalls.length = 0; const w = await webhook('invoice.payment_succeeded', inv); return { ...w, mail: [...mailCalls] }; }
+const alerted = (w) => w.mail.some(m => /next renewal may use the old card/.test(m.subject || ''));
+let cw = await cardHook(lateInv(), baseObjs());
+ok('paid from the link before any retry (attempt_count 1) with a new saved card: it becomes the subscription card',
+  cw.status === 200 && posts(cw).some(c => c.path === 'subscriptions/sub_CARD1X1' && c.body === 'default_payment_method=pm_NEWCARD1'));
+ok('...with an idempotency key', posts(cw).find(c => c.path === 'subscriptions/sub_CARD1X1')?.idem === 'adopt-card-in_LATE9X1-pm_NEWCARD1');
+ok('...the add-on that held the same old card moves too', posts(cw).some(c => c.path === 'subscriptions/sub_ADDON1X1' && c.body === 'default_payment_method=pm_NEWCARD1'));
+ok('...a subscription on a different card and an ended one are not touched', !posts(cw).some(c => /sub_SEAT1X1|sub_GONE1X1/.test(c.path)) && posts(cw).length === 2);
+ok('...no alert when it worked', !alerted(cw));
+cw = await cardHook(lateInv(), baseObjs({ 'payment_intents/pi_PAID99': { id: 'pi_PAID99', status: 'succeeded', customer: 'cus_CARD1X1', payment_method: 'pm_OLDCARD1' } }));
+ok('a normal renewal charged to the subscription card: no write, no alert', cw.status === 200 && posts(cw).length === 0 && !alerted(cw));
+cw = await cardHook(lateInv(), baseObjs({ 'subscriptions/sub_CARD1X1': subMain({ default_payment_method: null }) }));
+ok('a subscription without a card of its own is left alone', posts(cw).length === 0 && !cw.stripe.some(c => /payment_intents/.test(c.path)));
+cw = await cardHook(lateInv(), baseObjs({ 'subscriptions/sub_CARD1X1': subMain({ latest_invoice: 'in_NEWER9X1' }) }));
+ok('a replay of an older invoice never overwrites a card chosen since', posts(cw).length === 0);
+cw = await cardHook(lateInv(), baseObjs({ 'payment_methods/pm_NEWCARD1': { id: 'pm_NEWCARD1', customer: null } }));
+ok('a card not saved on the customer is never attached or set...', posts(cw).length === 0 && !cw.stripe.some(c => c.method === 'POST'));
+ok('...and the owner gets one alert to follow up', alerted(cw) && cw.mail.length === 1 && cw.mail[0].to?.length === 1);
+cw = await cardHook(lateInv(), baseObjs({ 'payment_methods/pm_NEWCARD1': { id: 'pm_NEWCARD1', customer: 'cus_OTHER1X' } }));
+ok("another customer's card is never set", posts(cw).length === 0);
+cw = await cardHook(lateInv(), baseObjs({ 'payment_intents/pi_PAID99': { id: 'pi_PAID99', status: 'succeeded', customer: 'cus_OTHER1X', payment_method: 'pm_NEWCARD1' } }));
+ok('a payment from another customer is ignored', posts(cw).length === 0);
+cw = await cardHook(lateInv(), baseObjs({ 'subscriptions/sub_CARD1X1': subMain({ customer: 'cus_OTHER1X' }) }));
+ok("another customer's subscription is never changed", posts(cw).length === 0);
+cw = await cardHook(lateInv(), baseObjs({ 'subscriptions/sub_CARD1X1': subMain({ status: 'canceled' }) }));
+ok('an ended subscription is left alone', posts(cw).length === 0);
+cw = await cardHook(lateInv(), baseObjs({ 'invoice_payments?invoice=in_LATE9X1&limit=10': null }));
+ok('Stripe failing before the card is known: 200, nothing changed, no false alarm to the owner', cw.status === 200 && posts(cw).length === 0 && !alerted(cw));
+cw = await cardHook(lateInv(), baseObjs({ 'payment_methods/pm_NEWCARD1': null }));
+ok('Stripe failing after another card is known to have paid: the owner is alerted', cw.status === 200 && posts(cw).length === 0 && alerted(cw));
+cw = await cardHook(lateInv({ status: 'open' }), baseObjs());
+ok('an invoice that is not paid is ignored', posts(cw).length === 0 && !cw.stripe.some(c => /subscriptions\/sub_CARD1X1/.test(c.path)));
+cw = await cardHook(lateInv({ amount_paid: 0 }), baseObjs());
+ok('a zero invoice (nothing charged) is ignored', posts(cw).length === 0);
+cw = await cardHook(lateInv({ parent: { subscription_details: { subscription: 'sub_CARD1X1&default_payment_method=pm_X' } } }), baseObjs());
+ok('a malformed subscription id is refused before any call', !cw.stripe.some(c => /sub_CARD1X1|payment_intents|invoice_payments/.test(c.path)));
+cw = await cardHook(lateInv({ id: 'in_LATE9X1/../../customers' }), baseObjs());
+ok('a malformed invoice id is refused before any call', !cw.stripe.some(c => /invoice_payments|customers|subscriptions\/sub_CARD/.test(c.path)));
+{ const o = baseObjs(); delete o['invoice_payments?invoice=in_LATE9X1&limit=10'];
+  cw = await cardHook(lateInv({ parent: null, subscription: 'sub_CARD1X1', payment_intent: 'pi_PAID99' }), o); }
+ok('older invoice format (subscription and payment_intent on the invoice) works too', posts(cw).some(c => c.path === 'subscriptions/sub_CARD1X1') && !cw.stripe.some(c => /invoice_payments/.test(c.path)));
+stripeObjs = {};
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

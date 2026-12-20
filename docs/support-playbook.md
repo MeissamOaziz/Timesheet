@@ -527,7 +527,7 @@ How the owner fixes it:
 1. On the sign-in page, click "Account on hold after a failed payment?" (French: "Compte en pause après un paiement refusé?").
 2. Enter their email and click "Email me a billing link" (French: "M’envoyer un lien de facturation"). The page answers the same way for any address.
 3. The email goes only to the owner's address on file, and only when the account really is on hold for a failed payment.
-4. The link works once and for 30 minutes. It opens Stripe's secure page for the unpaid invoice, where the owner pays with another card. If there is no open invoice, it opens Stripe's "update payment method" page.
+4. The link works once and for 30 minutes. It opens Stripe's secure page for the unpaid invoice, where the owner pays with another card; that card then becomes the card for the next renewals too (the server moves it onto the subscription and any add-on or seat subscription that held the old card; if it cannot, the owner of PunchClock gets an email to follow up). If there is no open invoice, it opens Stripe's "update payment method" page.
 5. Once the payment goes through, the account reopens by itself within a few minutes. The owner signs in as usual.
 
 Limits: 3 link requests an hour per address, and at most 5 billing emails a day per owner. A link that expired or was already used: ask for a new one from the sign-in page.
