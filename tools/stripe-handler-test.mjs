@@ -34,6 +34,8 @@ const tables = {
     { id: 'aaaaaaaa-0000-4000-8000-000000000002', email: 'hold@acme.test', lang: 'en', verified: true, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_HOLD' },
     { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'co-late@acme.test', lang: 'en', verified: true, parent_admin_id: 'aaaaaaaa-0000-4000-8000-000000000001', status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_LATE' },
     { id: 'aaaaaaaa-0000-4000-8000-000000000004', email: 'paid@acme.test', lang: 'en', verified: true, parent_admin_id: null, status: 'active', plan: 'starter', stripe_customer_id: 'cus_LATE' },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000005', email: 'unverified@acme.test', lang: 'en', verified: false, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_LATE' },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000006', email: 'Mixed.Case@Acme.test', lang: 'en', verified: true, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_NOINV' },
     { id: 'g1', email: 'growth@acme.test', parent_admin_id: null, status: 'active', plan: 'growth', stripe_customer_id: 'cus_G1', extra_seats: 0, scheduling_addon: false, stripe_subscription_id: 'sub_main' },
   ],
   auth_attempts: [],
@@ -49,6 +51,7 @@ const makeBuilder = (name) => {
     eq(k, v) { conds.push([k, v]); preds.push(x => field(x, k) === v); return b; },
     is(k, v) { conds.push([k, v]); preds.push(x => (x[k] ?? null) === v); return b; },
     in(k, arr) { preds.push(x => arr.includes(x[k])); return b; },
+    ilike(k, pat) { const lit = pat.replace(/\\(.)/g, '$1'); preds.push(x => typeof x[k] === 'string' && x[k].toLowerCase() === lit.toLowerCase()); return b; },
     gt(k, v) { preds.push(x => x[k] > v); return b; },
     limit() { return b; },
     update(p) { op = 'update'; patch = p; return b; }, upsert() { return b; },
@@ -86,13 +89,17 @@ const subList = { data: [
   { id: 'sub_addon_gone', status: 'canceled', cancel_at_period_end: false, items: { data: [{ price: { id: ADDON } }] } },
   { id: 'sub_mixed', status: 'active', cancel_at_period_end: false, items: { data: [{ price: { id: ADDON } }, { price: { id: SEAT } }] } },
 ] };
-let stripeListFails = false;
+let stripeListFails = false, stripeDelay = 0, invoiceStatus = 'open';
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   if (u.startsWith('https://api.stripe.com/')) {
     const body = decodeURIComponent(String(init.body || ''));
     stripeCalls.push({ path: u.replace('https://api.stripe.com/v1/', ''), body, method: init.method || 'GET', idem: (init.headers || {})['Idempotency-Key'] });
-    if (u.includes('/v1/subscriptions?customer=cus_LATE&')) return new Response(JSON.stringify({ data: [{ id: 'sub_late', status: 'past_due', items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (stripeDelay) await new Promise(r => setTimeout(r, stripeDelay));
+    if (stripeListFails && u.includes('/v1/subscriptions?')) return new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500, headers: { 'content-type': 'application/json' } });
+    if (u.includes('/v1/subscriptions?customer=cus_LATE&')) return new Response(JSON.stringify({ data: [{ id: 'sub_late', status: 'past_due', latest_invoice: 'in_LATE1', items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.includes('/v1/subscriptions?customer=cus_NOINV&')) return new Response(JSON.stringify({ data: [{ id: 'sub_noinv', status: 'unpaid', latest_invoice: null, items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.endsWith('/v1/invoices/in_LATE1')) return new Response(JSON.stringify({ id: 'in_LATE1', status: invoiceStatus, customer: 'cus_LATE', hosted_invoice_url: 'https://invoice.stripe.com/i/acct_x/test_late' }), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/v1/subscriptions?customer=cus_HOLD&')) return new Response(JSON.stringify({ data: [{ id: 'sub_hold', status: 'active', items: { data: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/v1/subscriptions?')) {
       if (stripeListFails) return new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500, headers: { 'content-type': 'application/json' } });
@@ -179,77 +186,108 @@ ok('a removed (suspended) co-admin gets no portal', r.status === 401 && r.stripe
 
 console.log('\n── billing link for an owner on hold after a failed payment (E-09) ──');
 let ipN = 0;
-const ip = () => ({ 'x-forwarded-for': `203.0.113.${++ipN}` });
+const ip = () => ({ 'cf-connecting-ip': `203.0.113.${++ipN}` });
 const portalCalls = (x) => x.stripe.filter(c => c.path === 'billing_portal/sessions');
-const linkOf = (m) => { const h = /href="https:\/\/www\.punchclock\.ca\/\?billing=([A-Za-z0-9_.-]+)"/.exec(m?.html || ''); return h ? h[1] : null; };
-r = await call('billing_link', { email: 'not an email' }, ip());
-ok('a malformed address is refused, nothing sent', r.status === 400 && r.mail.length === 0);
-const t0 = Date.now();
-r = await call('billing_link', { email: 'nobody@acme.test' }, ip());
-const unknownMs = Date.now() - t0;
-ok('an unknown address: the same {ok:true}, nothing sent', r.status === 200 && JSON.stringify(r.json) === '{"ok":true}' && r.mail.length === 0);
-ok('...after the same minimum time (1.2 s)', unknownMs >= 1150);
-r = await call('billing_link', { email: 'owner@acme.test' }, ip());
-ok('an active owner: {ok:true}, nothing sent', r.status === 200 && r.json?.ok === true && r.mail.length === 0);
-r = await call('billing_link', { email: 'co-late@acme.test' }, ip());
-ok('a co-admin of the account on hold: nothing sent (only the owner fixes billing)', r.status === 200 && r.mail.length === 0);
-r = await call('billing_link', { email: 'hold@acme.test' }, ip());
-ok('an owner suspended for another reason (subscription healthy): nothing sent', r.status === 200 && r.mail.length === 0);
-r = await call('billing_link', { email: 'removed@acme.test' }, ip());
-ok('a removed co-admin: nothing sent', r.status === 200 && r.mail.length === 0);
-r = await call('billing_link', { email: '  LATE@acme.test ', returnUrl: 'https://evil.example' }, ip());
+const linkOf = (m) => { const h = /href="https:\/\/www\.punchclock\.ca\/#billing=([A-Za-z0-9_.-]+)"/.exec(m?.html || ''); return h ? h[1] : null; };
+const timed = async (...a) => { const t = Date.now(); const x = await call(...a); x.ms = Date.now() - t; return x; };
+const sentTo = (id) => tables.audit_log.filter(x => x.event === 'billing_link_sent' && x.admin_id === id).length;
+const LATE = 'aaaaaaaa-0000-4000-8000-000000000001';
+r = await timed('billing_link', { email: 'not an email' }, ip());
+ok('a malformed address is refused, nothing sent, same floor', r.status === 400 && r.mail.length === 0 && r.ms >= 1150);
+for (const [who, email] of [['an unknown address', 'nobody@acme.test'], ['an active owner', 'owner@acme.test'], ['a co-admin of the account on hold', 'co-late@acme.test'],
+  ['an owner on hold for another reason (subscription healthy)', 'hold@acme.test'], ['a removed co-admin', 'removed@acme.test'], ['an unverified owner on hold', 'unverified@acme.test'],
+  ['an active owner who shares the late customer (status checked at request time)', 'paid@acme.test']]) {
+  r = await timed('billing_link', { email }, ip());
+  ok(`${who}: the same {ok:true}, nothing sent`, r.status === 200 && JSON.stringify(r.json) === '{"ok":true}' && r.mail.length === 0);
+}
+// Timing: with slow upstreams the eligible address still answers at the floor, like any other
+stripeDelay = 1500;
+const slowUnknown = await timed('billing_link', { email: 'slow-nobody@acme.test' }, ip());
+const slowLate = await timed('billing_link', { email: 'late@acme.test' }, ip());
+stripeDelay = 0;
+ok('slow Stripe: eligible and unknown addresses answer within 150 ms of each other', Math.abs(slowLate.ms - slowUnknown.ms) < 150 && slowLate.ms < 1400, `${slowUnknown.ms} vs ${slowLate.ms} ms`);
+await new Promise(res => setTimeout(res, 900));   // let the slow background send finish
+ok('...and the slow mail is still sent afterwards', sentTo(LATE) === 1);
+r = await timed('billing_link', { email: '  LATE@acme.test ', returnUrl: 'https://evil.example' }, ip());
 const mail = r.mail[0];
-ok('the owner on hold: {ok:true}, exactly one mail', r.status === 200 && JSON.stringify(r.json) === '{"ok":true}' && r.mail.length === 1);
+ok('the owner on hold: {ok:true}, exactly one mail, at the floor', r.status === 200 && JSON.stringify(r.json) === '{"ok":true}' && r.mail.length === 1 && r.ms < 1400);
 ok('...sent to the address on file, not the one typed', mail && JSON.stringify(mail.to) === '["late@acme.test"]');
 ok('...in the owner\'s language (French)', mail && /paiement/.test(mail.subject));
-ok('...with a link on www.punchclock.ca', !!linkOf(mail));
-ok('...and no portal is opened at this step', portalCalls(r).length === 0);
-ok('the mail is written to audit_log', tables.audit_log.some(x => x.event === 'billing_link_sent' && x.admin_id === 'aaaaaaaa-0000-4000-8000-000000000001'));
+ok('...the link is in the fragment (#), never in a server log or the offline cache', !!linkOf(mail));
+ok('...no billing page is opened at this step', portalCalls(r).length === 0 && !r.stripe.some(c => c.path.startsWith('invoices/')));
+ok('the mails are written to audit_log', sentTo(LATE) === 2);
+r = await call('billing_link', { email: 'mixed.case@acme.test' }, ip());
+ok('an address stored in mixed case is found from lower case', r.mail.length === 1 && JSON.stringify(r.mail[0].to) === '["Mixed.Case@Acme.test"]');
+r = await call('billing_link', { email: 'late%@acme.test' }, ip());
+ok('a % in the address is matched literally, not as a wildcard', r.status === 200 && r.mail.length === 0);
 const tok = linkOf(mail);
 r = await call('billing_link_open', { token: tok, returnUrl: 'https://evil.example' }, ip());
-const pc = portalCalls(r)[0];
-ok('opening the link: the billing page of that customer', r.status === 200 && r.json?.url === 'https://stripe.test/session' && pc && pc.body.includes('customer=cus_LATE'));
-ok('...returning to our own fixed page, whatever the request says', pc && pc.body.includes('return_url=https://www.punchclock.ca/?billing=done') && !pc.body.includes('evil'));
-ok('...and no session of any kind is created', !tables.admin_sessions.some(x => x.admin_id === 'aaaaaaaa-0000-4000-8000-000000000001'));
+ok('opening the link: the hosted page of the unpaid invoice, nothing else', r.status === 200 && r.json?.url === 'https://invoice.stripe.com/i/acct_x/test_late' && portalCalls(r).length === 0);
+ok('...and no session of any kind is created', !tables.admin_sessions.some(x => x.admin_id === LATE));
 r = await call('billing_link_open', { token: tok }, ip());
-ok('the same link a second time: refused, no portal', r.status === 410 && portalCalls(r).length === 0);
-const [body0, sig0] = tok.split('.');
-const flip = (s) => s.slice(0, -2) + (s.slice(-2, -1) === 'A' ? 'B' : 'A') + s.slice(-1);
-r = await call('billing_link_open', { token: `${body0}.${flip(sig0)}` }, ip());
-ok('a tampered signature: refused', r.status === 410 && portalCalls(r).length === 0);
-const forgedBody = Buffer.from(JSON.stringify({ a: 'aaaaaaaa-0000-4000-8000-000000000002', e: Date.now() + 6e5, n: 'AAAAAAAAAAAAAAAAAAAAAA' })).toString('base64url');
-r = await call('billing_link_open', { token: `${forgedBody}.${sig0}` }, ip());
-ok('another account\'s id with a borrowed signature: refused', r.status === 410 && portalCalls(r).length === 0);
-for (const bad of ['', 'x', 'a.b.c', '.', 'a'.repeat(600), null, 42, { a: 1 }]) {
-  r = await call('billing_link_open', { token: bad }, ip());
-  ok(`junk token ${JSON.stringify(bad).slice(0, 20)}: refused`, r.status === 410 && portalCalls(r).length === 0);
-}
-// tokens signed with the real derivation, to test expiry and eligibility at open time
+ok('the same link a second time: refused, nothing opened', r.status === 410 && portalCalls(r).length === 0 && !r.stripe.length);
+// tokens signed with the real derivation, to test expiry, eligibility and the portal fallback at open time
 const keyRaw = new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode('punchclock-billing-link-v1:svc-key')));
 const hk = await webcrypto.subtle.importKey('raw', keyRaw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-const mint = async (p) => { const bd = Buffer.from(JSON.stringify(p)).toString('base64url'); const sg = Buffer.from(await webcrypto.subtle.sign('HMAC', hk, new TextEncoder().encode('bl1.' + bd))).toString('base64url'); return `${bd}.${sg}`; };
-r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000001', e: Date.now() - 1000, n: 'BBBBBBBBBBBBBBBBBBBBBB' }) }, ip());
-ok('an expired link: refused', r.status === 410 && portalCalls(r).length === 0);
-r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000001', e: Date.now() + 864e5, n: 'CCCCCCCCCCCCCCCCCCCCCC' }) }, ip());
-ok('a link claiming a far-off expiry: refused', r.status === 410 && portalCalls(r).length === 0);
-r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000004', e: Date.now() + 6e5, n: 'DDDDDDDDDDDDDDDDDDDDDD' }) }, ip());
-ok('a valid link for an owner who is active again (paid meanwhile): refused', r.status === 410 && portalCalls(r).length === 0);
-r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000003', e: Date.now() + 6e5, n: 'EEEEEEEEEEEEEEEEEEEEEE' }) }, ip());
-ok('a valid link for a co-admin: refused', r.status === 410 && portalCalls(r).length === 0);
-r = await call('billing_link_open', { token: await mint({ a: 'aaaaaaaa-0000-4000-8000-000000000002', e: Date.now() + 6e5, n: 'FFFFFFFFFFFFFFFFFFFFFF' }) }, ip());
-ok('a valid link for an owner whose hold is not a payment problem: refused', r.status === 410 && portalCalls(r).length === 0);
-const late2 = { 'x-forwarded-for': '198.51.100.7' };
-for (let i = 0; i < 2; i++) await call('billing_link', { email: 'late@acme.test' }, { 'x-forwarded-for': `198.51.100.${10 + i}` });
-r = await call('billing_link', { email: 'Late@Acme.test' }, late2);
-ok('a 4th request for the same address within the hour: refused, nothing sent', r.status === 429 && r.mail.length === 0);
-const oneIp = { 'x-forwarded-for': '192.0.2.99' };
-let last = null;
-for (let i = 0; i < 11; i++) last = await call('billing_link', { email: `x${i}@nowhere.test` }, oneIp);
-ok('an 11th request from one address within the hour: refused', last.status === 429);
-let lastOpen = null;
-for (let i = 0; i < 21; i++) lastOpen = await call('billing_link_open', { token: 'x' }, { 'x-forwarded-for': '192.0.2.200' });
-ok('a 21st open from one address within the hour: refused', lastOpen.status === 429);
-
+let nN = 0;
+const mint = async (a, e = Date.now() + 6e5) => { const bd = Buffer.from(JSON.stringify({ a, e, n: 'N' + String(++nN).padStart(21, '0') })).toString('base64url'); const sg = Buffer.from(await webcrypto.subtle.sign('HMAC', hk, new TextEncoder().encode('bl1.' + bd))).toString('base64url'); return `${bd}.${sg}`; };
+invoiceStatus = 'paid';
+r = await call('billing_link_open', { token: await mint(LATE) }, ip());
+invoiceStatus = 'open';
+let pc = portalCalls(r)[0];
+ok('invoice no longer open: the portal, limited to updating the payment method', r.status === 200 && pc && pc.body.includes('customer=cus_LATE') && pc.body.includes('flow_data[type]=payment_method_update'));
+ok('...returning to our own fixed page, whatever the request says', pc && pc.body.includes('return_url=https://www.punchclock.ca/?billing=done') && pc.body.includes('flow_data[after_completion][redirect][return_url]=https://www.punchclock.ca/?billing=done') && !pc.body.includes('evil'));
+r = await call('billing_link_open', { token: await mint('aaaaaaaa-0000-4000-8000-000000000006') }, ip());
+pc = portalCalls(r)[0];
+ok('no invoice to show: the limited portal too', r.status === 200 && pc && pc.body.includes('customer=cus_NOINV') && pc.body.includes('payment_method_update'));
+const [body0, sig0] = tok.split('.');
+const flip = (x) => x.slice(0, -2) + (x.slice(-2, -1) === 'A' ? 'B' : 'A') + x.slice(-1);
+r = await call('billing_link_open', { token: `${body0}.${flip(sig0)}` }, ip());
+ok('a tampered signature: refused', r.status === 410 && !r.stripe.length);
+const forgedBody = Buffer.from(JSON.stringify({ a: 'aaaaaaaa-0000-4000-8000-000000000002', e: Date.now() + 6e5, n: 'AAAAAAAAAAAAAAAAAAAAAA' })).toString('base64url');
+r = await call('billing_link_open', { token: `${forgedBody}.${sig0}` }, ip());
+ok('another account\'s id with a borrowed signature: refused', r.status === 410 && !r.stripe.length);
+for (const bad of ['', 'x', 'a.b.c', '.', 'a'.repeat(600), null, 42, { a: 1 }]) {
+  r = await call('billing_link_open', { token: bad }, ip());
+  ok(`junk token ${JSON.stringify(bad).slice(0, 20)}: refused`, r.status === 410 && !r.stripe.length);
+}
+r = await call('billing_link_open', { token: await mint(LATE, Date.now() - 1000) }, ip());
+ok('an expired link: refused', r.status === 410 && !r.stripe.length);
+r = await call('billing_link_open', { token: await mint(LATE, Date.now() + 864e5) }, ip());
+ok('a link claiming a far-off expiry: refused', r.status === 410 && !r.stripe.length);
+for (const [who, id] of [['an owner who is active again (paid meanwhile)', 'aaaaaaaa-0000-4000-8000-000000000004'], ['a co-admin', 'aaaaaaaa-0000-4000-8000-000000000003'],
+  ['an owner whose hold is not a payment problem', 'aaaaaaaa-0000-4000-8000-000000000002'], ['an unverified owner', 'aaaaaaaa-0000-4000-8000-000000000005']]) {
+  r = await call('billing_link_open', { token: await mint(id) }, ip());
+  ok(`a valid link for ${who}: refused`, r.status === 410 && portalCalls(r).length === 0);
+}
+stripeListFails = true;
+r = await call('billing_link_open', { token: await mint(LATE) }, ip());
+stripeListFails = false;
+ok('Stripe failing at open: a plain 503, no Stripe text, nothing opened', r.status === 503 && r.json?.error === 'unavailable' && portalCalls(r).length === 0);
+// limits: exact counts
+tables.audit_log = tables.audit_log.filter(x => x.event !== 'billing_link_sent');
+for (const e of ['quota@acme.test']) tables.admins.push({ id: 'aaaaaaaa-0000-4000-8000-000000000007', email: e, lang: 'en', verified: true, parent_admin_id: null, status: 'suspended', plan: 'starter', stripe_customer_id: 'cus_LATE' });
+const sent = [];
+for (let i = 0; i < 4; i++) sent.push(await call('billing_link', { email: 'quota@acme.test' }, ip()));
+ok('requests 1 to 3 for one address within the hour each send a mail', sent.slice(0, 3).every(x => x.status === 200 && x.mail.length === 1));
+ok('the 4th is refused, nothing sent', sent[3].status === 429 && sent[3].mail.length === 0);
+const oneIp = { 'cf-connecting-ip': '192.0.2.99' };
+const fromIp = [];
+for (let i = 0; i < 11; i++) fromIp.push(await call('billing_link', { email: `x${i}@nowhere.test` }, oneIp));
+ok('10 requests from one IP within the hour are answered, the 11th is refused', fromIp.slice(0, 10).every(x => x.status === 200) && fromIp[10].status === 429);
+ok('...and the refused one did not count against that address', !tables.auth_attempts.some(x => x.key === 'bl:x10@nowhere.test'));
+const spoof = { 'cf-connecting-ip': '192.0.2.99', 'x-forwarded-for': '10.9.9.9' };
+r = await call('billing_link', { email: 'y@nowhere.test' }, spoof);
+ok('a forged x-forwarded-for does not escape the per-IP limit', r.status === 429);
+// daily cap per owner, whatever the IP and the hour
+tables.auth_attempts = tables.auth_attempts.filter(x => !x.key.startsWith('bl:'));
+for (let i = 0; i < 2; i++) await call('billing_link', { email: 'quota@acme.test' }, ip());
+tables.auth_attempts = tables.auth_attempts.filter(x => !x.key.startsWith('bl:'));
+r = await call('billing_link', { email: 'quota@acme.test' }, ip());
+ok('at most 5 mails a day to one owner', sentTo('aaaaaaaa-0000-4000-8000-000000000007') === 5 && r.status === 200 && r.mail.length === 0);
+const opens = [];
+for (let i = 0; i < 21; i++) opens.push(await call('billing_link_open', { token: 'x' }, { 'cf-connecting-ip': '192.0.2.200' }));
+ok('20 opens from one IP within the hour are judged, the 21st is refused', opens.slice(0, 20).every(x => x.status === 410) && opens[20].status === 429);
 console.log('\n── test email ──');
 r = await call('test_payment_email', {});
 ok('anonymous caller cannot make us mail the owner', r.status === 401 && r.mail.length === 0);

@@ -6,6 +6,7 @@
      practical one: these run on wall-mounted tablets where someone may genuinely need to
      zoom to read a name or a time. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 
 <!-- Content Security Policy.
      'unsafe-inline' is unavoidable for now: the whole app is one file of inline script and inline
@@ -10788,17 +10789,32 @@ function showBillingLinkForm(msgId,email){
   inp.onkeydown=(e)=>{ if(e.key==='Enter') send(); };
   if(!inp.value) inp.focus();
 }
-// The emailed link (?billing=<token>) lands here: the token is taken off the address bar at once, then traded once
-// for a Stripe billing page. ?billing=done is where Stripe sends the owner back.
-async function openBillingLink(token){
+// The emailed link (/#billing=<token>) lands here. The token sits in the fragment, so it never reaches a server log
+// or the offline cache, and it is taken off the address bar at once. It is traded for a Stripe page only when the
+// owner clicks Continue: a mail scanner that opens links does not use up the single-use link. ?billing=done is
+// where Stripe sends the owner back.
+function openBillingLink(token){
   if(token==='done'){ showToast(t('msg.billingDone'),'success'); return; }
   if(!/^[A-Za-z0-9_-]{1,400}\.[A-Za-z0-9_-]{1,100}$/.test(token||'')){ showToast(t('msg.billingLinkExpired'),'error'); return; }
-  try{
-    const res=await fetch(`${EDGE_URL}/billing_link_open`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY,'apikey':SUPA_KEY},body:JSON.stringify({token})});
-    const data=await res.json().catch(()=>({}));
-    if(res.ok&&typeof data.url==='string'&&/^https:\/\/billing\.stripe\.com\//.test(data.url)){ window.location.href=data.url; return; }
-    showToast(t(res.status===410?'msg.billingLinkExpired':'msg.ownerBillingPortalError'),'error');
-  }catch(_){ showToast(t('msg.ownerBillingPortalError'),'error'); }
+  const box=document.createElement('div');
+  box.id='billingLinkBox';
+  box.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  box.innerHTML=`<div class="form-card" role="dialog" aria-modal="true" style="max-width:420px;width:100%;margin:0">`
+    +`<h2>${esc(t('billing.continueTitle'))}</h2><p>${esc(t('billing.continueText'))}</p>`
+    +`<button type="button" class="btn-primary" data-bl="go" style="width:100%">${esc(t('billing.continueBtn'))}</button>`
+    +`<button type="button" class="btn-secondary" data-bl="no" style="width:100%;margin-top:8px">${esc(t('modal.cancel'))}</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector('[data-bl="no"]').onclick=()=>box.remove();
+  box.querySelector('[data-bl="go"]').onclick=async(ev)=>{
+    const b=ev.currentTarget; b.disabled=true;
+    try{
+      const res=await fetch(`${EDGE_URL}/billing_link_open`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY,'apikey':SUPA_KEY},body:JSON.stringify({token})});
+      const data=await res.json().catch(()=>({}));
+      if(res.ok&&typeof data.url==='string'&&/^https:\/\/(billing|invoice)\.stripe\.com\//.test(data.url)){ window.location.href=data.url; return; }
+      box.remove();
+      showToast(t(res.status===410?'msg.billingLinkExpired':'msg.ownerBillingPortalError'),'error');
+    }catch(_){ b.disabled=false; showToast(t('msg.ownerBillingPortalError'),'error'); }
+  };
 }
 
 async function openBillingPortal(){
@@ -19490,10 +19506,13 @@ async function init(){
   }
 
   // Billing link for an owner on hold after a failed payment (see showBillingLinkForm). Single use, 30 minutes.
-  if(_kqp.has('billing')){
-    const _bt = _kqp.get('billing');
-    window.history.replaceState({},'',window.location.pathname);
-    openBillingLink(_bt);
+  {
+    const _bh = /^#billing=([A-Za-z0-9_.-]{1,520})$/.exec(window.location.hash||'');
+    if(_bh || _kqp.has('billing')){
+      const _bt = _bh ? _bh[1] : _kqp.get('billing');
+      window.history.replaceState({},'',window.location.pathname);
+      openBillingLink(_bt);
+    }
   }
 
   let kioskSiteId = _kqp.get('kiosk');
@@ -22085,6 +22104,7 @@ en:{
 'msg.billingLinkExpired':'This billing link has expired or was already used. Ask for a new one from the sign-in page.',
 'msg.billingDone':'Thanks. Once the payment goes through, your account reopens within a few minutes. Then sign in as usual.',
 'login.billingHold':'Account on hold after a failed payment?','btn.emailBillingLink':'Email me a billing link',
+'billing.continueTitle':'Fix the payment','billing.continueText':'This opens Stripe’s secure page for the unpaid invoice of your PunchClock Crew account, where you can pay it with another card. The link works once.','billing.continueBtn':'Continue to the payment page',
 'msg.ownerBilling':'The account owner needs to update billing. Ask them to sign in and update the payment method.',
 'msg.ownerBillingPortalError':'The billing page could not be opened. Please try again, or contact support.',
 'msg.connError':'Connection error',
@@ -23377,6 +23397,7 @@ fr:{
 'msg.billingLinkExpired':'Ce lien de facturation est expiré ou a déjà servi. Demandez-en un nouveau à la page de connexion.',
 'msg.billingDone':'Merci. Une fois le paiement accepté, votre compte rouvre en quelques minutes. Connectez-vous ensuite comme d’habitude.',
 'login.billingHold':'Compte en pause après un paiement refusé?','btn.emailBillingLink':'M’envoyer un lien de facturation',
+'billing.continueTitle':'Régler le paiement','billing.continueText':'Ceci ouvre la page sécurisée de Stripe pour la facture impayée de votre compte PunchClock Crew, où vous pouvez la payer avec une autre carte. Le lien fonctionne une seule fois.','billing.continueBtn':'Continuer vers la page de paiement',
 'msg.ownerBilling':'Le propriétaire du compte doit mettre à jour la facturation. Demandez-lui de se connecter et de mettre à jour le moyen de paiement.',
 'msg.ownerBillingPortalError':'La page de facturation n’a pas pu s’ouvrir. Réessayez ou contactez le support.',
 'msg.connError':'Erreur de connexion',
