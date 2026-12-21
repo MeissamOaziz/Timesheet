@@ -1180,6 +1180,40 @@ const cases = [
   R('joinreq', 'owner approves a request aimed at them', { table: 'join_requests', method: 'PATCH', filter: `id=eq.${J_PENDING}`, body: { status: 'approved' }, ...own }, r => r.status === 200 && r.calls.some(c => /^PATCH .*or=\(target_admin_id\.eq\.a1/.test(c))),
   R('joinreq', 'owner cannot rewrite the request text', { table: 'join_requests', method: 'PATCH', filter: `id=eq.${J_PENDING}`, body: { requester_name: '<b>x</b>' }, ...own }, r => r.status === 403),
   R('joinreq', 'owner reads requests: only those aimed at their account', { table: 'join_requests', method: 'GET', filter: 'status=eq.pending', ...own }, r => r.status === 200 && r.calls.some(c => /join_requests\?.*or=\(target_admin_id\.eq\.a1,target_admin_id\.eq\.a1,requester_id\.eq\.a1\)/.test(c))),
+  // ---- punch shape (2026-12-21, review F1): punch_date / punch_time from any session must be a date and a wall time ----
+  ...(() => {
+    const G = 'punch-shape';
+    const bad = r => r.status === 400 && !r.calls.some(c => /^(POST|PATCH) \/rest\/v1\/punches/.test(c));
+    const ok = r => r.status === 200 || r.status === 201;
+    const P = { emp_id: 'e1', company_id: 'c1', site_id: 's1', type: 'IN', is_manual: true };
+    return [
+      R(G, 'manager cannot put markup in punch_time at own site', { table: 'punches', method: 'PATCH', filter: 'id=eq.pS1', body: { punch_time: '<img src=x onerror=alert(1)>' }, ...mgr }, bad),
+      R(G, 'manager cannot put markup after a valid time', { table: 'punches', method: 'PATCH', filter: 'id=eq.pS1', body: { punch_time: '09:00<script>alert(1)</script>' }, ...mgr }, bad),
+      R(G, 'manager cannot put markup in punch_date', { table: 'punches', method: 'PATCH', filter: 'id=eq.pS1', body: { punch_date: '2026-12-01"><svg onload=alert(1)>' }, ...mgr }, bad),
+      R(G, 'owner cannot insert a punch with markup in punch_time', { table: 'punches', method: 'POST', body: { ...P, punch_date: '2026-12-01', punch_time: '<b>9</b>' }, ...own }, bad),
+      R(G, 'owner cannot insert a batch where one row is hostile', { table: 'punches', method: 'POST', body: [{ ...P, punch_date: '2026-12-01', punch_time: '09:00:00' }, { ...P, type: 'OUT', punch_date: '2026-12-01', punch_time: '17:00:00\n<i>' }], ...own }, bad),
+      R(G, 'owner cannot set an impossible date', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_date: '2026-02-30' }, ...own }, bad),
+      R(G, 'owner cannot set punch_time to null', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_time: null }, ...own }, bad),
+      R(G, 'owner cannot set punch_time to a number', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_time: 900 }, ...own }, bad),
+      R(G, 'super admin cannot put markup in punch_time either', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_time: '<img src=x>' }, ...sup }, bad),
+      R(G, 'manager edits a punch at own site with HH:MM', { table: 'punches', method: 'PATCH', filter: 'id=eq.pS1', body: { punch_time: '09:00' }, ...mgr }, ok),
+      R(G, 'owner inserts a punch with date and HH:MM:SS', { table: 'punches', method: 'POST', body: { ...P, punch_date: '2026-12-01', punch_time: '07:59:30' }, ...own }, ok),
+      R(G, 'owner edits date and time together', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_date: '2026-12-21', punch_time: '23:59:59', punched_at: '2026-12-22T04:59:59.000Z' }, ...own }, ok),
+      R(G, 'owner edits a punch without touching date or time', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { type: 'OUT' }, ...own }, ok),
+      // review of the fix: type is shown as a class name, so it is held to IN / OUT as well
+      R(G, 'manager cannot put markup in type', { table: 'punches', method: 'PATCH', filter: 'id=eq.pS1', body: { type: 'x"><img src=x onerror=alert(1)>' }, ...mgr }, bad),
+      R(G, 'owner cannot insert a lower-case or empty type', { table: 'punches', method: 'POST', body: [{ ...P, type: 'in' }, { ...P, type: '' }], ...own }, bad),
+      R(G, 'owner cannot set type to null', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { type: null }, ...own }, bad),
+      // only a row or a list of rows reaches the database, since only those are checked
+      R(G, 'a string body is refused', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: 'punch_time=<b>', ...own }, bad),
+      R(G, 'a nested list is refused', { table: 'punches', method: 'POST', body: [[{ ...P, punch_time: '<b>' }]], ...own }, bad),
+      R(G, 'an empty list is refused', { table: 'punches', method: 'POST', body: [], ...own }, bad),
+      R(G, 'a list with a non-row is refused', { table: 'punches', method: 'POST', body: [{ ...P }, 'x'], ...own }, bad),
+      // stored the way the kiosk stores it
+      R(G, 'HH:MM is stored as HH:MM:SS', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_time: '09:05' }, ...own }, r => ok(r) && r.calls.some(c => /^PATCH \/rest\/v1\/punches.*"punch_time":"09:05:00"/.test(c))),
+      R(G, 'an old browser\'s 24:05:09 is stored as 00:05:09', { table: 'punches', method: 'PATCH', filter: 'id=eq.p00001', body: { punch_time: '24:05:09' }, ...own }, r => ok(r) && r.calls.some(c => /^PATCH \/rest\/v1\/punches.*"punch_time":"00:05:09"/.test(c))),
+    ];
+  })(),
   // ---- private images (avatars / logos buckets): signed urls out, stored form in ----
   R('images', 'owner reads employees: photos come back signed, in ONE storage call, other values untouched', { table: 'employees', method: 'GET', filter: 'imgtest=eq.1', ...sup },
     r => r.status === 200 && r.obj[0].photo_url.includes(`/object/sign/avatars/${CO_IMG}/photo-aaa.png?token=T14400`) && r.obj[1].photo_url.includes('/object/sign/avatars/legacy-2.png?token=T14400') && r.obj[2].photo_url === null

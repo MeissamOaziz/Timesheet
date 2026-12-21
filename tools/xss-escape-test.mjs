@@ -169,6 +169,109 @@ console.log('\n== co-admin list');
   } else { ok('co-admin list renderer present', false); }
 }
 
+// Punch date and time (security review 2026-12-21, F1): punches.punch_date / punch_time are text columns that an
+// owner, co-admin or manager could fill with markup before secure-db checked their shape. Every page that shows
+// them must still treat them as text: dashboard, Activity (both views), Reports (table and cards), the add-punch
+// messages and the employee portal.
+console.log('\n== punch date and time');
+for(const [k,pl] of Object.entries(NAMES)){
+  const day0=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
+  const rows=(dateIn,timeIn,timeOut)=>{
+    const at=new Date(Date.now()-864e5); at.setHours(9,0,0,0); const at2=new Date(at.getTime()+8*36e5);
+    return [{id:'f0000000-0000-4000-8000-000000000001',company_id:'co1',site_id:'s1',site_name:'Plateau',emp_id:'e1',emp_name:'Ann',type:'IN',punch_date:dateIn,punch_time:timeIn,punched_at:at.toISOString(),is_manual:true,source:'admin'},
+            {id:'f0000000-0000-4000-8000-000000000002',company_id:'co1',site_id:'s1',site_name:'Plateau',emp_id:'e1',emp_name:'Ann',type:'OUT',punch_date:day0,punch_time:timeOut,punched_at:at2.toISOString(),is_manual:true,source:'admin'}];
+  };
+  // 1. Dashboard "clocked in" list: an open IN from an earlier day shows its date and time.
+  await page.evaluate(([pl,day0])=>{
+    window.__xss=0;
+    C={companies:[{id:'co1',name:'Test Co',admin_id:'a',week_start:'monday',payroll_frequency:'biweekly'}],sites:[{id:'s1',company_id:'co1',name:'Plateau'}],
+       employees:[{id:'e1',company_id:'co1',site_id:'s1',name:'Ann',active:true,pin:'1234'}],
+       punches:[{id:'f0000000-0000-4000-8000-000000000003',company_id:'co1',site_id:'s1',emp_id:'e1',emp_name:'Ann',type:'IN',punch_date:pl,punch_time:pl,punched_at:new Date(Date.now()-30*36e5).toISOString(),source:'admin'}],coAdmins:[]};
+    Ctx.set({co:{id:'co1',name:'Test Co'},site:null});
+  },[pl,day0]);
+  await page.evaluate(()=>refreshClockedIn()); await settle();
+  ok(`dashboard clocked-in list: no markup, time shown as text (${k})`, (await injected('#ciList'))===0 && await page.evaluate(p=>document.getElementById('ciList').textContent.includes(p),pl));
+
+  // 2. Activity, "By punch" and "By shift" views, rows and cards.
+  for(const view of ['punch','shift']){
+    await page.evaluate(([pl,view,r])=>{
+      window.__xss=0;
+      localStorage.setItem('pc_act_view',view);
+      C.punches=r; DB.all=async()=>[];
+    },[pl,view,rows(view==='punch'?pl:day0,pl,pl)]);
+    await page.evaluate(()=>loadActivityPage()); await settle();
+    const sel=view==='punch'?['#activityBody','#activityCardsContainer']:['#actShiftBody','#actShiftCards'];
+    ok(`activity (${view} view): no markup injected (${k})`, (await injected(sel[0]))===0 && (await injected(sel[1]))<=0);
+  }
+  // punches.type goes into a class name: a hostile type must not break out of it.
+  await page.evaluate(([pl,r])=>{ window.__xss=0; localStorage.setItem('pc_act_view','punch'); C.punches=r.map(p=>({...p,type:pl})); },[pl,rows(day0,'09:00:00','17:00:00')]);
+  await page.evaluate(()=>loadActivityPage()); await settle();
+  ok(`activity (punch view): a hostile type stays inside the class name (${k})`, (await injected('#activityBody'))===0 && (await injected('#activityCardsContainer'))<=0);
+  // By shift with an open IN dated with the payload: the "Add clock-out" button must not carry it into onclick.
+  await page.evaluate(([pl])=>{ window.__xss=0; localStorage.setItem('pc_act_view','shift');
+    const at=new Date(Date.now()-3*864e5); at.setHours(9,0,0,0);
+    C.punches=[{id:'f0000000-0000-4000-8000-000000000004',company_id:'co1',site_id:'s1',emp_id:'e1',emp_name:'Ann',type:'IN',punch_date:pl,punch_time:'09:00:00',punched_at:at.toISOString(),source:'admin'},
+               {id:'f0000000-0000-4000-8000-000000000005',company_id:'co1',site_id:'s1',emp_id:'e1',emp_name:'Ann',type:'IN',punch_date:new Date(at.getTime()+864e5).toLocaleDateString('en-CA'),punch_time:'09:00:00',punched_at:new Date(at.getTime()+864e5).toISOString(),source:'admin'}];
+  },[pl]);
+  await page.evaluate(()=>loadActivityPage()); await settle();
+  ok(`activity fix buttons: onclick only ever carries a plain date (${k})`, await page.evaluate(()=>[...document.querySelectorAll('#actShiftBody button, #actShiftCards button')]
+    .map(b=>b.getAttribute('onclick')||'').filter(s=>/actAddMissing/.test(s)).every(s=>/^actAddMissing\('[^']*','\d{4}-\d{2}-\d{2}','(IN|OUT)'\)$/.test(s))));
+  await page.evaluate(()=>{ document.querySelectorAll('#actShiftBody button, #actShiftCards button').forEach(b=>{ if(/actAddMissing/.test(b.getAttribute('onclick')||'')) b.click(); }); });
+
+  // 3. Reports table and cards (the real generateReport, the network stubbed as report-numbers-test does it).
+  const rep=await page.evaluate(async([pl,day0,r])=>{
+    window.__xss=0;
+    C.punches=r;
+    window.fetchPunchRange=async()=>r.slice(); window.generateVisitorReport=()=>{};
+    document.getElementById('reportStart').value=day0; document.getElementById('reportEnd').value=day0;
+    const sel=document.getElementById('reportCompany'); sel.innerHTML='<option value="co1">Test Co</option>'; sel.value='co1';
+    const ss=document.getElementById('reportSite'); ss.innerHTML='<option value="all">All</option>'; ss.value='all';
+    loadReportEmps();
+    [...document.querySelectorAll('.emp-check')].forEach(b=>{ b.checked=true; });
+    try{ await generateReport(); }catch(e){ return 'threw '+e.message; }
+    return document.getElementById('reportTableBody').textContent.includes(pl) ? 'shown' : 'missing';
+  },[pl,day0,rows(day0,pl,pl)]);
+  ok(`reports table and cards: no markup, times shown as text (${k})`, rep==='shown' && (await injected('#reportTableBody'))===0 && (await injected('#reportCardsContainer'))<=0, rep);
+
+  // 4. Add-punch messages that quote a neighbouring punch (showMsg writes HTML).
+  await page.evaluate(([pl])=>{
+    window.__xss=0;
+    const prev={type:'IN',punch_date:pl,punch_time:pl,punched_at:new Date().toISOString()};
+    showMsg('addPunchMsg',_punchSequenceError('IN',prev,null,new Date().toISOString()).error,'error');
+    showMsg('editPunchMsg',_duplicatePunchMessage(prev),'error');
+  },[pl]);
+  ok(`add/edit punch messages: no markup injected (${k})`, (await injected('#addPunchMsg'))===0 && (await injected('#editPunchMsg'))===0);
+
+  await page.waitForTimeout(250);
+  ok(`no payload script ran from punch date/time (${k})`, (await xssCount())===0, `window.__xss=${await xssCount()}`);
+}
+
+// 5. Employee portal: the period table and cards show punch times written by the employer.
+{
+  const ep=await ctx.newPage();
+  const eerrs=[]; ep.on('pageerror',e=>eerrs.push(e.message));
+  await ep.goto(BASE+'/employee.html',{waitUntil:'load'});
+  await ep.waitForTimeout(600);
+  for(const [k,pl] of Object.entries(NAMES)){
+    const res=await ep.evaluate(async([pl])=>{
+      window.__xss=0;
+      const day=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
+      const at=new Date(Date.now()-864e5); at.setHours(9,0,0,0); const at2=new Date(at.getTime()+8*36e5);
+      _session={token:'t',employeeId:'e1',companyId:'co1'};
+      window._empCoPayroll={};
+      window.rpc=async(fn)=> fn==='portal_get_punches'
+        ? [{id:'p1',type:'IN',punch_date:day,punch_time:pl,punched_at:at.toISOString()},{id:'p2',type:'OUT',punch_date:day,punch_time:pl,punched_at:at2.toISOString()}] : [];
+      try{ await loadPeriodData({start:day,end:day}); }catch(e){ return {err:e.message}; }
+      await new Promise(r=>setTimeout(r,300));
+      const roots=['#punchBody','#punchCards'].map(s=>document.querySelector(s)).filter(Boolean);
+      return { injected: roots.reduce((n,r)=>n+r.querySelectorAll('img[src="x"], svg[onload], [onerror], [onload]').length,0),
+               shown: roots.some(r=>r.textContent.includes(pl)), xss: window.__xss||0 };
+    },[pl]);
+    ok(`employee portal punches: no markup, time shown as text (${k})`, res.injected===0 && res.shown && res.xss===0, JSON.stringify(res));
+  }
+  await ep.close();
+}
+
 ok('no page errors from the renderers', errs.filter(e=>!/Failed to fetch|NetworkError|Load failed|Unexpected end of input/.test(e)).length===0, errs.slice(0,2).join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); server.close();

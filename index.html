@@ -11348,7 +11348,7 @@ function refreshClockedIn(){
       :`<div class="avatar" style="width:28px;height:28px;font-size:10px;flex-shrink:0">${ini}</div>`;
     const dur=elapsed(last.punched_at);
     const over=last.punch_date!==today;
-    const warn=over?`<span style="color:var(--red);font-size:10px;font-weight:600;margin-left:4px"><svg class="ic" style="margin-right:3px"><use href="#i-warn"/></svg>${t('dash.since')} ${last.punch_date}</span>`:'';
+    const warn=over?`<span style="color:var(--red);font-size:10px;font-weight:600;margin-left:4px"><svg class="ic" style="margin-right:3px"><use href="#i-warn"/></svg>${t('dash.since')} ${esc(last.punch_date)}</span>`:'';
     return `<div class="ci-row" style="${over?'border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.05)':''}">
       ${ciAvatar}
       <div style="flex:1;min-width:0"><div class="ci-name">${esc(emp.name)}${warn}</div>
@@ -11356,7 +11356,7 @@ function refreshClockedIn(){
         ${(() => { const lb = last.label_id ? labelByIdAny(last.label_id) : null; return lb ? `<div><span class="ci-label" style="--lb:${esc(lb.color)}"><i></i>${esc(lb.name)}</span></div>` : ''; })()}
       </div>
       <div style="text-align:right;flex-shrink:0">
-        <div class="ci-time">&#8593;${last.punch_time}</div>
+        <div class="ci-time">&#8593;${esc(last.punch_time)}</div>
         <div class="ci-dur">${dur}</div>
       </div>
     </div>`;
@@ -14258,11 +14258,11 @@ async function renderMissedPunchRequests(){
         ?'<span class="pill in" style="font-size:10px">'+t('punch.inShort')+'</span>'
         :'<span class="pill out" style="font-size:10px">'+t('punch.outShort')+'</span>';
       const reason=esc(r.reason||'');
-      const timeStr=(r.requested_time||'').slice(0,5);
+      const timeStr=esc(String(r.requested_time||'').slice(0,5));
       return `<tr>
         <td style="font-weight:500">${esc(r.emp_name)}</td>
         <td>${typePill}</td>
-        <td style="white-space:nowrap">${r.requested_date}</td>
+        <td style="white-space:nowrap">${esc(r.requested_date)}</td>
         <td style="white-space:nowrap">${timeStr}</td>
         <td style="font-size:12px;color:var(--text2);max-width:160px">${reason||'<span style="color:var(--text3)">—</span>'}${refusedEvidence(r)}</td>
         <td>
@@ -14273,7 +14273,7 @@ async function renderMissedPunchRequests(){
           </div>
           <div class="mpr-edit" style="display:none;margin-top:6px">
             <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
-              <input type="date" class="mpr-date-input" value="${r.requested_date}" style="padding:5px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:inherit">
+              <input type="date" class="mpr-date-input" value="${esc(r.requested_date)}" style="padding:5px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:inherit">
               <input type="time" class="mpr-time-input" value="${timeStr}" style="padding:5px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:inherit">
               <button class="btn-primary" style="width:auto;padding:4px 11px;font-size:11px" onclick="approveMissedPunchEdited(this,'${r.id}')"><svg class="ic" style="margin-right:4px"><use href="#i-check"/></svg>${t('common.confirm')}</button>
               <button class="btn-secondary" style="width:auto;padding:4px 11px;font-size:11px" onclick="toggleEditMissedPunch(this)">${t('common.cancel')}</button>
@@ -14287,10 +14287,10 @@ async function renderMissedPunchRequests(){
         ?'<span class="pill in" style="font-size:10px">'+t('punch.inShort')+'</span>'
         :'<span class="pill out" style="font-size:10px">'+t('punch.outShort')+'</span>';
       const reason=esc(r.reason||'');
-      const timeStr=(r.requested_time||'').slice(0,5);
+      const timeStr=esc(String(r.requested_time||'').slice(0,5));
       return `<div class="mobile-card-row">
         <div class="mc-name"><span style="font-weight:500">${esc(r.emp_name)}</span>${typePill}</div>
-        <div class="mc-row"><span>${t('missed.date')}</span><span>${r.requested_date}</span></div>
+        <div class="mc-row"><span>${t('missed.date')}</span><span>${esc(r.requested_date)}</span></div>
         <div class="mc-row"><span>${t('missed.time')}</span><span>${timeStr}</span></div>
         ${reason?`<div class="mc-row"><span>${t('missed.reason')}</span><span style="font-size:12px">${reason}</span></div>`:''}
         ${r.origin==='geofence_refused'?`<div class="mc-row" style="display:block">${refusedEvidence(r)}</div>`:''}
@@ -14301,7 +14301,7 @@ async function renderMissedPunchRequests(){
         </div>
         <div class="mpr-edit" style="display:none;padding:4px 0">
           <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px">
-            <input type="date" class="mpr-date-input" value="${r.requested_date}" style="padding:5px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:inherit">
+            <input type="date" class="mpr-date-input" value="${esc(r.requested_date)}" style="padding:5px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:inherit">
             <input type="time" class="mpr-time-input" value="${timeStr}" style="padding:5px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:inherit">
           </div>
           <div style="display:flex;gap:6px">
@@ -16631,9 +16631,9 @@ async function generateReport(){
       esc(r.empName||'') + (r.isManual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + (r.isPaidBreak?' <span class="break-badge">PAID BREAK</span>':'') + (r.isFixed?' <span class="break-badge">'+esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))+'</span>':''),
       [r.siteName!=='—' ? [t('admin.col.site')||'Site', esc(r.siteName)] : null,
        r.labelId ? [t('labels.shiftField')||'Label', labelBadge({label_id:r.labelId})] : null,
-       [t('reports.date')||'Date', r.date],
-       [t('punch.in')||'In', `<span style="color:var(--green)">${r.punchIn}</span>`],
-       [t('punch.out')||'Out', r.punchOut!=='—' ? `<span style="color:var(--red)">${r.punchOut}</span>` : '—'],
+       [t('reports.date')||'Date', esc(r.date)],
+       [t('punch.in')||'In', `<span style="color:var(--green)">${esc(r.punchIn)}</span>`],
+       [t('punch.out')||'Out', r.punchOut!=='—' ? `<span style="color:var(--red)">${esc(r.punchOut)}</span>` : '—'],
        [cardRegLbl(r.trackOT&&r.otHours>0), r.hours!==null
           ? `<strong>${(r.trackOT?(r.hours-(r.otHours||0)):r.hours).toFixed(2)}</strong>`+(r.isFixed?` <span style="color:var(--text3);font-size:11px">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</span>`:'')
           : (r.isFixed?(t('reports.onRun')||'On a run'):(t('reports.stillIn')||'Still in'))],
@@ -16670,9 +16670,9 @@ async function generateReport(){
       <td><span style="font-weight:500">${esc(r.empName)}</span>${r.empCode?`<span style="color:var(--text2);font-size:11px;margin-left:6px">${esc(r.empCode)}</span>`:''}${r.isManual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${r.isPaidBreak?`<span class="break-badge">${t('reports.paidBreak')}</span>`:''}${r.isFixed?`<span class="break-badge" title="${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}">${esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))}</span>`:''}</td>
       <td style="font-size:12px;color:var(--text2)">${r.siteName!=='—'?`<span class="pill site" style="font-size:10px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(r.siteName)}</span>`:''}</td>
       ${LC?`<td>${labelBadge({label_id:r.labelId}).replace('margin-left:6px','')||''}</td>`:''}
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text2)">${r.date}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--green)">${r.punchIn}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--red)">${r.punchOut!=='—'?r.punchOut:'<span style="color:var(--text3)">—</span>'}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text2)">${esc(r.date)}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--green)">${esc(r.punchIn)}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--red)">${r.punchOut!=='—'?esc(r.punchOut):'<span style="color:var(--text3)">—</span>'}</td>
       <td class="num" style="font-family:'DM Mono',monospace;font-weight:600">${r.hours!==null?(r.trackOT?(r.hours-(r.otHours||0)).toFixed(2):r.hours.toFixed(2)):'<span style="color:var(--text3)">'+(r.isFixed?(t('reports.onRun')||'On a run'):t('reports.stillIn'))+'</span>'}${r.isFixed&&r.hours!==null?`<div style="font-size:10.5px;color:var(--text3);font-weight:400">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</div>`:''}</td>
       <td class="num">${r.hours!==null?otCell:'<span style="color:var(--text3)">—</span>'}</td>
       ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px">${r.hours!==null?r.hours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}
@@ -17169,13 +17169,13 @@ async function loadActivityPage(){
   if(actCards) actCards.innerHTML=show.map(p=>{
     const pco=C.companies.find(c=>c.id===p.company_id);
     const site=C.sites.find(s2=>s2.id===p.site_id);
-    const pill=`<span class="pill ${p.type.toLowerCase()}">${p.type==='IN'?t('punch.in').replace('✓ ',''):t('punch.out').replace('✕ ','')}</span>`;
+    const pill=`<span class="pill ${p.type==='IN'?'in':'out'}">${p.type==='IN'?t('punch.in').replace('✓ ',''):t('punch.out').replace('✕ ','')}</span>`;
     return mcard(
       esc(p.emp_name||'') + (p.is_manual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + channelBadge(p) + reviewBadges(p) + breakBadge(p) + switchBadge(p) + labelBadge(p) + punchMapBtn(p),
       [[t('admin.col.site')||'Site', esc([pco?.name,site?.name].filter(Boolean).join(' · ')||'—')],
        [t('admin.col.type')||'Type', pill],
-       [t('reports.date')||'Date', p.punch_date],
-       [t('reports.time')||'Time', String(p.punch_time||'').slice(0,5)],
+       [t('reports.date')||'Date', esc(p.punch_date)],
+       [t('reports.time')||'Time', esc(String(p.punch_time||'').slice(0,5))],
        ...(p.geo_note?[[t('activity.empNote')||"Employee's note", esc(p.geo_note)]]:[])],
       _actCanEdit(p)?`<button class="btn-secondary" style="font-size:12px" onclick="openEditPunch('${p.id}')">${t('common.edit')||'Edit'}</button>
        <button class="btn-danger" style="font-size:12px" onclick="confirmDeletePunch('${p.id}')">${t('common.delete')||'Delete'}</button>`:''
@@ -17190,9 +17190,9 @@ async function loadActivityPage(){
       <td><input type="checkbox" class="act-row-check" data-punch-id="${p.id}" onclick="onActivityRowCheckChange()" style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer"></td>
       <td style="font-weight:500">${esc(p.emp_name)}${emp?.emp_code?`<span style="color:var(--text3);font-size:11px;margin-left:5px">${esc(emp.emp_code)}</span>`:''}${p.is_manual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${channelBadge(p)}${reviewBadges(p)}${breakBadge(p)}${switchBadge(p)}${labelBadge(p)}${punchMapBtn(p)}${geoNoteLine(p)}</td>
       <td style="font-size:12px">${esc(coSite||'—')}</td>
-      <td><span class="pill ${p.type.toLowerCase()}">${p.type==="IN"?t("punch.in").replace("✓ ",""):t("punch.out").replace("✕ ","")}</span></td>
-      <td style="color:var(--text2);font-size:12px;font-family:'DM Mono',monospace">${p.punch_date}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px">${p.punch_time}</td>
+      <td><span class="pill ${p.type==='IN'?'in':'out'}">${p.type==="IN"?t("punch.in").replace("✓ ",""):t("punch.out").replace("✕ ","")}</span></td>
+      <td style="color:var(--text2);font-size:12px;font-family:'DM Mono',monospace">${esc(p.punch_date)}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:12px">${esc(p.punch_time)}</td>
       <td><div style="display:flex;gap:5px">
         ${_actCanEdit(p)?`
         <button class="btn-amber" style="padding:4px 10px;font-size:11px" onclick="openEditPunch('${p.id}')">${t('common.edit')}</button>
@@ -17318,6 +17318,8 @@ function renderActShifts(punches, siteId, labelF){
   const fixOf=s=>{
     const p=s.inP||s.outP;
     if((s.state!=='noout'&&s.state!=='noin')||(isManager()&&!(managerSiteIds||[]).includes(p.site_id))) return '';
+    // The date goes into an onclick string, where esc() does not help (the browser decodes &#39; back to a quote).
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s.date||''))) return '';
     const type=s.state==='noout'?'OUT':'IN';
     return `<button class="btn-primary" style="width:auto;padding:5px 12px;font-size:12px;margin-top:0" onclick="actAddMissing('${s.empId}','${esc(s.date)}','${type}')">${esc(type==='OUT'?(t('activity.addOut')||'Add clock-out'):(t('activity.addIn')||'Add clock-in'))}</button>`;
   };
@@ -17738,7 +17740,7 @@ async function savePunchEdit(){
     const idx=C.punches.findIndex(p=>p.id===id);
     if(idx!==-1)C.punches[idx]={...C.punches[idx],...upd};
     closeModal('editPunchModal');loadActivityPage();
-  }catch(e){showMsg('editPunchMsg',e.message,'error');}
+  }catch(e){showMsg('editPunchMsg',esc(e.message),'error');}
 }
 
 function confirmDeletePunch(id){
@@ -17836,10 +17838,10 @@ function _isNearDuplicate(other, atIso){
 }
 function _duplicatePunchMessage(other){
   return (t('addPunch.errDuplicate')||'This looks like a duplicate: there is already an {type} at {when}, within 10 minutes (it may have come from the employee\'s phone). Edit that punch instead.')
-    .replace('{type}',String(t(other.type==='IN'?'punch.in':'punch.out')||other.type).replace(/^[✓✕]\s*/,'')).replace('{when}',`${other.punch_date} ${(other.punch_time||'').slice(0,5)}`);
+    .replace('{type}',String(t(other.type==='IN'?'punch.in':'punch.out')||other.type).replace(/^[✓✕]\s*/,'')).replace('{when}',esc(`${other.punch_date} ${String(other.punch_time||'').slice(0,5)}`));
 }
 function _punchSequenceError(type, prev, next, atIso){
-  const at=p=>`${p.punch_date} ${(p.punch_time||'').slice(0,5)}`;
+  const at=p=>esc(`${p.punch_date} ${String(p.punch_time||'').slice(0,5)}`);
   if(type==='IN'){
     if(prev&&prev.type==='IN') return {error:(t('addPunch.errAlreadyIn')||'This employee is already clocked IN since {when}. Add the missing OUT first, or edit that punch.').replace('{when}',at(prev))};
     if(next&&next.type==='IN'&&_isNearDuplicate(next,atIso)) return {error:_duplicatePunchMessage(next)};
@@ -17856,7 +17858,7 @@ function _punchSequenceError(type, prev, next, atIso){
 // which is the only way this reads cleanly: IN-then-OUT slotted before a later IN is a perfectly
 // ordinary sequence, even though the IN on its own momentarily is not.
 function _punchPairError(prev, next){
-  const at=p=>`${p.punch_date} ${(p.punch_time||'').slice(0,5)}`;
+  const at=p=>esc(`${p.punch_date} ${String(p.punch_time||'').slice(0,5)}`);
   if(prev&&prev.type==='IN') return {error:(t('addPunch.errAlreadyIn')||'This employee is already clocked IN since {when}. Add the missing OUT first, or edit that punch.').replace('{when}',at(prev))};
   if(next&&next.type==='OUT') return {warn:(t('addPunch.warnNextOut')||'The next punch ({when}) is also an OUT. Adding this leaves two clock-outs in a row. Add it anyway?').replace('{when}',at(next))};
   return null;
@@ -17922,7 +17924,7 @@ async function saveAddPunch(){
     const inner = next && new Date(next.punched_at) < new Date(punched_at_out) ? next : null;
     if(inner){
       showMsg('addPunchMsg',(t('addPunch.errOverlap')||'There is already a punch at {when}, inside the shift you are adding. Edit that punch instead.')
-        .replace('{when}',`${inner.punch_date} ${(inner.punch_time||'').slice(0,5)}`),'error');
+        .replace('{when}',esc(`${inner.punch_date} ${String(inner.punch_time||'').slice(0,5)}`)),'error');
       return;
     }
     // The OUT of a pair landing within 10 minutes of an existing OUT is the same event entered twice.

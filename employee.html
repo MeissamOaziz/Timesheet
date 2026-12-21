@@ -2044,8 +2044,8 @@ async function loadPeriodData(period) {
     if(cardsEl) cardsEl.innerHTML = pairs.map(p => `
       <div class="pcard">
         <div class="pcard-date">${fmtDate(p.date)}${p.isBreak?breakTag:''}</div>
-        <div class="pcard-row"><span>${t('thIn')||'Clock In'}</span><span class="punch-type-in">${p.in}</span></div>
-        <div class="pcard-row"><span>${t('thOut')||'Clock Out'}</span><span>${p.out !== '—' ? `<span class="punch-type-out">${p.out}</span>` : '—'}</span></div>
+        <div class="pcard-row"><span>${t('thIn')||'Clock In'}</span><span class="punch-type-in">${escHtml(p.in)}</span></div>
+        <div class="pcard-row"><span>${t('thOut')||'Clock Out'}</span><span>${p.out !== '—' ? `<span class="punch-type-out">${escHtml(p.out)}</span>` : '—'}</span></div>
         ${hasLabels ? `<div class="pcard-row"><span>${t('thLabel')||'Job'}</span><span>${labelChip(p)}</span></div>` : ''}
         <div class="pcard-row"><span>${t('thHours')||'Hours'}</span><span style="font-family:'DM Mono',monospace;text-align:right">${p.hours ? fmtNum(p.hours, 2) + 'h' : '—'}${fixedNote(p)}</span></div>
       </div>`).join('');
@@ -2053,8 +2053,8 @@ async function loadPeriodData(period) {
     bodyEl.innerHTML = pairs.map(p => `
       <tr>
         <td style="font-weight:500">${fmtDate(p.date)}${p.isBreak?breakTag:''}</td>
-        <td><span class="punch-type-in">${p.in}</span></td>
-        <td>${p.out !== '—' ? `<span class="punch-type-out">${p.out}</span>` : '<span style="color:var(--text3)">—</span>'}</td>
+        <td><span class="punch-type-in">${escHtml(p.in)}</span></td>
+        <td>${p.out !== '—' ? `<span class="punch-type-out">${escHtml(p.out)}</span>` : '<span style="color:var(--text3)">—</span>'}</td>
         ${hasLabels ? `<td>${labelChip(p)}</td>` : ''}
         <td style="font-family:\'DM Mono\',monospace;font-size:12px">${p.hours ? fmtNum(p.hours, 2) + 'h' : '—'}${fixedNote(p)}</td>
       </tr>

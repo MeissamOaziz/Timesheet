@@ -1244,7 +1244,6 @@ function wallNowIn(tz: string, nowMs = Date.now()): { date: string; time: string
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${String(+p.hour % 24).padStart(2, '0')}:${p.minute}:${p.second}` };
 }
 
-// "24:05" (some old browsers' midnight) and "9:05" become "00:05:00" / "09:05:00"; anything else gives null.
 function validDate(date: unknown): boolean {
   const d = typeof date === 'string' ? DATE_PARTS_RE.exec(date) : null;
   if (!d) return false;
@@ -1252,6 +1251,16 @@ function validDate(date: unknown): boolean {
   return new Date(ms).getUTCDate() === +d[3] && new Date(ms).getUTCMonth() === +d[2] - 1;
 }
 
+// Session writes to punches: a field that is sent must have the stored shape (YYYY-MM-DD, HH:MM or HH:MM:SS,
+// IN or OUT). These columns are text and every report page shows them (security review 2026-12-21, F1).
+function punchShapeError(row: Record<string, unknown>): string | null {
+  if ('punch_date' in row && !validDate(row.punch_date)) return 'punch_date';
+  if ('punch_time' in row && !(typeof row.punch_time === 'string' && WALL_TIME_RE.test(row.punch_time))) return 'punch_time';
+  if ('type' in row && row.type !== 'IN' && row.type !== 'OUT') return 'type';
+  return null;
+}
+
+// "24:05" (some old browsers' midnight) becomes "00:05:00" and "09:05" becomes "09:05:00"; anything else gives null.
 function normWallTime(time: unknown): string | null {
   const t = typeof time === 'string' ? WALL_TIME_RE.exec(time) : null;
   return t ? `${String(+t[1] % 24).padStart(2, '0')}:${t[2]}:${t[3] || '00'}` : null;
@@ -3598,6 +3607,25 @@ Deno.serve(async (req: Request) => {
       for (const r of bodyRows(body)) {
         const badField = joinRequestShapeError(r);
         if (badField) return errResp(`Invalid ${badField}`, 400);
+      }
+    }
+    // punch_date / punch_time are text columns shown on every report page: whoever writes them through a
+    // session (owners, co-admins, managers, super admins) must send a real date and a wall time, nothing else.
+    if (table === 'punches' && method !== 'DELETE') {
+      // Only a row or a list of rows is checked, so only those are forwarded.
+      const isRow = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
+      if (!(isRow(body) || (Array.isArray(body) && body.length > 0 && body.every(isRow)))) {
+        logAudit(authedAdminId, 'punch_shape_blocked', table, method, 'body');
+        return errResp('Invalid body', 400);
+      }
+      for (const r of bodyRows(body)) {
+        const badField = punchShapeError(r);
+        if (badField) {
+          logAudit(authedAdminId, 'punch_shape_blocked', table, method, badField);
+          return errResp(`Invalid ${badField}`, 400);
+        }
+        // Stored like the kiosk stores it: HH:MM:SS, and an old browser's "24:05" as "00:05".
+        if ('punch_time' in r) r.punch_time = normWallTime(r.punch_time);
       }
     }
   }
