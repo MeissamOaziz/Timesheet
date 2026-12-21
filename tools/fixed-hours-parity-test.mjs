@@ -86,9 +86,14 @@ function extractFn(src, name) {
 async function loadSummary(src, tag) {
   if (!src) return null;
   const parts = [block(src) || '', ...['esc', 'oneLine', 'formatTime', 'formatHours', 'suspectPair', 'dayAfter', 'totalsForPunches', 'buildEmailHtml'].map((n) => extractFn(src, n) || '')];
+  // The payroll summary's own output (CSV + HTML), with the constants the CSV helpers use.
+  const consts = ['FORMULA_START', 'PLAIN_NUMBER'].map((n) => (new RegExp(`^const ${n} = .*$`, 'm').exec(src) || [''])[0]);
+  const payroll = ['csvEscape', 'csvText', 'buildPayrollCsv', 'buildPayrollSummaryHtml'].map((n) => extractFn(src, n) || '');
+  const hasPayroll = payroll.every(Boolean) && consts.every(Boolean);
+  if (hasPayroll) parts.push(...consts, ...payroll);
   const core = block(src) ? 'fixedPaidRuns, fixedRuleOf, ' : '';
   const f = join(scratch, `sps-${tag}.ts`);
-  writeFileSync(f, parts.join('\n') + `\nexport { ${core}totalsForPunches, buildEmailHtml };\n`);
+  writeFileSync(f, parts.join('\n') + `\nexport { ${core}totalsForPunches, buildEmailHtml, formatHours${hasPayroll ? ', buildPayrollCsv, buildPayrollSummaryHtml' : ''} };\n`);
   return import(pathToFileURL(f).href);
 }
 const spsNew = await loadSummary(read('supabase/functions/send-period-summary/index.ts'), 'new');
@@ -149,6 +154,58 @@ if (spsOld) {
   }
 }
 
+// ── WP3 (audit 2026-12-19): overtime switched off, "7h 60m", deactivated people on the payroll sheet ──────────
+// B-1: with overtime tracking off, the payroll summary and CSV split a 10 h day into 8 regular + 2 overtime, while
+// the admin report and the admin app say 10 regular. Expected: regular = total, overtime 0. Tracking ON must not move.
+// B-10: 07:59:58-15:59:40 printed "7h 60m". C-1: a deactivated person is marked, and the CSV gains a LAST column.
+console.log('\n── WP3: overtime off, minutes, inactive (send-period-summary)');
+const OT_OFF_S1 = [P('s1a', 'IN', '2026-12-08', '07:00:00'), P('s1b', 'OUT', '2026-12-08', '17:00:00')];
+const OT_OFF_S5 = [0, 1, 2, 3, 4].flatMap((k) => [P(`s5i${k}`, 'IN', addDays('2026-12-07', k), '07:00:00'), P(`s5o${k}`, 'OUT', addDays('2026-12-07', k), '17:00:00')]);
+const S4_TOOR = [0, 1, 2, 3, 4, 5].flatMap((k) => [P(`t${k}i`, 'IN', addDays('2026-12-07', k), '07:00:00'), P(`t${k}o`, 'OUT', addDays('2026-12-07', k), '17:00:00')]);
+const plain = (cap, wk) => ({ roundMin: 0, dailyCap: cap, weeklyCap: wk, weekStartsSunday: false, breakCapMinutes: 0, fixedRule: null, periodEnd: '2026-12-13' });
+const rgt = (t) => [+t.total.toFixed(2), +t.regular.toFixed(2), +t.overtime.toFixed(2)].join('/');
+{
+  const s1 = spsNew.totalsForPunches(OT_OFF_S1, { ...plain(8, 40), trackOvertime: false });
+  ok('B-1 S1: tracking off, one 10 h day = 10/10/0', rgt(s1) === '10/10/0', rgt(s1));
+  const s5 = spsNew.totalsForPunches(OT_OFF_S5, { ...plain(8, 40), trackOvertime: false });
+  ok('B-1 S5: tracking off, 5 x 10 h = 50/50/0', rgt(s5) === '50/50/0', rgt(s5));
+  // Tracking on: unchanged, on the real customer settings (7 h / 35 h and 12 h / 50 h), not only 8/40.
+  const on8 = spsNew.totalsForPunches(OT_OFF_S1, { ...plain(8, 40), trackOvertime: true });
+  ok('tracking on, 8/40, one 10 h day = 10/8/2', rgt(on8) === '10/8/2', rgt(on8));
+  const thrive = spsNew.totalsForPunches(OT_OFF_S5.map((p) => p.type === 'OUT' ? { ...p, punched_at: new Date(`${p.punch_date}T15:00:00`).toISOString(), punch_time: '15:00:00' } : p), { ...plain(7, 35), trackOvertime: true });
+  ok('tracking on, 7/35 (5 x 8 h) = 40/35/5', rgt(thrive) === '40/35/5', rgt(thrive));
+  const toor = spsNew.totalsForPunches(S4_TOOR, { ...plain(12, 50), trackOvertime: true });
+  ok('tracking on, 12/50 (6 x 10 h) = 60/50/10', rgt(toor) === '60/50/10', rgt(toor));
+  ok('the default (no option given, as QuickBooks day_totals calls it) still splits overtime', rgt(spsNew.totalsForPunches(OT_OFF_S1, plain(8, 40))) === '10/8/2');
+  if (spsOld) {
+    for (const [name, sc, cap, wk] of [['8/40', OT_OFF_S5, 8, 40], ['12/50', S4_TOOR, 12, 50], ['7/35 + rule scenario', scenario(BASE_DAY), 7, 35]]) {
+      const a = spsOld.totalsForPunches(sc, plain(cap, wk)), b = spsNew.totalsForPunches(sc, { ...plain(cap, wk), trackOvertime: true });
+      ok(`tracking on = base (${name})`, rgt(a) === rgt(b), `${rgt(a)} vs ${rgt(b)}`);
+    }
+  }
+  // B-10
+  ok('B-10: 7.9995 h reads "8h 0m"', spsNew.formatHours((Date.parse('2026-12-08T15:59:40') - Date.parse('2026-12-08T07:59:58')) / 3600000) === '8h 0m');
+  ok('B-10: 0.5 h reads "0h 30m", 0 reads "0h 0m"', spsNew.formatHours(0.5) === '0h 30m' && spsNew.formatHours(0) === '0h 0m');
+  const h60 = spsNew.buildEmailHtml({ ...emailParams([P('m1', 'IN', '2026-12-08', '07:59:58'), P('m2', 'OUT', '2026-12-08', '15:59:40')], 0), punchRounding: 0, breakCapMinutes: 0 });
+  ok('B-10: employee email has no "60m"', !/\b60m\b/.test(h60) && /8h 0m/.test(h60));
+  // B-1 + C-1 on the rendered payroll output
+  if (spsNew.buildPayrollCsv) {
+    const rows = [
+      { name: 'Active Al', code: 'A1', site: 'Plateau', days: 1, ...s1, inactive: false },
+      { name: 'Gone Gil', code: '', site: 'Plateau', days: 5, ...s5, inactive: true },
+    ];
+    const csv = spsNew.buildPayrollCsv(rows, '2026-12-07', '2026-12-13').split('\r\n');
+    ok('CSV: existing columns keep their positions, Status is the last column',
+      csv[0] === 'Employee,Employee code,Site,Days worked,Regular hours,Overtime hours,Total hours,Period start,Period end,Status', csv[0]);
+    ok('CSV, tracking off: 10.00 regular, 0.00 overtime, 10.00 total, Active', csv[1] === 'Active Al,A1,Plateau,1,10.00,0.00,10.00,2026-12-07,2026-12-13,Active', csv[1]);
+    ok('CSV: the deactivated person is listed and marked Inactive', csv[2] === 'Gone Gil,,Plateau,5,50.00,0.00,50.00,2026-12-07,2026-12-13,Inactive', csv[2]);
+    const html = spsNew.buildPayrollSummaryHtml({ companyName: 'Test Co', scopeLabel: null, periodStart: '2026-12-07', periodEnd: '2026-12-13', freqLabel: 'Weekly',
+      rows, trackOvertime: false, roundMin: 0, dailyCap: 8, weeklyCap: 40, breakCapMinutes: 0 });
+    ok('HTML, tracking off: no overtime column, regular = total (10h 0m twice for Al)', !/>Overtime</.test(html) && (html.match(/>10h 0m</g) || []).length === 2);
+    ok('HTML: the deactivated person is marked (inactive)', /Gone Gil[\s\S]{0,80}\(inactive\)/.test(html) && !/Active Al[^<]*<span[^>]*>\(inactive\)/.test(html));
+  } else ok('payroll CSV/HTML helpers found in send-period-summary', false);
+}
+
 // ── punch-alerts: run the real handler with a stubbed database; a tiny threshold makes every day report its hours
 console.log('\n── daily overtime alert (punch-alerts)');
 async function runAlerts(src, punches, rule, tag) {
@@ -207,7 +264,7 @@ const server = await new Promise((r) => { const s = createServer(async (q, res) 
 const URL0 = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch();
 
-async function reportOf(prefix, punches, rule) {
+async function reportOf(prefix, punches, rule, co = CO) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
@@ -236,7 +293,7 @@ async function reportOf(prefix, punches, rule) {
       .map((r) => ({ date: r.date, in: r.punchIn, out: r.punchOut, hours: r.hours, reg: r.regHours, ot: r.otHours, fixed: !!r.isFixed, real: r.realHours }));
     const act = buildActShifts(punches, new Date('2026-12-20T12:00:00').getTime()).map((s) => ({ date: s.date, state: s.state, hours: s.hours, fixed: !!s.fixed }));
     return { total: sub ? sub.hours : null, ot: sub ? sub.otHours : null, label: sub ? sub.subtotalLabel : '', rows, act };
-  }, { punches, rule, CO, from: BASE_DAY });
+  }, { punches, rule, CO: co, from: BASE_DAY });
   await page.close();
   return { ...out, errs };
 }
@@ -328,6 +385,15 @@ console.log('\n── forgotten clock-out and period end: same answer everywhere
   ok('portal: same total', near(num(po.vals[0]), WANT, 0.06) && near(po.rowSum, WANT, 0.06), `${po.vals[0]} / ${po.rowSum}`);
   const t2 = spsNew.totalsForPunches(EDGE, { ...sumOpts, forgotOutHours: 80 });
   ok('a company whose forgot-clock-out limit is longer than the gap pays it (limit is per company)', near(t2.total, WANT + 72), String(t2.total));
+}
+
+// ── WP3 B-1: the payroll summary now agrees with the admin report when overtime tracking is off ─────────────────
+console.log('\n── overtime off: payroll summary = admin report');
+for (const [name, sc, want] of [['S1 one 10 h day', OT_OFF_S1, 10], ['S5 5 x 10 h', OT_OFF_S5, 50]]) {
+  const r = await reportOf('', sc, 0, { ...CO, track_overtime: false, ot_daily_hours: 8, ot_weekly_hours: 40, punch_rounding: 0, track_lunch_breaks: false });
+  const t = spsNew.totalsForPunches(sc, { ...plain(8, 40), trackOvertime: false });
+  ok(`${name}: admin report total ${want}, no overtime`, !r.errs.length && near(r.total, want) && !(r.ot > 0), `${r.total}/${r.ot} ${r.errs.join(' | ')}`);
+  ok(`${name}: payroll summary = admin report`, near(t.total, r.total) && near(t.regular, r.total) && t.overtime === 0, `${rgt(t)} vs ${r.total}/${r.ot}`);
 }
 
 await browser.close(); server.close();

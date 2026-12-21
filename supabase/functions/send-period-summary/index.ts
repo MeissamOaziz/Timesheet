@@ -64,6 +64,17 @@ function esc(s: unknown): string {
 }
 // Subjects are single-line text.
 function oneLine(s: unknown): string { return String(s ?? '').replace(/[\r\n]+/g, ' ').slice(0, 200); }
+// Error text for the log: one line, short, no e-mail address. nameOnly for errors that can carry text an
+// owner saved (an unexpected failure anywhere in a company's run): then only the error's type is logged.
+function logSafe(e: unknown, nameOnly = false): string {
+  if (nameOnly) {
+    // Type, plus a database error code when there is one (SQLSTATE or PGRSTnnn): neither can carry owner text.
+    const name = String((e as { name?: string })?.name || 'Error').replace(/[^\w]/g, '').slice(0, 40);
+    const code = String((e as { code?: string })?.code ?? '');
+    return /^[A-Z0-9]{5,8}$/.test(code) ? `${name} ${code}` : name;
+  }
+  return oneLine((e as { message?: string })?.message ?? e).replace(/\S+@\S+/g, '<address>').slice(0, 160);
+}
 function toDateStr(d) {
   return d.toLocaleDateString('en-CA');
 }
@@ -152,10 +163,10 @@ function formatTime(t) {
   const h12 = h % 12 || 12;
   return `${h12}:${mStr} ${ampm}`;
 }
+// Whole minutes first, then split: 7.9995 h is "8h 0m", never "7h 60m".
 function formatHours(h) {
-  const hrs = Math.floor(h);
-  const mins = Math.round((h - hrs) * 60);
-  return `${hrs}h ${mins}m`;
+  const totalMin = Math.round(Math.max(0, Number(h) || 0) * 60);
+  return `${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
 }
 /* FIXED-PAID-RUNS:BEGIN (identical copies: index.html, employee.html, supabase/functions/send-period-summary/index.ts,
    supabase/functions/punch-alerts/index.ts; tools/fixed-hours-parity-test.mjs fails if they differ or disagree) */
@@ -439,7 +450,8 @@ async function sendEmail(to, subject, html, attachments) {
   });
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Resend error for ${to}: ${err}`);
+    // No recipient address here: callers log this message.
+    throw new Error(`Resend error ${res.status}: ${err}`);
   }
 }
 // ── Consolidated payroll summary ─────────────────────────────────────────────
@@ -458,7 +470,9 @@ async function sendEmail(to, subject, html, attachments) {
 // split on the exact email their accountant runs payroll from. Two-stage rule, same as the
 // admin report and the employee portal: daily overtime first, then a weekly cap on top.
 function totalsForPunches(punches, opts) {
-  const { roundMin = 0, dailyCap = 8, weeklyCap = 40, weekStartsSunday = false, breakCapMinutes = 0, fixedRule = null, forgotOutHours = 14, periodEnd = null } = opts || {};
+  // trackOvertime false: every hour is regular (the company does not pay overtime), as in the admin report.
+  // Defaults to true so callers that do their own overtime handling (QuickBooks day_totals) are unchanged.
+  const { roundMin = 0, dailyCap = 8, weeklyCap = 40, weekStartsSunday = false, breakCapMinutes = 0, fixedRule = null, forgotOutHours = 14, periodEnd = null, trackOvertime = true } = opts || {};
   // Punches are read one day past the period: only what STARTED inside it counts here.
   const inPeriod = (date) => !periodEnd || date <= periodEnd;
   const round = (iso) => {
@@ -536,6 +550,7 @@ function totalsForPunches(punches, opts) {
     regular += Math.max(0, reg);
     overtime += Math.max(0, ot);
   }
+  if (!trackOvertime) { regular += overtime; overtime = 0; }
   // dayHours / openDates: the same figures per day, for the QuickBooks hours (one entry per employee per day; a day
   // with an unclosed punch is held back). Nothing else reads them.
   return { regular, overtime, total: regular + overtime, openPunches, days, dayHours: { ...dayHoursMap }, openDates: [...openDates].sort() };
@@ -543,7 +558,7 @@ function totalsForPunches(punches, opts) {
 
 function csvEscape(v) {
   const s = String(v ?? '');
-  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 // Spreadsheet formula injection: an employee name, code or site name that begins with = + - @ (or a tab / CR)
@@ -557,11 +572,12 @@ function csvText(v) {
 }
 
 function buildPayrollCsv(rows, periodStart, periodEnd) {
-  const head = ['Employee', 'Employee code', 'Site', 'Days worked', 'Regular hours', 'Overtime hours', 'Total hours', 'Period start', 'Period end'];
+  // Status is the LAST column so the earlier columns keep their positions for existing imports.
+  const head = ['Employee', 'Employee code', 'Site', 'Days worked', 'Regular hours', 'Overtime hours', 'Total hours', 'Period start', 'Period end', 'Status'];
   const body = rows.map((r) => [
     csvText(r.name), csvText(r.code || ''), csvText(r.site || ''), r.days,
     r.regular.toFixed(2), r.overtime.toFixed(2), r.total.toFixed(2),
-    periodStart, periodEnd
+    periodStart, periodEnd, r.inactive ? 'Inactive' : 'Active'
   ].map(csvEscape).join(','));
   return [head.join(','), ...body].join('\r\n');
 }
@@ -575,7 +591,7 @@ function buildPayrollSummaryHtml(params) {
   const otHead = trackOvertime ? '<th style="padding:9px 12px;text-align:right;font-size:12px;color:#64748b;font-weight:600">Overtime</th>' : '';
   const rowsHtml = rows.map((r, i) => `
     <tr style="background:${i % 2 ? '#f8fafc' : '#ffffff'}">
-      <td style="padding:9px 12px;font-size:13px;color:#0f172a">${esc(r.name)}${r.code ? ` <span style="color:#94a3b8">${esc(r.code)}</span>` : ''}</td>
+      <td style="padding:9px 12px;font-size:13px;color:#0f172a">${esc(r.name)}${r.code ? ` <span style="color:#94a3b8">${esc(r.code)}</span>` : ''}${r.inactive ? ' <span style="color:#b45309">(inactive)</span>' : ''}</td>
       <td style="padding:9px 12px;font-size:13px;color:#64748b">${r.site ? esc(r.site) : '—'}</td>
       <td style="padding:9px 12px;font-size:13px;color:#64748b;text-align:right">${r.days}</td>
       <td style="padding:9px 12px;font-size:13px;color:#0f172a;text-align:right;font-variant-numeric:tabular-nums">${fmt(r.regular)}</td>
@@ -652,17 +668,42 @@ async function allPunches(cols, empId, startStr, endStr) {
 }
 
 // Build the rows once per scope, then mail them to everyone in that scope.
+// Every employee, deactivated ones included: someone deactivated on their last day still has hours to be
+// paid. Like everyone else, they only appear when they have hours or an open punch in the period, and are
+// marked inactive. Read in pages, ordered: PostgREST stops silently at 1000 rows.
 async function buildSummaryRows(company, siteId, startStr, endStr) {
-  let q = supabase.from('employees').select('id,name,emp_code,site_id,fixed_paid_minutes,fixed_paid_from').eq('company_id', company.id).eq('active', true);
-  if (siteId) q = q.eq('site_id', siteId);
-  const { data: emps, error } = await q;
-  if (error) throw error;
+  const emps = [];
+  for (let from = 0; from < 100000; from += 1000) {
+    let q = supabase.from('employees').select('id,name,emp_code,site_id,active,fixed_paid_minutes,fixed_paid_from').eq('company_id', company.id);
+    if (siteId) q = q.eq('site_id', siteId);
+    const { data: page, error } = await q.order('id', { ascending: true }).range(from, from + 999);
+    if (error) throw error;
+    emps.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
+  // Deactivated people are added up only when they have a punch dated in the period: one cheap lookup per
+  // hundred of them, instead of a full punch read for everyone ever deactivated (years of turnover would
+  // slow the shared hourly run). Looked up by employee id, not by the punch's company column.
+  const active = emps.filter((e) => e.active === true);
+  const inactive = emps.filter((e) => e.active !== true);
+  const punchedInPeriod = new Set();
+  for (let i = 0; i < inactive.length; i += 100) {
+    const ids = inactive.slice(i, i + 100).map((e) => e.id);
+    for (let from = 0; from < 100000; from += 1000) {
+      const { data: page, error } = await supabase.from('punches').select('emp_id').in('emp_id', ids)
+        .gte('punch_date', startStr).lte('punch_date', endStr)
+        .order('id', { ascending: true }).range(from, from + 999);
+      if (error) throw error;
+      for (const p of page || []) punchedInPeriod.add(p.emp_id);
+      if (!page || page.length < 1000) break;
+    }
+  }
 
   const { data: sites } = await supabase.from('sites').select('id,name').eq('company_id', company.id);
   const siteName = (id) => (sites || []).find((s) => s.id === id)?.name || null;
 
   const rows = [];
-  for (const e of emps || []) {
+  for (const e of [...active, ...inactive.filter((x) => punchedInPeriod.has(x.id))]) {
     const { data: punches, error: pErr } = await allPunches('type,punch_date,punched_at,is_break,is_switch', e.id, startStr, dayAfter(endStr));
     if (pErr) throw pErr;
     const tot = totalsForPunches(punches || [], {
@@ -674,13 +715,15 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
       fixedRule: fixedRuleOf(e),
       forgotOutHours: company.forgot_out_hours || 14,
       periodEnd: endStr,
+      // Only an explicit "on" splits overtime; off or never set means every hour is regular.
+      trackOvertime: company.track_overtime === true,
     });
     // Someone with no punches at all in the period is noise on a payroll sheet; someone with an
     // unclosed punch still needs to be seen, so they stay in.
     if (tot.total === 0 && tot.openPunches === 0) continue;
-    rows.push({ name: e.name, code: e.emp_code, site: siteName(e.site_id), ...tot });
+    rows.push({ name: e.name, code: e.emp_code, site: siteName(e.site_id), inactive: e.active !== true, ...tot });
   }
-  rows.sort((a, b) => a.name.localeCompare(b.name));
+  rows.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
   return rows;
 }
 
@@ -702,12 +745,14 @@ async function sendPayrollSummaries(company, startStr, endStr, result) {
     try {
       rows = await buildSummaryRows(company, siteId, startStr, endStr);
     } catch (e) {
-      result.errors.push(`summary rows (${scopeLabel || 'all sites'}): ${e.message}`);
+      // Fixed text in the answer (no site name, no database message); the detail goes to the log.
+      result.errors.push('summary rows: read failed');
+      console.error('period summary rows failed', company.id, siteId || 'all', logSafe(e));
       continue;
     }
     const html = buildPayrollSummaryHtml({
       companyName: company.name, scopeLabel, periodStart: startStr, periodEnd: endStr,
-      freqLabel, rows, trackOvertime: company.track_overtime !== false, roundMin: company.punch_rounding || 0,
+      freqLabel, rows, trackOvertime: company.track_overtime === true, roundMin: company.punch_rounding || 0,
       dailyCap: company.ot_daily_hours || 8, weeklyCap: company.ot_weekly_hours || 40,
       breakCapMinutes: paidBreakMinutes(company)
     });
@@ -723,7 +768,7 @@ async function sendPayrollSummaries(company, startStr, endStr, result) {
         result.recipientsSent = (result.recipientsSent || 0) + 1;
       } catch (e) {
         result.errors.push('recipient: send failed');
-        console.error('period summary recipient failed', company.id, String(e.message).slice(0, 160));
+        console.error('period summary recipient failed', company.id, logSafe(e));
       }
     }
   }
@@ -883,72 +928,87 @@ Deno.serve(async (req)=>{
         skipped: 0,
         errors: []
       };
+      // One company's problem (an invalid time zone an owner saved, a failed read) is recorded for that
+      // company only; the loop goes on, so every company after it still gets its reports this hour.
+      try {
+        // An invalid zone saved by an owner falls back to the default, as secure-db does for punches,
+        // so the company still gets its reports instead of silently getting none.
+        let tz = company.digest_timezone || 'America/Toronto';
+        try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); }
+        catch { console.error('period summary invalid time zone, using America/Toronto', company.id); tz = 'America/Toronto'; }
+        const delayDays = company.payroll_report_delay_days ?? 0;
+        const reportHour = company.payroll_report_hour ?? 8;
+        const nowLocal = localParts(now, tz);
 
-      const tz = company.digest_timezone || 'America/Toronto';
-      const delayDays = company.payroll_report_delay_days ?? 0;
-      const reportHour = company.payroll_report_hour ?? 8;
-      const nowLocal = localParts(now, tz);
-
-      // Only the one local hour the admin configured — everything else about this company is
-      // skipped without even checking the period boundary, so a company due at 8am doesn't get
-      // re-evaluated (and doesn't risk a duplicate) on every other hourly run.
-      if (nowLocal.hour !== reportHour) {
-        companyResult.skipped++;
-        results.push(companyResult);
-        continue;
-      }
-
-      const candidateDay = delayDays ? shiftLocalDay(nowLocal, -delayDays) : nowLocal;
-      const isBoundary = isPeriodBoundaryDay(candidateDay, company.week_start || 'monday', company.payroll_frequency || 'biweekly', company.payroll_anchor_date);
-      if (!isBoundary) {
-        companyResult.skipped++;
-        results.push(companyResult);
-        continue;
-      }
-      if (!(await reportsEntitled(company.id))) {
-        companyResult.skipped++;
-        results.push(companyResult);
-        continue;
-      }
-
-      const { periodStart, periodEnd } = periodBoundsForLocalDay(candidateDay, company.payroll_frequency || 'biweekly');
-      const startStr = toDateStr(periodStart);
-      const endStr = toDateStr(periodEnd);
-
-      // Dedup: the hourly cron must only process a given closed period once, even if it fires
-      // more than once during the matching hour (a retry, or a run a few minutes either side of
-      // the top of the hour).
-      if (company.payroll_report_last_sent_end === endStr) {
-        companyResult.skipped++;
-        results.push(companyResult);
-        continue;
-      }
-      await supabase.from('companies').update({ payroll_report_last_sent_end: endStr }).eq('id', company.id);
-
-      const { data: employees, error: empErr } = await supabase.from('employees').select('*').eq('company_id', company.id).eq('active', true).eq('send_report', true).not('email', 'is', null);
-      if (empErr) throw empErr;
-      for (const emp of employees || []){
-        if (!emp.email) {
+        // Only the one local hour the admin configured — everything else about this company is
+        // skipped without even checking the period boundary, so a company due at 8am doesn't get
+        // re-evaluated (and doesn't risk a duplicate) on every other hourly run.
+        if (nowLocal.hour !== reportHour) {
           companyResult.skipped++;
+          results.push(companyResult);
           continue;
         }
-        try {
-          await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, paidBreakMinutes(company), company.forgot_out_hours);
-          companyResult.sent++;
-        } catch (e) {
-          companyResult.errors.push(`employee ${emp.id}: send failed`);
-          console.error('period summary employee send failed', emp.id, String(e.message).slice(0, 160));
+
+        const candidateDay = delayDays ? shiftLocalDay(nowLocal, -delayDays) : nowLocal;
+        const isBoundary = isPeriodBoundaryDay(candidateDay, company.week_start || 'monday', company.payroll_frequency || 'biweekly', company.payroll_anchor_date);
+        if (!isBoundary) {
+          companyResult.skipped++;
+          results.push(companyResult);
+          continue;
         }
-      }
-      // Whoever runs payroll gets the consolidated version. Kept outside the employee loop and
-      // in its own try so a failure here can't stop employees getting their own summaries.
-      try {
-        await sendPayrollSummaries(company, startStr, endStr, companyResult);
+        if (!(await reportsEntitled(company.id))) {
+          companyResult.skipped++;
+          results.push(companyResult);
+          continue;
+        }
+
+        const { periodStart, periodEnd } = periodBoundsForLocalDay(candidateDay, company.payroll_frequency || 'biweekly');
+        const startStr = toDateStr(periodStart);
+        const endStr = toDateStr(periodEnd);
+
+        // Dedup: the hourly cron must only process a given closed period once, even if it fires
+        // more than once during the matching hour (a retry, or a run a few minutes either side of
+        // the top of the hour).
+        if (company.payroll_report_last_sent_end === endStr) {
+          companyResult.skipped++;
+          results.push(companyResult);
+          continue;
+        }
+        await supabase.from('companies').update({ payroll_report_last_sent_end: endStr }).eq('id', company.id);
+
+        const { data: employees, error: empErr } = await supabase.from('employees').select('*').eq('company_id', company.id).eq('active', true).eq('send_report', true).not('email', 'is', null);
+        // The period is already marked sent: a failed read must not also skip the payroll summary below.
+        if (empErr) {
+          companyResult.errors.push('employees: read failed');
+          console.error('period summary employees read failed', company.id, logSafe(empErr));
+        }
+        for (const emp of (empErr ? [] : employees || [])){
+          if (!emp.email) {
+            companyResult.skipped++;
+            continue;
+          }
+          try {
+            await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, paidBreakMinutes(company), company.forgot_out_hours);
+            companyResult.sent++;
+          } catch (e) {
+            companyResult.errors.push(`employee ${emp.id}: send failed`);
+            console.error('period summary employee send failed', emp.id, logSafe(e));
+          }
+        }
+        // Whoever runs payroll gets the consolidated version. Kept outside the employee loop and
+        // in its own try so a failure here can't stop employees getting their own summaries.
+        try {
+          await sendPayrollSummaries(company, startStr, endStr, companyResult);
+        } catch (e) {
+          companyResult.errors.push('payroll recipients: send failed');
+          console.error('period summary recipients failed', company.id, logSafe(e));
+        }
+        results.push(companyResult);
       } catch (e) {
-        companyResult.errors.push('payroll recipients: send failed');
-        console.error('period summary recipients failed', company.id, String(e.message).slice(0, 160));
+        companyResult.errors.push('company failed');
+        console.error('period summary company failed', company.id, logSafe(e, true));
+        results.push(companyResult);
       }
-      results.push(companyResult);
     }
     return new Response(JSON.stringify({
       success: true,
