@@ -16041,7 +16041,7 @@ async function testRecipient(id){
   const orig=btn?btn.textContent:'';
   if(btn){ btn.disabled=true; btn.innerHTML='<span class="mini-spin"></span>'; }
   try{
-    const data=await supaFetch('POST','email_codes',{action:'send_period_summary',body:{mode:'test_recipients', company_id:_recipCompanyId()}})||{};
+    const data=await supaFetch('POST','email_codes',{action:'send_period_summary',body:{mode:'test_recipients', company_id:_recipCompanyId(), recipient_id:id}})||{};
     if(data.success===false||data.ok===false) throw new Error((data.errors&&data.errors[0])||data.error||'Send failed');
     showToast((t('recip.testSent')||'Test summary sent for {start} to {end}.')
       .replace('{start}',data.period?.start||'').replace('{end}',data.period?.end||''),'success');

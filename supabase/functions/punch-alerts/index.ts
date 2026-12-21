@@ -104,13 +104,40 @@ async function restIn(table: string, col: string, ids: string[], query: string):
   }
   return out;
 }
+// A Resend 429, 5xx or network error is tried up to twice more: after Retry-After seconds when given (at most 5 s),
+// else 1 s then 3 s. Every wait of one run comes out of one budget, so an outage cannot hold the run for minutes;
+// once it is spent a failure is final for this run. Any other 4xx is final at once. Resend echoes the recipient in
+// its error text, so anything with an @ is cut from the message before it can reach a log.
+const RETRY_BUDGET_MS = 20000;
+let retryBudgetLeft = RETRY_BUDGET_MS;   // reset at the start of every request
+const noAddr = (s: string) => s.replace(/\S*@\S*/g, '[address]');
 async function sendEmail(to: string, subject: string, html: string) {
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: 'PunchClock Crew <noreply@punchclock.ca>', to: [to], subject, html }),
-  });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+  const payload = JSON.stringify({ from: 'PunchClock Crew <noreply@punchclock.ca>', to: [to], subject, html });
+  for (let attempt = 0; ; attempt++) {
+    let status = 0, detail = '', retryAfter: string | null = null;
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: payload,
+      });
+      if (res.ok) return;
+      status = res.status;
+      retryAfter = res.headers.get('retry-after');
+      detail = await res.text().catch(() => '');
+    } catch (e) { detail = String((e as Error)?.message ?? e); }
+    let wait = attempt === 0 ? 1000 : 3000;
+    const ra = Number(retryAfter);
+    if (retryAfter !== null && retryAfter.trim() !== '' && Number.isFinite(ra) && ra >= 0) wait = Math.min(ra * 1000, 5000);
+    const transient = status === 0 || status === 429 || status >= 500;
+    if (!transient || attempt >= 2 || wait > retryBudgetLeft) {
+      const err = new Error(`Resend ${status || 'network error'}: ${noAddr(detail)}`) as Error & { transient?: boolean };
+      err.transient = transient;   // the caller only gives claims back for a failure that may pass next run
+      throw err;
+    }
+    retryBudgetLeft -= wait;
+    await new Promise((r) => setTimeout(r, wait));
+  }
 }
 /* FIXED-PAID-RUNS:BEGIN (identical copies: index.html, employee.html, supabase/functions/send-period-summary/index.ts,
    supabase/functions/punch-alerts/index.ts; tools/fixed-hours-parity-test.mjs fails if they differ or disagree) */
@@ -230,6 +257,7 @@ function alertEmailHtml(adminName: string, companyName: string, alerts: Alert[])
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (!(await isAuthorised(req))) return unauthorizedResponse(CORS);
+  retryBudgetLeft = RETRY_BUDGET_MS;
   const body = await req.json().catch(() => ({} as Record<string, unknown>));
 
   // Harmless probe so a deployment can be verified without running the alert pass or sending mail.
@@ -342,14 +370,23 @@ Deno.serve(async (req) => {
     }
 
     // Dedupe via sent_alerts (insert ignore-duplicates; only newly-inserted are emailed)
-    const fresh: typeof candidates = [];
-    for (const c of candidates) {
+    const claim = async (alertType: string, c: typeof candidates[number]): Promise<boolean> => {
       const ins = await rest('sent_alerts', {
         method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
-        body: JSON.stringify({ alert_type: c.alert_type, ref_key: c.ref_key, company_id: c.company_id, emp_id: c.emp_id }),
+        body: JSON.stringify({ alert_type: alertType, ref_key: c.ref_key, company_id: c.company_id, emp_id: c.emp_id }),
       });
-      if (ins.ok) { const rows = await ins.json(); if (Array.isArray(rows) && rows.length) fresh.push(c); }
-    }
+      if (!ins.ok) return false;
+      const rows = await ins.json();
+      return Array.isArray(rows) && rows.length > 0;
+    };
+    const fresh: typeof candidates = [];
+    for (const c of candidates) if (await claim(c.alert_type, c)) fresh.push(c);
+
+    // The employee's side of a forgot-to-clock-out alert (their push and their own reminder mail) has its own claim,
+    // 'forgot_out_emp', that is never given back: when the team's claim is released for a retry (see below), the
+    // employee is not reminded a second time. Only alerts whose team claim is fresh this run are claimed here.
+    const forgotFresh: typeof candidates = [];
+    for (const c of fresh) if (c.alert_type === 'forgot_out' && await claim('forgot_out_emp', c)) forgotFresh.push(c);
 
     // Forgot-to-clock-out was admin-facing only (an email the employee never sees). The employee
     // is the one who can actually act on it, so push it to their own phone if they have the app —
@@ -357,7 +394,7 @@ Deno.serve(async (req) => {
     // via waitUntil, same as this file's other post-response work would be — a push failure must
     // never delay or break the admin-email response above.
     const pushJob = Promise.all(
-      fresh.filter((c) => c.alert_type === 'forgot_out').map((c) =>
+      forgotFresh.map((c) =>
         fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
@@ -375,9 +412,8 @@ Deno.serve(async (req) => {
     else await pushJob;
 
     // The employee's own email for a forgot-to-clock-out alert (see employeeForgotHtml). Recipient and name come from
-    // the database, never from the request; one per open IN through the same `fresh` dedupe.
+    // the database, never from the request; one per open IN through the employee's own claim (forgotFresh).
     let empEmailed = 0;
-    const forgotFresh = fresh.filter((c) => c.alert_type === 'forgot_out');
     if (forgotFresh.length) {
       const ids = [...new Set(forgotFresh.map((c) => c.emp_id))].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200);
       // A failed read here skips the employees' own reminder mails this run (the owner alerts are already out).
@@ -408,6 +444,7 @@ Deno.serve(async (req) => {
 
     let emailed = 0;
     let failed = 0;
+    let released = 0;
     // One low-noise push per recipient per company per run, to the same people who get the email
     // (same team, same mute_manager_alerts, same manager-site filter, same dedupe via `fresh`).
     const adminPushJobs: Promise<unknown>[] = [];
@@ -424,6 +461,7 @@ Deno.serve(async (req) => {
       }
 
       const seen = new Set<string>();
+      let coSent = 0, coFailed = 0, coTransient = 0;
       for (const person of team) {
         const key = person.email.toLowerCase();
         if (seen.has(key)) continue; // never mail the same address twice for one company
@@ -447,8 +485,24 @@ Deno.serve(async (req) => {
         try {
           await sendEmail(person.email, `Alertes PunchClock / PunchClock alerts — ${co.name}`,
             alertEmailHtml(person.name, co.name, mine.map((c) => c.alert)));
-          emailed++;
-        } catch (e) { failed++; console.error('punch-alerts: send failed:', (e as Error).message.slice(0, 80)); }
+          emailed++; coSent++;
+        } catch (e) { failed++; coFailed++; if ((e as { transient?: boolean }).transient) coTransient++; console.error('punch-alerts: send failed:', (e as Error).message.slice(0, 80)); }
+      }
+      // Nobody on this company's team got the email: give back this run's claims (exactly the rows inserted above,
+      // by alert_type + ref_key, and the company as an extra guard) so the next run, 6 h later, finds them fresh and
+      // tries again. On that retry the team push goes out again with the email (they never got it); the employee's
+      // push and reminder mail do not, their own 'forgot_out_emp' claim is never released. Only when at least one
+      // failure was retryable (429, 5xx, network): a team that failed only with permanent errors (422, 403, other 4xx)
+      // would fail the same way every run, so those claims are kept. A failed release is logged and the run goes on.
+      if (coFailed > 0 && coSent === 0 && coTransient > 0) {
+        for (const c of items) {
+          try {
+            const del = await rest(`sent_alerts?alert_type=eq.${encodeURIComponent(c.alert_type)}&ref_key=eq.${encodeURIComponent(c.ref_key)}&company_id=eq.${encodeURIComponent(coId)}`,
+              { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+            if (del.ok) released++;
+            else console.error('punch-alerts: claim release failed', del.status);
+          } catch (_e) { console.error('punch-alerts: claim release failed', 'network'); }
+        }
       }
     }
     // Backgrounded like the employee push above: a push failure must never affect the email result.
@@ -458,7 +512,7 @@ Deno.serve(async (req) => {
       if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(adminPushAll);
       else await adminPushAll;
     }
-    return new Response(JSON.stringify({ ok: true, candidates: candidates.length, fresh: fresh.length, emailed, failed, empEmailed }),
+    return new Response(JSON.stringify({ ok: failed === 0, candidates: candidates.length, fresh: fresh.length, emailed, failed, empEmailed, released }),
       { headers: { ...CORS, 'Content-Type': 'application/json' } });
   } catch (e) {
     console.error('punch-alerts error:', (e as Error).message);

@@ -1460,7 +1460,16 @@ async function periodSummaryAction(caller: Caller, rawBody: unknown): Promise<Re
     if (caller.role === 'manager') return jsonResp({ ok: false, error: 'Forbidden' }, 403);
     const coId = strOf(b.company_id, 60);
     if (!TOKEN_RE.test(coId) || !(await owns(coId))) return jsonResp({ ok: false, error: 'Forbidden' }, 403);
-    payload = { test_recipients: true, company_id: coId, ...(hasDates ? { start_date: startD, end_date: endD } : {}) };
+    // The Test button of one recipient sends to that recipient only (audit D2). It must be a recipient of this
+    // company. An older cached page sends no id: then every recipient gets the [TEST] copy, as before.
+    let recipientId = '';
+    if (b.recipient_id !== undefined && b.recipient_id !== null && b.recipient_id !== '') {
+      recipientId = strOf(b.recipient_id, 60);
+      if (!UUID_RE.test(recipientId)) return jsonResp({ ok: false, error: 'Invalid request' }, 400);
+      const rc = await restJson(`report_recipients?id=eq.${recipientId}&company_id=eq.${coId}&select=id&limit=1`);
+      if (!rc?.length) return jsonResp({ ok: false, error: 'Forbidden' }, 403);
+    }
+    payload = { test_recipients: true, company_id: coId, ...(recipientId ? { recipient_id: recipientId } : {}), ...(hasDates ? { start_date: startD, end_date: endD } : {}) };
   } else if (mode === 'manual') {
     const empId = strOf(b.emp_id, 60);
     if (!TOKEN_RE.test(empId) || !hasDates) return jsonResp({ ok: false, error: 'Invalid request' }, 400);

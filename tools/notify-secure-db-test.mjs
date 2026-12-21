@@ -113,7 +113,7 @@ async function wire(page){
   await page.evaluate(()=>testRecipient('r1'));
   await page.waitForTimeout(300);
   const p1=calls.find(c=>c.action==='send_period_summary');
-  ok('the payroll test goes to secure-db with the company only', p1&&p1.body.mode==='test_recipients'&&p1.body.company_id==='co1'&&Object.keys(p1.body).length===2&&p1.sessionToken==='tok-admin', JSON.stringify(p1&&p1.body));
+  ok('the payroll test goes to secure-db with the company and the clicked recipient only', p1&&p1.body.mode==='test_recipients'&&p1.body.company_id==='co1'&&p1.body.recipient_id==='r1'&&Object.keys(p1.body).length===3&&p1.sessionToken==='tok-admin', JSON.stringify(p1&&p1.body));
 
   // login: the token is minted first, then the admin row is read WITH it (no anonymous lookup)
   await page.evaluate(()=>{ Sess.clear&&Sess.clear(); });

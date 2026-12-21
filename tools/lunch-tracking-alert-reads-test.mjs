@@ -42,7 +42,7 @@ const day = [P('IN', 8, 0), P('OUT', 12, 0, true), P('IN', 12, 45, true), P('OUT
 const tot = (co) => S.totalsForPunches(day, { breakCapMinutes: S.paidBreakMinutes(co), periodEnd: '2026-12-07' }).total;
 ok('summary, tracking off with 30 stored: 8.25 h (no paid break)', Math.abs(tot({ track_lunch_breaks: false, lunch_break_paid_minutes: 30 }) - 8.25) < 0.01, String(tot({ track_lunch_breaks: false, lunch_break_paid_minutes: 30 })));
 ok('summary, tracking on with 30: 8.75 h (30 min paid back)', Math.abs(tot({ track_lunch_breaks: true, lunch_break_paid_minutes: 30 }) - 8.75) < 0.01, String(tot({ track_lunch_breaks: true, lunch_break_paid_minutes: 30 })));
-const rawUses = sps.split('\n').filter((l) => l.includes('lunch_break_paid_minutes') && !l.includes('co.lunch_break_paid_minutes || 0'));
+const rawUses = sps.split('\n').filter((l) => l.includes('lunch_break_paid_minutes') && !l.includes('co.lunch_break_paid_minutes || 0') && !/^\s*\+ '[a-z_,]+';$/.test(l));   // the hourly run's column list only names it
 ok('no other place reads lunch_break_paid_minutes directly', rawUses.length === 0, rawUses.join(' | '));
 
 // ── portal migration

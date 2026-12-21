@@ -11,6 +11,9 @@
 // adding a duplicate per-company timezone column). Both audiences move together: splitting them
 // into two settings wasn't asked for and would let an employee and their accountant see two
 // different "final" numbers for the same period.
+// Delivery (2026-12-22, audit WP4): a report is due from its send time for 72 h (catch-up after an outage), each
+// person's email is claimed in report_deliveries before it goes, retried by later hourly runs when it fails, and the
+// company's marker moves only once everyone is settled. A payroll report lost for good is reported to the team inbox.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -144,14 +147,75 @@ function periodBoundsForLocalDay(p, frequency) {
   return { periodStart, periodEnd };
 }
 
-// Used only by the POST test/manual fallback paths, which run "as if today, no delay" — the
-// cron path below uses isPeriodBoundaryDay/periodBoundsForLocalDay directly with the configured
-// delay and the company's local calendar day.
-function getPeriodInfo(today, weekStart, frequency, anchorDate) {
-  const p = { year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate(), weekday: today.getDay() };
-  if (!isPeriodBoundaryDay(p, weekStart, frequency, anchorDate)) return null;
-  const { periodStart, periodEnd } = periodBoundsForLocalDay(p, frequency);
-  return { isFirstDay: true, periodStart, periodEnd };
+
+// ── When is a period's report due (audit A2) ─────────────────────────────────────────────────────────────────────
+// The hourly run used to send only during the one exact local hour of the due day: an outage over that hour, or
+// 02:00 on the spring-forward day (an hour that does not exist), lost the period's report for good. Now a report is
+// due from its send time until CATCHUP_HOURS later, so the next run after an outage still sends it.
+const CATCHUP_HOURS = 72;
+// Never anything whose send time is before this instant, so the catch-up cannot reach far back on its first run.
+// Earlier than the deploy on purpose: a period the old exact-hour code handled has its marker set (it wrote the
+// marker before sending) and is skipped; one it never handled (an outage) is still sent.
+// REPORT_CATCHUP_NOT_BEFORE (an ISO time, optional) overrides it; the offline tests use it.
+const CATCHUP_NOT_BEFORE_MS = Date.parse(Deno.env.get('REPORT_CATCHUP_NOT_BEFORE') || '2026-12-21T00:00:00Z') || Date.parse('2026-12-21T00:00:00Z');
+
+// UTC instant of a local wall-clock hour in `timeZone`. An hour that does not exist (02:00 on the spring-forward day)
+// resolves to the hour next to it (01:00 standard time); either way the report goes once that day.
+function zonedHourToUtcMs(p, hour, timeZone) {
+  const guess = Date.UTC(p.year, p.month - 1, p.day, hour);
+  const offsetAt = (ms) => {
+    const lp = localParts(new Date(ms), timeZone);
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, hourCycle: 'h23', minute: '2-digit' });
+    const minute = Number(fmt.formatToParts(new Date(ms)).find((x) => x.type === 'minute')?.value || 0);
+    return Date.UTC(lp.year, lp.month - 1, lp.day, lp.hour, minute) - Math.floor(ms / 60000) * 60000;
+  };
+  let ms = guess - offsetAt(guess);
+  ms = guess - offsetAt(ms);
+  return ms;
+}
+
+// The closed period whose report is due now for this company, or null. dueMs = its send time.
+function duePeriod(company, nowMs, tz) {
+  const delayDays = company.payroll_report_delay_days ?? 0;
+  const reportHour = company.payroll_report_hour ?? 8;
+  const freq = company.payroll_frequency || 'biweekly';
+  const today = localParts(new Date(nowMs), tz);
+  // The send day is "boundary day + delay". Look at the last few local days for a send time inside the window.
+  for (let k = 0; k <= Math.ceil(CATCHUP_HOURS / 24) + 1; k++) {
+    const sendDay = shiftLocalDay(today, -k);
+    const boundary = shiftLocalDay(sendDay, -delayDays);
+    if (!isPeriodBoundaryDay(boundary, company.week_start || 'monday', freq, company.payroll_anchor_date)) continue;
+    const dueMs = zonedHourToUtcMs(sendDay, reportHour, tz);
+    if (dueMs > nowMs) continue;                                   // not yet its time
+    if (nowMs - dueMs > CATCHUP_HOURS * 3600000) return null;      // older ones are out of the window too
+    if (dueMs < CATCHUP_NOT_BEFORE_MS) return null;
+    const { periodStart, periodEnd } = periodBoundsForLocalDay(boundary, freq);
+    return { startStr: toDateStr(periodStart), endStr: toDateStr(periodEnd), dueMs };
+  }
+  return null;
+}
+
+// "Send a test": the most recently closed period, in the company's own time zone, with no delay (audit D2). Same
+// boundary rule as the scheduled run, so weekly gives a real week, monthly a calendar month, biweekly follows the
+// anchor.
+function lastClosedPeriod(company, nowMs, tz) {
+  const freq = company.payroll_frequency || 'biweekly';
+  const today = localParts(new Date(nowMs), tz);
+  for (let k = 0; k <= 31; k++) {
+    const day = shiftLocalDay(today, -k);
+    if (isPeriodBoundaryDay(day, company.week_start || 'monday', freq, company.payroll_anchor_date)) {
+      const { periodStart, periodEnd } = periodBoundsForLocalDay(day, freq);
+      return { startStr: toDateStr(periodStart), endStr: toDateStr(periodEnd) };
+    }
+  }
+  return null;
+}
+
+// The company's zone, or the default when an owner saved one the runtime does not know (audit A3).
+function companyZone(company) {
+  const tz = company.digest_timezone || 'America/Toronto';
+  try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); return tz; }
+  catch { console.error('period summary invalid time zone, using America/Toronto', company.id); return 'America/Toronto'; }
 }
 // punch_time is a text column and goes into email HTML: anything that is not H:MM[:SS] prints as a dash,
 // never as markup.
@@ -430,7 +494,18 @@ function buildEmailHtml(params) {
 </body>
 </html>`;
 }
-async function sendEmail(to, subject, html, attachments) {
+// A failed send carries a short code (stored in report_deliveries.last_error, never an address) and whether trying
+// again could help: 429, 5xx and network errors are worth a retry, a refused address (422) is not.
+class SendError extends Error {
+  code: string; permanent: boolean;
+  constructor(code: string, permanent: boolean) { super(`Resend ${code}`); this.name = 'SendError'; this.code = code; this.permanent = permanent; }
+}
+// Time this run may spend waiting before retries; past it, a temporary failure is left for the next hourly run.
+let _retrySleepBudgetMs = 20000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// idempotencyKey: Resend sends at most one message per key (24 h), so a retry after a lost answer cannot make a
+// second email. Returns Resend's message id.
+async function sendEmail(to, subject, html, attachments, idempotencyKey = '') {
   const payload = {
     from: 'PunchClock Crew <noreply@punchclock.ca>',
     to: [
@@ -440,18 +515,38 @@ async function sendEmail(to, subject, html, attachments) {
     html
   };
   if (attachments && attachments.length) payload.attachments = attachments;
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${RESEND_API_KEY}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload)
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    // No recipient address here: callers log this message.
-    throw new Error(`Resend error ${res.status}: ${err}`);
+  const headers: Record<string, string> = { 'Authorization': `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' };
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey.slice(0, 256);
+  const waits = [1000, 3000];
+  for (let attempt = 0; ; attempt++) {
+    let err: SendError | null = null;
+    let retryAfterMs = 0;
+    try {
+      const res = await fetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
+      if (res.ok) {
+        const j = await res.json().catch(() => ({}));
+        return typeof j?.id === 'string' ? j.id.slice(0, 100) : '';
+      }
+      const errBody = await res.text().catch(() => '');   // the body can quote the address: only its error name is read
+      let errName = '';
+      try { errName = String(JSON.parse(errBody)?.name || ''); } catch { /* not JSON */ }
+      // This key was already used with a different email: the first send went through (its answer was lost and the
+      // email was rebuilt since). Counted as sent, never sent again.
+      if (res.status === 409 && errName === 'invalid_idempotent_request') return '';
+      const temporary = res.status === 429 || res.status === 409 || res.status >= 500;
+      err = new SendError(`resend_${res.status}`, res.status === 422);
+      if (!temporary) throw err;
+      const ra = Number(res.headers.get('retry-after'));
+      if (Number.isFinite(ra) && ra > 0) retryAfterMs = Math.min(ra, 5) * 1000;
+    } catch (e) {
+      if (e instanceof SendError && (e.permanent || !/^resend_(429|409|5\d\d)$/.test(e.code))) throw e;
+      err = e instanceof SendError ? e : new SendError('network', false);
+    }
+    const wait = retryAfterMs || waits[attempt] || 0;
+    if (!err) err = new SendError('unknown', false);
+    if (attempt >= waits.length || wait > _retrySleepBudgetMs) throw err;
+    _retrySleepBudgetMs -= wait;
+    await sleep(wait);
   }
 }
 // ── Consolidated payroll summary ─────────────────────────────────────────────
@@ -727,54 +822,170 @@ async function buildSummaryRows(company, siteId, startStr, endStr) {
   return rows;
 }
 
-async function sendPayrollSummaries(company, startStr, endStr, result) {
+// ── Delivery records (audit A1, A4, A6) ──────────────────────────────────────────────────────────────────────────
+// One report_deliveries row per person per period: claimed BEFORE sending (the unique key makes an overlapping run
+// skip it), then marked sent, failed (a later hourly run tries again) or gave_up (refused address, or out of tries).
+// The company's "last sent" marker moves only once every person is settled. Ids and short codes only in the table.
+const MAX_ATTEMPTS = 6;
+const STALE_CLAIM_MS = 15 * 60000;   // a claim older than this was left by a run that died
+// How long a failed email waits before the next try, by attempts so far: the next hourly run, then 3 h, 8 h, 12 h,
+// 20 h. Six tries span about 44 h, inside the 72 h window, so a provider outage of a day is still covered.
+const RETRY_AFTER_MS = [0, 45 * 60000, 3 * 3600000, 8 * 3600000, 12 * 3600000, 20 * 3600000];
+const DELIVERY_KEY = 'company_id,kind,target_id,period_end';
+
+// { state: 'mine', id, attempts } = send it now; 'settled' = already sent or given up; 'busy' = another run has it,
+// or it failed less than STALE_CLAIM_MS ago. Throws on a database error (the caller counts the person as pending).
+async function claimDelivery(companyId, kind, targetId, startStr, endStr) {
+  const nowIso = new Date().toISOString();
+  const { data: ins, error: iErr } = await supabase.from('report_deliveries')
+    .upsert({ company_id: companyId, kind, target_id: targetId, period_start: startStr, period_end: endStr, status: 'claimed', attempts: 1, claimed_at: nowIso },
+      { onConflict: DELIVERY_KEY, ignoreDuplicates: true })
+    .select('id,attempts');
+  if (iErr) throw iErr;
+  if (ins && ins.length) return { state: 'mine', id: ins[0].id, attempts: 1 };
+  const { data: cur, error: rErr } = await supabase.from('report_deliveries').select('id,status,attempts,claimed_at')
+    .eq('company_id', companyId).eq('kind', kind).eq('target_id', targetId).eq('period_end', endStr).maybeSingle();
+  if (rErr) throw rErr;
+  if (!cur) return { state: 'busy' };
+  if (cur.status === 'sent' || cur.status === 'gave_up') return { state: 'settled', status: cur.status };
+  const waitMs = cur.status === 'failed' ? Math.max(STALE_CLAIM_MS, RETRY_AFTER_MS[cur.attempts] ?? RETRY_AFTER_MS[RETRY_AFTER_MS.length - 1]) : STALE_CLAIM_MS;
+  if (Date.now() - Date.parse(cur.claimed_at) < waitMs) return { state: 'busy' };
+  if (cur.attempts >= MAX_ATTEMPTS) {
+    // Out of tries (its last run died mid-send, or it failed for the last time without being marked): give up.
+    const { data: gu } = await supabase.from('report_deliveries').update({ status: 'gave_up', last_error: 'no_attempts_left' })
+      .eq('id', cur.id).eq('attempts', cur.attempts).in('status', ['claimed', 'failed']).select('id');
+    return gu && gu.length ? { state: 'gave_up_now', id: cur.id, code: 'no_attempts_left' } : { state: 'busy' };
+  }
+  // Take it back only if nobody else did in between (same attempts count, still open).
+  const next = cur.attempts + 1;
+  const { data: got, error: uErr } = await supabase.from('report_deliveries').update({ status: 'claimed', attempts: next, claimed_at: nowIso })
+    .eq('id', cur.id).eq('attempts', cur.attempts).in('status', ['claimed', 'failed']).select('id,attempts');
+  if (uErr) throw uErr;
+  return got && got.length ? { state: 'mine', id: cur.id, attempts: next } : { state: 'busy' };
+}
+
+// Records the outcome of a claimed send; returns the row's new status. Only while this run still holds the claim.
+async function settleDelivery(claim, providerId, err) {
+  const patch = err
+    ? { status: (err.permanent || claim.attempts >= MAX_ATTEMPTS) ? 'gave_up' : 'failed', last_error: String(err.code || 'error').slice(0, 40) }
+    : { status: 'sent', provider_id: providerId || null, sent_at: new Date().toISOString(), last_error: null };
+  const { error } = await supabase.from('report_deliveries').update(patch).eq('id', claim.id).eq('attempts', claim.attempts).eq('status', 'claimed');
+  if (error) console.error('period summary delivery mark failed', claim.id, logSafe(error));
+  return patch.status;
+}
+
+// One delivery-tracked send. track: { pending, sent, failed, gaveUp: [{ kind, code }] } for the company's run.
+async function deliverOne(company, kind, targetId, startStr, endStr, track, send) {
+  let claim;
+  try {
+    claim = await claimDelivery(company.id, kind, targetId, startStr, endStr);
+  } catch (e) {
+    track.pending++;
+    track.errors.push(`${kind}: claim failed`);
+    console.error('period summary claim failed', company.id, kind, logSafe(e, true));
+    return;
+  }
+  if (claim.state === 'settled') return;
+  if (claim.state === 'busy') { track.pending++; return; }
+  if (claim.state === 'gave_up_now') { track.gaveUp.push({ kind, code: claim.code }); return; }
+  let providerId = '', err = null;
+  try {
+    // Same key on every attempt for this person and period: Resend sends it at most once.
+    providerId = await send(`pps/${company.id}/${kind}/${targetId}/${endStr}`);
+  } catch (e) {
+    err = e instanceof SendError ? e : new SendError('build', false);
+    console.error(`period summary ${kind} send failed`, company.id, targetId, logSafe(e, !(e instanceof SendError)));
+  }
+  const status = await settleDelivery(claim, providerId, err);
+  if (status === 'sent') track.sent++;
+  else if (status === 'gave_up') { track.gaveUp.push({ kind, code: err?.code || 'error' }); track.errors.push(`${kind} ${targetId}: gave up`); }
+  else { track.pending++; track.errors.push(`${kind} ${targetId}: send failed`); }
+}
+
+// The payroll email for one scope (whole company, or one site). Throws when the figures cannot be read.
+async function payrollEmailFor(company, siteId, sites, startStr, endStr, test = false) {
+  const freqLabel = { weekly: 'Weekly', biweekly: 'Bi-weekly', monthly: 'Monthly' }[company.payroll_frequency || 'biweekly'] || 'Period';
+  const scopeLabel = siteId ? ((sites || []).find((s) => s.id === siteId)?.name || null) : null;
+  const rows = await buildSummaryRows(company, siteId, startStr, endStr);
+  let html = buildPayrollSummaryHtml({
+    companyName: company.name, scopeLabel, periodStart: startStr, periodEnd: endStr,
+    freqLabel, rows, trackOvertime: company.track_overtime === true, roundMin: company.punch_rounding || 0,
+    dailyCap: company.ot_daily_hours || 8, weeklyCap: company.ot_weekly_hours || 40,
+    breakCapMinutes: paidBreakMinutes(company)
+  });
+  if (test) {
+    html = html.replace(/(<body[^>]*>)/, '$1<div style="background:#fef3c7;color:#92400e;padding:12px 16px;font:600 14px \'Segoe UI\',Arial,sans-serif;text-align:center">TEST — sent from “Send a test” to check this address. The real report goes out on its usual schedule. / ESSAI — envoyé avec « Envoyer un essai » pour vérifier cette adresse.</div>');
+  }
+  const csv = buildPayrollCsv(rows, startStr, endStr);
+  const attachments = [{
+    filename: `payroll-hours-${startStr}-to-${endStr}.csv`,
+    content: btoa(unescape(encodeURIComponent(csv)))
+  }];
+  const subject = oneLine(`${test ? '[TEST] ' : ''}${freqLabel} payroll summary — ${company.name}${scopeLabel ? ` (${scopeLabel})` : ''} · ${startStr} to ${endStr}`);
+  return { subject, html, attachments };
+}
+
+// Scheduled run: every active payroll recipient of the company, delivery-tracked.
+async function sendPayrollSummaries(company, startStr, endStr, track) {
   const { data: recips, error } = await supabase.from('report_recipients')
-    .select('id,email,site_id,label').eq('company_id', company.id).eq('active', true);
+    .select('id,email,site_id,label').eq('company_id', company.id).eq('active', true).order('id', { ascending: true });
   if (error) throw error;
   if (!recips || !recips.length) return;
-
-  const freqLabel = { weekly: 'Weekly', biweekly: 'Bi-weekly', monthly: 'Monthly' }[company.payroll_frequency || 'biweekly'] || 'Period';
   const { data: sites } = await supabase.from('sites').select('id,name').eq('company_id', company.id);
-
-  // One set of figures per distinct scope, so ten recipients on the same scope cost one query.
+  // One set of figures per distinct scope, built only when someone on it still needs the email.
   const scopes = [...new Set(recips.map((r) => r.site_id || ''))];
   for (const scope of scopes) {
-    const siteId = scope || null;
-    const scopeLabel = siteId ? ((sites || []).find((s) => s.id === siteId)?.name || null) : null;
-    let rows;
-    try {
-      rows = await buildSummaryRows(company, siteId, startStr, endStr);
-    } catch (e) {
-      // Fixed text in the answer (no site name, no database message); the detail goes to the log.
-      result.errors.push('summary rows: read failed');
-      console.error('period summary rows failed', company.id, siteId || 'all', logSafe(e));
-      continue;
-    }
-    const html = buildPayrollSummaryHtml({
-      companyName: company.name, scopeLabel, periodStart: startStr, periodEnd: endStr,
-      freqLabel, rows, trackOvertime: company.track_overtime === true, roundMin: company.punch_rounding || 0,
-      dailyCap: company.ot_daily_hours || 8, weeklyCap: company.ot_weekly_hours || 40,
-      breakCapMinutes: paidBreakMinutes(company)
-    });
-    const csv = buildPayrollCsv(rows, startStr, endStr);
-    const attachments = [{
-      filename: `payroll-hours-${startStr}-to-${endStr}.csv`,
-      content: btoa(unescape(encodeURIComponent(csv)))
-    }];
-    const subject = oneLine(`${freqLabel} payroll summary — ${company.name}${scopeLabel ? ` (${scopeLabel})` : ''} · ${startStr} to ${endStr}`);
-    for (const r of recips.filter((x) => (x.site_id || '') === scope)) {
-      try {
-        await sendEmail(r.email, subject, html, attachments);
-        result.recipientsSent = (result.recipientsSent || 0) + 1;
-      } catch (e) {
-        result.errors.push('recipient: send failed');
-        console.error('period summary recipient failed', company.id, logSafe(e));
+    let built = null, buildFailed = false;
+    const getEmail = async () => {
+      if (buildFailed) throw new SendError('build', false);
+      if (!built) {
+        try { built = await payrollEmailFor(company, scope || null, sites, startStr, endStr); }
+        catch (e) { buildFailed = true; console.error('period summary rows failed', company.id, scope || 'all', logSafe(e)); throw new SendError('build', false); }
       }
+      return built;
+    };
+    for (const r of recips.filter((x) => (x.site_id || '') === scope)) {
+      await deliverOne(company, 'payroll', r.id, startStr, endStr, track, async (key) => {
+        const m = await getEmail();
+        return await sendEmail(r.email, m.subject, m.html, m.attachments, key);
+      });
     }
   }
 }
 
-async function sendToEmployee(emp, startStr, endStr, frequency, companyName, roundMin, breakCapMinutes, forgotOutHours) {
+// "Send a test": one recipient (or, for a page that sends no id, all of them), marked [TEST], not recorded.
+async function sendTestSummaries(company, startStr, endStr, recipientId, result) {
+  let q = supabase.from('report_recipients').select('id,email,site_id,label').eq('company_id', company.id).eq('active', true);
+  if (recipientId) q = q.eq('id', recipientId);
+  const { data: recips, error } = await q.order('id', { ascending: true });
+  if (error) throw error;
+  if (recipientId && (!recips || !recips.length)) throw new Error('Recipient not found');
+  const { data: sites } = await supabase.from('sites').select('id,name').eq('company_id', company.id);
+  for (const scope of [...new Set((recips || []).map((r) => r.site_id || ''))]) {
+    let m;
+    try { m = await payrollEmailFor(company, scope || null, sites, startStr, endStr, true); }
+    catch (e) { result.errors.push('summary rows: read failed'); console.error('period summary rows failed', company.id, scope || 'all', logSafe(e)); continue; }
+    for (const r of (recips || []).filter((x) => (x.site_id || '') === scope)) {
+      try { await sendEmail(r.email, m.subject, m.html, m.attachments); result.recipientsSent++; }
+      catch (e) { result.errors.push('recipient: send failed'); console.error('period summary recipient failed', company.id, logSafe(e)); }
+    }
+  }
+}
+
+// One short note to the team inbox when a payroll report could not be delivered after every try (his decision,
+// 2026-12-21). Company id, period, count and error codes only: no address, no name.
+async function alertLostPayroll(companyId, startStr, endStr, lost) {
+  const inbox = (Deno.env.get('TEAM_INBOX') ?? '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inbox)) { console.error('period summary lost report, TEAM_INBOX not set', companyId); return; }
+  const codes = [...new Set(lost.map((x) => x.code))].join(', ');
+  const html = `<p>A payroll report could not be delivered after every try.</p>
+<p>Company: ${esc(companyId)}<br>Period: ${esc(startStr)} to ${esc(endStr)}<br>Recipients not reached: ${lost.length}<br>Errors: ${esc(codes)}</p>
+<p>Details: table report_deliveries (company_id, period_end). A refused address (resend_422) needs the owner to fix it in Reports &gt; Payroll recipients.</p>`;
+  try { await sendEmail(inbox, `PunchClock: payroll report not delivered (${startStr} to ${endStr})`, html, null); }
+  catch (e) { console.error('period summary lost-report alert failed', companyId, logSafe(e)); }
+}
+
+async function sendToEmployee(emp, startStr, endStr, frequency, companyName, roundMin, breakCapMinutes, forgotOutHours, idempotencyKey = '') {
   const { data: punches, error: pErr } = await allPunches('type,punch_date,punch_time,punched_at,site_name,is_break,is_switch', emp.id, startStr, dayAfter(endStr));
   if (pErr) throw pErr;
   let siteName = null;
@@ -801,7 +1012,7 @@ async function sendToEmployee(emp, startStr, endStr, frequency, companyName, rou
     fixedRule: fixedRuleOf(emp),
     forgotOutHours: forgotOutHours || 14
   });
-  await sendEmail(emp.email, subject, html);
+  return await sendEmail(emp.email, subject, html, null, idempotencyKey);
 }
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -823,6 +1034,7 @@ Deno.serve(async (req)=>{
     });
   }
   if (!(await isAuthorised(req))) return unauthorizedResponse(corsHeaders);
+  _retrySleepBudgetMs = 20000;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   try {
@@ -881,14 +1093,16 @@ Deno.serve(async (req)=>{
         const { data: co, error: cErr } = await supabase.from('companies').select('*').eq('id', body.company_id).single();
         if (cErr || !co) throw new Error('Company not found');
         if (!(await reportsEntitled(co.id))) throw new Error('Automated email reports are part of the paid plans');
-        const info = getPeriodInfo(addDays(new Date(new Date().setHours(0, 0, 0, 0)), 0), co.week_start || 'monday', co.payroll_frequency || 'biweekly', co.payroll_anchor_date);
-        // The cron only fires on the (delayed) first day of a period; a test can run any day, so
-        // fall back to the period that ended yesterday.
-        const endStr = body.end_date || toDateStr(info ? info.periodEnd : addDays(today, -1));
-        const startStr = body.start_date || toDateStr(info ? info.periodStart
-          : addDays(addDays(today, -1), -((co.payroll_frequency === 'weekly' ? 7 : 14) - 1)));
+        // The last closed period in the company's own zone (not the server's UTC date), same rule as the scheduled run.
+        const last = lastClosedPeriod(co, Date.now(), companyZone(co));
+        const endStr = body.end_date || last?.endStr || toDateStr(addDays(today, -1));
+        const startStr = body.start_date || last?.startStr || endStr;
+        // One recipient: the one whose Test button was clicked (secure-db checked it belongs to this company).
+        // A page that sends no id (an older cached copy) still tests every recipient, marked [TEST].
+        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (body.recipient_id !== undefined && body.recipient_id !== null && (typeof body.recipient_id !== 'string' || !UUID.test(body.recipient_id))) throw new Error('Invalid recipient');
         const result = { company: co.id, sent: 0, skipped: 0, errors: [], recipientsSent: 0 };
-        await sendPayrollSummaries(co, startStr, endStr, result);
+        await sendTestSummaries(co, startStr, endStr, body.recipient_id || null, result);
         return new Response(JSON.stringify({
           success: result.errors.length === 0,
           test: true,
@@ -917,11 +1131,19 @@ Deno.serve(async (req)=>{
         });
       }
     }
-    const now = new Date();
+    const nowMs = Date.now();
     const results = [];
-    const { data: companies, error: coErr } = await supabase.from('companies').select('*');
-    if (coErr) throw coErr;
-    for (const company of companies || []){
+    // Named columns, ordered and paged: an unordered read stops silently at 1000 rows (audit A8).
+    const COLS = 'id,name,digest_timezone,payroll_report_delay_days,payroll_report_hour,payroll_frequency,week_start,payroll_anchor_date,'
+      + 'payroll_report_last_sent_end,punch_rounding,ot_daily_hours,ot_weekly_hours,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,forgot_out_hours';
+    const companies = [];
+    for (let from = 0; from < 1000000; from += 1000) {
+      const { data: page, error: coErr } = await supabase.from('companies').select(COLS).order('id', { ascending: true }).range(from, from + 999);
+      if (coErr) throw coErr;
+      companies.push(...(page || []));
+      if (!page || page.length < 1000) break;
+    }
+    for (const company of companies){
       const companyResult = {
         company: company.id,
         sent: 0,
@@ -931,27 +1153,12 @@ Deno.serve(async (req)=>{
       // One company's problem (an invalid time zone an owner saved, a failed read) is recorded for that
       // company only; the loop goes on, so every company after it still gets its reports this hour.
       try {
-        // An invalid zone saved by an owner falls back to the default, as secure-db does for punches,
-        // so the company still gets its reports instead of silently getting none.
-        let tz = company.digest_timezone || 'America/Toronto';
-        try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); }
-        catch { console.error('period summary invalid time zone, using America/Toronto', company.id); tz = 'America/Toronto'; }
-        const delayDays = company.payroll_report_delay_days ?? 0;
-        const reportHour = company.payroll_report_hour ?? 8;
-        const nowLocal = localParts(now, tz);
-
-        // Only the one local hour the admin configured — everything else about this company is
-        // skipped without even checking the period boundary, so a company due at 8am doesn't get
-        // re-evaluated (and doesn't risk a duplicate) on every other hourly run.
-        if (nowLocal.hour !== reportHour) {
-          companyResult.skipped++;
-          results.push(companyResult);
-          continue;
-        }
-
-        const candidateDay = delayDays ? shiftLocalDay(nowLocal, -delayDays) : nowLocal;
-        const isBoundary = isPeriodBoundaryDay(candidateDay, company.week_start || 'monday', company.payroll_frequency || 'biweekly', company.payroll_anchor_date);
-        if (!isBoundary) {
+        const tz = companyZone(company);
+        // Due = the send time (boundary day + delay, at the report hour, company zone) has passed, within the
+        // catch-up window. A period at or before the marker is done: never sent again.
+        const due = duePeriod(company, nowMs, tz);
+        const marker = company.payroll_report_last_sent_end;
+        if (!due || (marker && marker >= due.endStr)) {
           companyResult.skipped++;
           results.push(companyResult);
           continue;
@@ -961,24 +1168,22 @@ Deno.serve(async (req)=>{
           results.push(companyResult);
           continue;
         }
+        const { startStr, endStr } = due;
+        companyResult.period = { start: startStr, end: endStr };
+        const track = { pending: 0, sent: 0, gaveUp: [], errors: companyResult.errors };
 
-        const { periodStart, periodEnd } = periodBoundsForLocalDay(candidateDay, company.payroll_frequency || 'biweekly');
-        const startStr = toDateStr(periodStart);
-        const endStr = toDateStr(periodEnd);
-
-        // Dedup: the hourly cron must only process a given closed period once, even if it fires
-        // more than once during the matching hour (a retry, or a run a few minutes either side of
-        // the top of the hour).
-        if (company.payroll_report_last_sent_end === endStr) {
-          companyResult.skipped++;
-          results.push(companyResult);
-          continue;
+        const employees = [];
+        let empErr = null;
+        for (let from = 0; from < 100000; from += 1000) {
+          const { data: page, error } = await supabase.from('employees').select('id,name,email,site_id,fixed_paid_minutes,fixed_paid_from')
+            .eq('company_id', company.id).eq('active', true).eq('send_report', true).not('email', 'is', null).order('id', { ascending: true }).range(from, from + 999);
+          if (error) { empErr = error; break; }
+          employees.push(...(page || []));
+          if (!page || page.length < 1000) break;
         }
-        await supabase.from('companies').update({ payroll_report_last_sent_end: endStr }).eq('id', company.id);
-
-        const { data: employees, error: empErr } = await supabase.from('employees').select('*').eq('company_id', company.id).eq('active', true).eq('send_report', true).not('email', 'is', null);
-        // The period is already marked sent: a failed read must not also skip the payroll summary below.
+        // A failed read must not also skip the payroll summary below; the period stays open for the next run.
         if (empErr) {
+          track.pending++;
           companyResult.errors.push('employees: read failed');
           console.error('period summary employees read failed', company.id, logSafe(empErr));
         }
@@ -987,21 +1192,29 @@ Deno.serve(async (req)=>{
             companyResult.skipped++;
             continue;
           }
-          try {
-            await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, paidBreakMinutes(company), company.forgot_out_hours);
-            companyResult.sent++;
-          } catch (e) {
-            companyResult.errors.push(`employee ${emp.id}: send failed`);
-            console.error('period summary employee send failed', emp.id, logSafe(e));
-          }
+          await deliverOne(company, 'employee', emp.id, startStr, endStr, track, async (key) => {
+            return await sendToEmployee(emp, startStr, endStr, company.payroll_frequency || 'biweekly', company.name, company.punch_rounding || 0, paidBreakMinutes(company), company.forgot_out_hours, key);
+          });
         }
-        // Whoever runs payroll gets the consolidated version. Kept outside the employee loop and
-        // in its own try so a failure here can't stop employees getting their own summaries.
+        // Whoever runs payroll gets the consolidated version. In its own try so a failure here can't stop
+        // employees getting their own summaries.
         try {
-          await sendPayrollSummaries(company, startStr, endStr, companyResult);
+          await sendPayrollSummaries(company, startStr, endStr, track);
         } catch (e) {
-          companyResult.errors.push('payroll recipients: send failed');
+          track.pending++;
+          companyResult.errors.push('payroll recipients: read failed');
           console.error('period summary recipients failed', company.id, logSafe(e));
+        }
+        companyResult.sent = track.sent;
+        companyResult.pending = track.pending;
+        const lostPayroll = track.gaveUp.filter((x) => x.kind === 'payroll');
+        if (lostPayroll.length) await alertLostPayroll(company.id, startStr, endStr, lostPayroll);
+        // Everyone is settled (sent or given up): the period is done. Only ever moves the marker forward, so two
+        // runs can never move it back.
+        if (track.pending === 0) {
+          const { error: mErr } = await supabase.from('companies').update({ payroll_report_last_sent_end: endStr }).eq('id', company.id)
+            .or(`payroll_report_last_sent_end.is.null,payroll_report_last_sent_end.lt.${endStr}`);
+          if (mErr) { companyResult.errors.push('marker: write failed'); console.error('period summary marker failed', company.id, logSafe(mErr)); }
         }
         results.push(companyResult);
       } catch (e) {
@@ -1010,8 +1223,9 @@ Deno.serve(async (req)=>{
         results.push(companyResult);
       }
     }
+    // success only when nothing failed anywhere (audit A5); still 200, the cron does not read it.
     return new Response(JSON.stringify({
-      success: true,
+      success: results.every((r) => !r.errors.length),
       date: toDateStr(today),
       results
     }, null, 2), {

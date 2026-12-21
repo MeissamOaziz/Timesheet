@@ -8,71 +8,15 @@
 //       a deactivated employee still gets no hours email of their own
 //   and: no key = 401, nothing is sent for a company outside its hour
 // Usage: node tools/period-summary-cron-test.mjs   (SPS_FILE=<path> runs it against another copy of the function)
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dirname, join } from 'node:path';
-import os from 'node:os';
+import { loadSps, SERVICE, id } from './sps-harness.mjs';
 
-// The edge runtime runs in UTC; the function formats period dates in the process time zone.
-process.env.TZ = 'UTC';
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = process.env.SPS_FILE || join(ROOT, 'supabase/functions/send-period-summary/index.ts');
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); };
-
-// ── in-memory database with the small part of the supabase-js query API the function uses ──────────────────────
-const db = { companies: [], employees: [], sites: [], punches: [], report_recipients: [], __updates: [] };
-class Q {
-  constructor(t) { this.t = t; this.f = []; this.op = 'select'; this.rng = null; this.one = false; this.ord = []; }
-  select() { return this; }
-  eq(c, v) { if (c === 'company_id') this.co = v; if (c === 'send_report') this.sr = true; this.f.push((r) => r[c] === v); return this; }
-  in(c, vs) { this.f.push((r) => vs.includes(r[c])); return this; }
-  gte(c, v) { this.f.push((r) => r[c] >= v); return this; }
-  lte(c, v) { this.f.push((r) => r[c] <= v); return this; }
-  not(c, op, v) { if (op === 'is' && v === null) this.f.push((r) => r[c] != null); return this; }
-  order(c, o) { this.ord.push([c, !o || o.ascending !== false]); return this; }
-  range(a, b) { this.rng = [a, b]; return this; }
-  single() { this.one = true; return this; }
-  update(patch) { this.op = 'update'; this.patch = patch; return this; }
-  then(res, rej) { try { res(this.run()); } catch (e) { rej(e); } }
-  run() {
-    // A company whose employee read fails outright (the error text carries owner-written text on purpose).
-    if (db.__throwCo && this.t === 'employees' && this.co === db.__throwCo) throw new Error('simulated failure: owner text Not/A_Zone');
-    // A company whose "who gets their own hours email" read returns an error (with an address in its text).
-    if (db.__errorCo && this.t === 'employees' && this.sr && this.co === db.__errorCo) return { data: null, error: { message: 'read failed near someone@example.test' } };
-    let rows = (db[this.t] || []).filter((r) => this.f.every((f) => f(r)));
-    if (this.op === 'update') { rows.forEach((r) => Object.assign(r, this.patch)); db.__updates.push({ t: this.t, patch: this.patch }); return { data: null, error: null }; }
-    for (const [c, asc] of [...this.ord].reverse()) rows = [...rows].sort((a, b) => (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0) * (asc ? 1 : -1));
-    if (this.rng) rows = rows.slice(this.rng[0], this.rng[1] + 1);
-    rows = rows.map((r) => ({ ...r }));
-    if (this.one) return rows.length ? { data: rows[0], error: null } : { data: null, error: { message: 'not found' } };
-    return { data: rows, error: null };
-  }
-}
-globalThis.__stubSupabase = { createClient: () => ({ from: (t) => new Q(t), rpc: async () => ({ data: true, error: null }) }) };
-
-// ── Deno and fetch stubs ─────────────────────────────────────────────────────────────────────────────────────────
-const SERVICE = 'test-service-key-not-a-real-one-000000000000';
-const ENV = { SUPABASE_URL: 'http://db.invalid', SUPABASE_SERVICE_ROLE_KEY: SERVICE, RESEND_API_KEY: 're_test_stub' };
-let handler = null;
-globalThis.Deno = { env: { get: (k) => ENV[k] }, serve: (h) => { handler = h; } };
-const mails = [];
-globalThis.fetch = async (url, init = {}) => {
-  if (String(url) === 'https://api.resend.com/emails') {
-    mails.push(JSON.parse(init.body));
-    return new Response(JSON.stringify({ id: 'stub' }), { status: 200 });
-  }
-  return new Response('[]', { status: 200 });   // internal_secrets and anything else: nothing
-};
-const origErr = console.error; const logged = [];
-console.error = (...a) => { logged.push(a.map(String).join(' ')); };
-
-// ── load the real function with the stubbed client ───────────────────────────────────────────────────────────────
-const src = readFileSync(SRC, 'utf8').replace(/\r\n/g, '\n');
-const IMPORT = "import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';";
-if (!src.includes(IMPORT)) { console.log('  FAIL  the function imports supabase-js the expected way'); process.exit(1); }
-const tmp = join(mkdtempSync(join(os.tmpdir(), 'sps-cron-')), 'sps.ts');
-writeFileSync(tmp, src.replace(IMPORT, 'const { createClient } = globalThis.__stubSupabase;'));
+const origErr = console.error;
+// The catch-up window starts at release; here it starts a week ago so "now" is inside it.
+const H = await loadSps({ env: { REPORT_CATCHUP_NOT_BEFORE: new Date(Date.now() - 7 * 86400000).toISOString() } });
+const { db, mails, logged } = H;
+const handler = H.handler();
 
 // ── fixtures: dates relative to now, so the run is always "the report hour, the first day of a new week" ─────────
 const TZ = 'America/Toronto';
@@ -85,7 +29,6 @@ const day = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d
 const TODAY = `${lp.year}-${lp.month}-${lp.day}`;
 const MONDAY = day(TODAY, -DELAY);
 const START = day(MONDAY, -7), END = day(MONDAY, -1);   // the week that just closed
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const punch = (n, emp, co, date, inT, outT) => [
   { id: id(9000 + n * 2), emp_id: emp, company_id: co, type: 'IN', punch_date: date, punch_time: inT, punched_at: new Date(`${date}T${inT}-05:00`).toISOString(), is_break: false, is_switch: false, site_name: 'Main' },
   { id: id(9001 + n * 2), emp_id: emp, company_id: co, type: 'OUT', punch_date: date, punch_time: outT, punched_at: new Date(`${date}T${outT}-05:00`).toISOString(), is_break: false, is_switch: false, site_name: 'Main' },
@@ -124,9 +67,6 @@ const addr = (co) => `payroll-${co.name.replace(' ', '')}@example.test`;
 for (const co of ALL) db.report_recipients.push({ id: id(500 + Number(co.id.slice(-2))), company_id: co.id, email: addr(co), site_id: null, label: null, active: true });
 db.report_recipients.push({ id: id(599), company_id: C.id, email: 'payroll-CMain@example.test', site_id: site(C), label: null, active: true });   // site-scoped
 
-await import(pathToFileURL(tmp).href);
-if (typeof handler !== 'function') { console.log('  FAIL  the function registered a handler'); process.exit(1); }
-
 // ── run ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 console.log(`\n── hourly run (period ${START} to ${END}, hour ${HOUR}, ${TZ})`);
 const noKey = await handler(new Request('http://x/send-period-summary', { method: 'POST', body: '{}' }));
@@ -134,7 +74,7 @@ ok('no key: 401, nothing sent', noKey.status === 401 && mails.length === 0, Stri
 
 const res = await handler(new Request('http://x/send-period-summary', { method: 'POST', headers: { Authorization: `Bearer ${SERVICE}` }, body: '{}' }));
 const body = await res.json().catch(() => ({}));
-ok('A3: the run answers 200 even with one failing company', res.status === 200 && body.success === true, `${res.status} ${JSON.stringify(body).slice(0, 160)}`);
+ok('A3: the run answers 200 even with one failing company, and says it was not a full success (A5)', res.status === 200 && body.success === false, `${res.status} ${JSON.stringify(body).slice(0, 160)}`);
 const byCo = Object.fromEntries((body.results || []).map((r) => [r.company, r]));
 const errs = (co) => (byCo[co.id]?.errors || []);
 ok('A3: every company has exactly one result', ALL.every((co) => byCo[co.id]) && (body.results || []).length === ALL.length, JSON.stringify(Object.keys(byCo)));
@@ -185,8 +125,8 @@ if (mMain[0]) {
 }
 ok('an active employee still gets their own hours email', mails.some((m) => m.to[0] === 'emp11@example.test'));
 ok('a deactivated employee gets no hours email of their own', !mails.some((m) => ['emp12', 'emp13', 'emp14', 'emp32'].some((e) => m.to[0] === `${e}@example.test`)));
-ok('A, B, C, F are marked sent for this period; D (not its hour) is not',
-  [A, B, C, F].every((co) => co.payroll_report_last_sent_end === END) && D.payroll_report_last_sent_end === null,
+ok('A, B, C are marked sent for this period; F (a read failed, so someone is still waiting), E (failed) and D (not its time) are not',
+  [A, B, C].every((co) => co.payroll_report_last_sent_end === END) && [D, E, F].every((co) => co.payroll_report_last_sent_end === null),
   ALL.map((co) => `${co.name}:${co.payroll_report_last_sent_end}`).join(' '));
 
 // A second run in the same hour sends nothing new (the period marker).

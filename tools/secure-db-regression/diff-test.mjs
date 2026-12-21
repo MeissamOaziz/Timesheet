@@ -104,6 +104,7 @@ const tables = {
 
 // ---- rows for the notify / period-summary / survey / role cases (added 2026-11-01) ----
 const NOW_ISO = new Date().toISOString(), HOUR_AGO = new Date(Date.now() - 36e5).toISOString();
+const RCP_C1 = '77777777-7777-4777-8777-777777777771', RCP_C9 = '77777777-7777-4777-8777-777777777779';
 const MPR_OK = '33333333-3333-4333-8333-333333333331', MPR_S2 = '33333333-3333-4333-8333-333333333332', MPR_OLD = '33333333-3333-4333-8333-333333333333', MPR_DUP = '33333333-3333-4333-8333-333333333334', MPR_APPR = '33333333-3333-4333-8333-333333333335', MPR_OTHER = '33333333-3333-4333-8333-333333333336', MPR_E2 = '33333333-3333-4333-8333-333333333337';
 const MPR_PORTAL = '33333333-3333-4333-8333-333333333338', MPR_KIOSK_E1 = '33333333-3333-4333-8333-333333333339', MPR_PORTAL_OLD = '33333333-3333-4333-8333-33333333333a';
 const mprRows = {
@@ -261,6 +262,8 @@ function makeFetch() {
     // ---- kiosk integrity (added 2026-12-19): a retried punch hits the unique (emp_id, client_op_id) index ----
     if (t === 'punches' && method === 'POST') { let b = {}; try { b = JSON.parse(init.body || '{}'); } catch { } if (b && b.client_op_id === OP_DUP) return j({ code: '23505', message: 'duplicate key value violates unique constraint "punches_emp_client_op_uidx"' }, 409); }
     if (t === 'sites' && method === 'GET' && p.q.get('select') === 'name' && eq('id') === 's1') return j([{ name: 'Main' }]);
+    // ---- payroll test send to one recipient (WP4, 2026-12-22): the recipient must be the company's ----
+    if (t === 'report_recipients' && method === 'GET' && p.q.get('select') === 'id') return j(eq('id') === RCP_C1 && eq('company_id') === 'c1' ? [{ id: RCP_C1 }] : []);
     // ---- tablet approval (added 2026-12-20) ----
     if (t === 'sites' && method === 'GET' && p.q.get('select') === 'require_device_token') return eq('id') === 'sDown' ? j({ message: 'unavailable' }, 503) : j([{ require_device_token: eq('id') === 'sQ' || eq('id') === SQ_UUID }]);
     if (t === 'kiosk_devices' && method === 'GET' && p.q.get('select') === 'secret_hash,revoked,approved_at') { const r = devRows[eq('site_id') + '|' + decodeURIComponent(eq('device_id'))]; return j(r ? [r] : []); }
@@ -923,6 +926,12 @@ const cases = [
   R('period', 'owner: test summary for own company', { action: 'send_period_summary', ...own, body: { mode: 'test_recipients', company_id: 'c1' } },
     r => r.status === 200 && r.obj.success === true && r.fn.length === 1 && r.fn[0].url.endsWith('/send-period-summary') && r.fn[0].body.test_recipients === true && r.fn[0].body.company_id === 'c1'),
   R('period', 'owner: another tenant company', { action: 'send_period_summary', ...own, body: { mode: 'test_recipients', company_id: 'c9' } }, r => r.status === 403 && r.fn.length === 0),
+  R('period-recipient', 'owner: test to one own recipient, the id is passed on', { action: 'send_period_summary', ...own, body: { mode: 'test_recipients', company_id: 'c1', recipient_id: RCP_C1 } },
+    r => r.status === 200 && r.fn.length === 1 && r.fn[0].body.recipient_id === RCP_C1 && r.fn[0].body.company_id === 'c1'),
+  R('period-recipient', 'owner: test to a recipient of another company', { action: 'send_period_summary', ...own, body: { mode: 'test_recipients', company_id: 'c1', recipient_id: RCP_C9 } }, r => r.status === 403 && r.fn.length === 0),
+  R('period-recipient', 'owner: recipient id with query syntax', { action: 'send_period_summary', ...own, body: { mode: 'test_recipients', company_id: 'c1', recipient_id: RCP_C1 + '&company_id=neq.x' } }, r => r.status === 400 && r.fn.length === 0),
+  R('period-recipient', 'owner: no recipient id (older page) still tests every recipient', { action: 'send_period_summary', ...own, body: { mode: 'test_recipients', company_id: 'c1' } },
+    r => r.status === 200 && r.fn.length === 1 && !('recipient_id' in r.fn[0].body)),
   R('period', 'manager cannot send the payroll test', { action: 'send_period_summary', ...mgr, body: { mode: 'test_recipients', company_id: 'c1' } }, r => r.status === 403 && r.fn.length === 0),
   R('period', 'owner: hours for an own employee', { action: 'send_period_summary', ...own, body: { mode: 'manual', emp_id: 'e1', start_date: '2026-10-01', end_date: '2026-10-14' } },
     r => r.status === 200 && r.obj.manual_sent === true && r.fn.length === 1 && r.fn[0].body.manual === true && r.fn[0].body.emp_id === 'e1' && r.fn[0].body.start_date === '2026-10-01'),
