@@ -52,6 +52,20 @@ The product is **PunchClock Crew**. It was called PunchClock Pro until 2026-11-0
 - If a ticket reveals something this playbook does not cover (a new cause, a feature question, a
   trap), add a short "Playbook suggestion:" line to the summary email so it can be added.
 
+## What changed on 2026-12-21 (report numbers: Reg Hours, Total Hours, inactive employees)
+
+Same rule as above: if a ticket sounds like one of these, say what changed, then what to do. If the number is still
+wrong after the explanation, flag "POSSIBLE REGRESSION: <the change>" with the employee, the period and the report.
+
+| What the customer says | What changed | What to do |
+|---|---|---|
+| "Why did my Reg Hours number change?" / "The totals are lower than last week" / "Reg plus OT used to be too high" (companies that track overtime) | In Reports, each employee total and each site total now shows only the **regular** hours under **Reg Hours**. Before, that cell showed the full total, so adding Reg Hours and OT Hours counted the overtime twice. A new **Total Hours** column is the **last** column on screen and in the CSV, Excel and PDF exports (it reads "Total Hrs" in the PDF). On a phone, each report card shows Regular, Overtime and Total. No existing column moved, so a spreadsheet import that reads columns by position keeps working. The hours themselves did not change | Tell them the old number was the total and it is now in Total Hours. Reg Hours + OT Hours = Total Hours. If a spreadsheet they built reads the old Reg Hours total as the full total, point it at the new last column |
+| "Reports look the same but I see no Total Hours column" | Companies that do **not** track overtime see no change: same columns, same numbers. Total Hours only appears when overtime tracking is on (Settings, Pay and hours) | Ask whether overtime tracking is on. Without it, Reg Hours already is the total |
+| "Two employees have the same name at different sites and the site total looks wrong" | Each site total and the overall total now count each person once, at their own site. Before, a later site total could include the other person's hours | Ask them to refresh and run the report again. If a total is still off, send the two employees, the sites and the period |
+| "The paid break does not match the payroll email" / "Reports and the email differ by a few minutes" (punch rounding on, paid break) | The paid minutes of a break now follow the **rounded** punch times in Reports and in Activity, like the payroll email and the employee portal, so Reports match the payroll email to the minute. The break length shown is still the time actually taken | Check that punch rounding is on (Settings, Pay and hours). A difference that remains after this change: flag POSSIBLE REGRESSION with the employee and the day |
+| "A deactivated employee appeared in my report" / "Someone I removed is ticked in Reports" | A deactivated employee who clocked in during the report period is now added to the report automatically, ticked, marked **(inactive)**, with a note naming them above the report. This way their paid hours are not left out by mistake. Managers only see people from their own sites | Untick them to leave them out; a person who is unticked stays out. Nothing is reactivated and nothing is deleted. If they did not expect the person to have hours in that period, open Activity for that employee and check the punches |
+| "My Hours in the employee portal shows no Overtime card" (companies that do not track overtime) | In the employee portal, **My hours** no longer shows an Overtime card when the company does not track overtime. Regular equals Total | Normal. If the employee should see overtime, the company must turn on overtime tracking (Settings, Pay and hours) |
+
 ## What changed on 2026-11-28 (Activity "By shift", new home page)
 
 Same rule as the section below: a ticket that matches one of these is probably about the change. Put
