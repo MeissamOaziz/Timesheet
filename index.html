@@ -4352,31 +4352,32 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           </div>
         </div>
       </div>
-      <!-- Fixed paid time per shift (Growth and up). Owners and co-admins change it; managers see it read-only.
-           The server checks the plan, the role and the values again. -->
-      <div id="empFixedRow" style="display:none;margin-top:12px;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md)">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer" onclick="toggleEmpFixedOpt()">
-          <div>
-            <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-clock"/></svg><span data-i18n="emp.fixedTitle">Fixed paid time per shift</span></div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.fixedDesc">Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.</div>
-          </div>
-          <div id="empFixedToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
-            <div id="empFixedThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
-          </div>
-        </div>
-        <div id="empFixedFields" style="display:none;gap:12px;flex-wrap:wrap;margin-top:10px">
-          <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedMinutes">Paid minutes per shift</span><input type="number" id="empFixedMinutes" min="5" max="720" step="5" value="60" style="width:120px"></label>
-          <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedFrom">Starting</span><input type="date" id="empFixedFrom" style="width:160px"></label>
-        </div>
-        <div id="empFixedLock" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.fixedLock">Fixed paid time is part of the Growth plan and above.</span>
-          <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a></div>
-        <div id="empFixedMgr" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px" data-i18n="emp.fixedMgr">Only the account owner or an admin can change this.</div>
-      </div>
       <div id="empPaidLockHint">
         <svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.paidLock">The employee portal and remote clock-in are part of the Starter plan and above.</span>
         <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a>
       </div>
       <div id="empRemotePunchOffHint" style="display:none;margin-top:6px;padding:9px 12px;font-size:11.5px;color:var(--text3);background:var(--surface2);border-radius:var(--r-sm)" data-i18n="emp.remotePunchNeedsCompany">Turn on "Allow Remote Clock-In" in Settings → Clocking first to make this available.</div>
+    </div>
+    <!-- Fixed paid time per shift (Growth and up). Owners and co-admins change it; managers see it read-only.
+         The server checks the plan, the role and the values again. Kept OUTSIDE emailReportSection on purpose:
+         it must show whatever the email switch says (it was hidden for employees without email, 2026-12-21). -->
+    <div id="empFixedRow" style="display:none;margin-top:12px;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer" onclick="toggleEmpFixedOpt()">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-clock"/></svg><span data-i18n="emp.fixedTitle">Fixed paid time per shift</span></div>
+          <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.fixedDesc">Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.</div>
+        </div>
+        <div id="empFixedToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
+          <div id="empFixedThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+        </div>
+      </div>
+      <div id="empFixedFields" style="display:none;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedMinutes">Paid minutes per shift</span><input type="number" id="empFixedMinutes" min="5" max="720" step="5" value="60" style="width:120px"></label>
+        <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedFrom">Starting</span><input type="date" id="empFixedFrom" style="width:160px"></label>
+      </div>
+      <div id="empFixedLock" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.fixedLock">Fixed paid time is part of the Growth plan and above.</span>
+        <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a></div>
+      <div id="empFixedMgr" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px" data-i18n="emp.fixedMgr">Only the account owner or an admin can change this.</div>
     </div>
     <input type="hidden" id="editEmpUid">
     <div class="modal-footer">

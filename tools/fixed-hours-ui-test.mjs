@@ -150,6 +150,20 @@ for(const lang of ['en','fr']){
   ok('Manager, employee without a rule: the row is hidden', !s.row);
 }
 
+// Really on screen, not only display!='none' on the row itself: the row once sat inside the email section, so an
+// employee with "Enable email" off (no address) never showed it (a delivery customer, 2026-12-21).
+{
+  const shown=()=>page.evaluate(()=>{const el=document.getElementById('empFixedRow');
+    return !!el&&el.checkVisibility()&&el.getBoundingClientRect().height>0;});
+  await setup({plan:'growth'});
+  await page.evaluate(()=>editEmployee('e1'));
+  ok('Employee without email: the row is really visible', await shown());
+  await page.evaluate(()=>{setEmailToggle(true);setEmailToggle(false);});
+  ok('...and stays visible after the email switch goes on and off', await shown());
+  await page.evaluate(()=>{C.employees[0].email='d@t.ca';C.employees[0].send_report=true;editEmployee('e1');});
+  ok('Employee with email on: still visible', await shown());
+}
+
 ok('no page errors', errs.length===0, errs.slice(0,3).join(' | '));
 await browser.close(); server.close();
 console.log(`\n${pass} passed, ${fail} failed`);
