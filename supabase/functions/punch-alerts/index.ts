@@ -332,7 +332,8 @@ Deno.serve(async (req) => {
         const dailyThreshold = co.ot_daily_hours || OT_DAILY_HOURS;
         for (const d of Object.keys(dayHours)) {
           if (dayHours[d] > dailyThreshold) {
-            const h = dayHours[d]; const hh = Math.floor(h); const mm = Math.round((h - hh) * 60);
+            // Whole minutes first, then split: never "7h 60m" (audit B-10).
+            const tm = Math.round(dayHours[d] * 60); const hh = Math.floor(tm / 60); const mm = tm % 60;
             candidates.push({ alert_type: 'ot_daily', ref_key: `${empId}|${d}`, company_id: emp.company_id, emp_id: empId, site_id: emp.site_id,
               alert: { type: 'ot_daily', empName: emp.name, detail: `worked ${hh}h ${mm}m on ${d} — over the ${dailyThreshold}h daily overtime threshold.`, detailFr: `a travaillé ${hh} h ${mm} le ${d} — au-dessus du seuil de ${dailyThreshold} h.` } });
           }

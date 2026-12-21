@@ -208,7 +208,7 @@ const rgt = (t) => [+t.total.toFixed(2), +t.regular.toFixed(2), +t.overtime.toFi
 
 // ── punch-alerts: run the real handler with a stubbed database; a tiny threshold makes every day report its hours
 console.log('\n── daily overtime alert (punch-alerts)');
-async function runAlerts(src, punches, rule, tag) {
+async function runAlerts(src, punches, rule, tag, coExtra = {}) {
   const SERVICE = 'svc-key-0123456789';
   const alerts = [], mails = [];
   globalThis.fetch = async (u, init = {}) => {
@@ -217,7 +217,7 @@ async function runAlerts(src, punches, rule, tag) {
     const j = (v) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
     if (/api\.resend\.com/.test(url)) { mails.push(body); return j({ id: 'm' }); }
     if (/internal_secrets/.test(url)) return j([{ value: 'c'.repeat(64) }]);
-    if (/\/rest\/v1\/companies/.test(url)) return j([{ ...CO, alerts_enabled: true, alert_forgot_out: false, alert_overtime: true, ot_daily_hours: 0.01, digest_timezone: 'America/Toronto' }]);
+    if (/\/rest\/v1\/companies/.test(url)) return j([{ ...CO, alerts_enabled: true, alert_forgot_out: false, alert_overtime: true, ot_daily_hours: 0.01, digest_timezone: 'America/Toronto', ...coExtra }]);
     if (/\/rest\/v1\/employees/.test(url)) return j([{ id: 'e1', name: 'Driver One', company_id: 'co1', site_id: 's1', ...(rule ? { fixed_paid_minutes: rule, fixed_paid_from: BASE_DAY } : {}) }]);
     if (/\/rest\/v1\/punches/.test(url)) return j(punches);
     if (/\/rest\/v1\/admins\?id=in/.test(url)) return j([{ id: '00000000-0000-4000-8000-0000000000a1', email: 'owner@example.test', name: 'Owner', role: 'admin', status: 'active', expires_at: null, parent_admin_id: null }]);
@@ -233,7 +233,7 @@ async function runAlerts(src, punches, rule, tag) {
   // The owner's alert email lists "worked 3h 0m on 2026-12-07 — over the ..." per day.
   for (const m of mails) for (const x of String(m.html || '').matchAll(/worked (\d+)h (\d+)m on (\d{4}-\d{2}-\d{2})/g)) days[x[3]] = (+x[1]) + (+x[2]) / 60;
   if (!Object.keys(days).length && !alerts.length) days.__none = true;
-  return { days, n: alerts.length };
+  return { days, n: alerts.length, html: mails.map((m) => String(m.html || '')).join('\n') };
 }
 const paNewSrc = read('supabase/functions/punch-alerts/index.ts'), paOldSrc = gitShow('supabase/functions/punch-alerts/index.ts');
 for (const c of CASES) {
@@ -246,6 +246,11 @@ for (const c of CASES) {
 if (paOldSrc && HAVE_BASE) {
   const a = await runAlerts(paOldSrc, scenario(BASE_DAY), 0, 'old0'), b = await runAlerts(paNewSrc, scenario(BASE_DAY), 0, 'new0');
   ok('alert without the rule = origin/main', JSON.stringify(a.days) === JSON.stringify(b.days), `${JSON.stringify(a.days)} vs ${JSON.stringify(b.days)}`);
+}
+{
+  // B-10 in the alert email: 07:59:58-15:59:40 unrounded is 7.9995 h; it printed "worked 7h 60m".
+  const r = await runAlerts(paNewSrc, [P('m1', 'IN', '2026-12-08', '07:59:58'), P('m2', 'OUT', '2026-12-08', '15:59:40')], 0, 'b10', { punch_rounding: 0, track_lunch_breaks: false });
+  ok('alert email: 7.9995 h reads "8h 0m", never "60m"', /worked 8h 0m on 2026-12-08/.test(r.html) && !/\b60m\b/.test(r.html) && !/ 60 le /.test(r.html), (r.html.match(/worked [^<]{0,40}/) || [''])[0]);
 }
 
 // ── pages: index.html (Reports, Activity) and employee.html (My hours), current and origin/main ─────
