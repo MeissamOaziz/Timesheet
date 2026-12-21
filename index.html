@@ -3398,6 +3398,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
     <div class="emp-list-check" id="empCheckList"></div>
   </div>
+  <div id="reportInactiveNote" role="status" style="display:none;font-size:12.5px;color:var(--text2);background:var(--surface2,rgba(127,127,127,.08));border:1px solid var(--border);border-radius:var(--r-md);padding:8px 12px;margin-bottom:var(--s4,12px)"></div>
   <div class="stats-grid" id="reportStats" style="display:none"></div>
   <div id="reportLabelSummary" style="display:none"></div>
   <div class="table-wrap" id="reportTableWrap" style="display:none">
@@ -16114,29 +16115,43 @@ function fillReportLabelFilter(){
   sel.value=[...sel.options].some(o=>o.value===cur)?cur:'all';
 }
 
-function loadReportEmps(){
+// The employees the Reports filters cover (company, site, a manager's own sites). generateReport uses it too, to
+// find deactivated people who worked in the period, so it never reaches past what this list itself could show.
+function reportScopeEmps(inclInactive){
   const coId=document.getElementById('reportCompany').value;
   const siteId=document.getElementById('reportSite').value;
-  const inclInactive=!!document.getElementById('reportInclInactive')?.checked;
   let emps=inclInactive?C.employees.slice():C.employees.filter(e=>e.active);
   if(coId!=='all')emps=emps.filter(e=>e.company_id===coId);
   if(siteId!=='all')emps=emps.filter(e=>e.site_id===siteId);
   if(managerSiteIds!==null)emps=emps.filter(e=>managerSiteIds.includes(e.site_id));
-  // Active first, then inactive, each alphabetical — a long-departed list never buries current staff.
-  emps.sort((a,b)=>(a.active===b.active)?(a.name||'').localeCompare(b.name||''):(a.active?-1:1));
-  document.getElementById('empCheckList').innerHTML=emps.map(e=>{
-    const co=C.companies.find(c=>c.id===e.company_id);
-    const site=C.sites.find(s=>s.id===e.site_id);
-    const inactiveTag=e.active?'':` <span style="font-size:10px;color:var(--text3);border:1px solid var(--border);border-radius:var(--r-md);padding:0 6px;margin-left:4px">${t('admin.inactive')||'Inactive'}</span>`;
-    return`<label class="emp-check-item">
-      <input type="checkbox" class="emp-check" value="${e.id}"${e.active?' checked':''}>
+  return emps;
+}
+function reportEmpCheckHtml(e,checked){
+  const co=C.companies.find(c=>c.id===e.company_id);
+  const site=C.sites.find(s=>s.id===e.site_id);
+  const inactiveTag=e.active?'':` <span style="font-size:10px;color:var(--text3);border:1px solid var(--border);border-radius:var(--r-md);padding:0 6px;margin-left:4px">${t('admin.inactive')||'Inactive'}</span>`;
+  return`<label class="emp-check-item">
+      <input type="checkbox" class="emp-check" value="${e.id}"${checked?' checked':''}>
       <span>${esc(e.name)}${inactiveTag}</span>
       <span style="color:var(--text3);font-size:11px;margin-left:auto">${esc([co?.name,site?.name].filter(Boolean).join(' · '))}</span>
     </label>`;
-  }).join('');
+}
+// Boxes the user unticked on this page. generateReport adds a deactivated person who worked in the period, ticked,
+// unless the user took them out: that choice is kept.
+const _repUserUnticked=new Set();
+function _repNoteTick(id,checked){ if(checked)_repUserUnticked.delete(id); else _repUserUnticked.add(id); }
+
+function loadReportEmps(){
+  const inclInactive=!!document.getElementById('reportInclInactive')?.checked;
+  const emps=reportScopeEmps(inclInactive);
+  // Active first, then inactive, each alphabetical — a long-departed list never buries current staff.
+  emps.sort((a,b)=>(a.active===b.active)?(a.name||'').localeCompare(b.name||''):(a.active?-1:1));
+  const list=document.getElementById('empCheckList');
+  list.innerHTML=emps.map(e=>reportEmpCheckHtml(e,e.active)).join('');
+  list.onchange=ev=>{ const c=ev.target; if(c&&c.classList&&c.classList.contains('emp-check')) _repNoteTick(c.value,c.checked); };
 }
 
-function selAll(v){document.querySelectorAll('.emp-check').forEach(c=>c.checked=v);}
+function selAll(v){document.querySelectorAll('.emp-check').forEach(c=>{c.checked=v;_repNoteTick(c.value,v);});}
 
 function getPayrollPeriods(co){
   const today=new Date();today.setHours(0,0,0,0);
@@ -16209,6 +16224,7 @@ function _fixedHM(h){ const m=Math.round((Number(h)||0)*60); return Math.floor(m
 let _repShowFixed=false;          // does the report on screen hold fixed-paid-time rows (adds "Real Hrs" to exports)
 let _repShowEvening=false;        // does the report on screen carry the evening-hours column
 let _repShowLabel=false;          // does the report on screen carry labels
+let _repShowTotal=false;          // does the report on screen track overtime (adds "Total Hours" as the LAST column)
 let _reportLabelSummary=[];       // [{id,name,hours,emps:{name:hours}}] behind the Hours by label table
 let _repStepTimer=null;
 function stepReportPeriod(dir){
@@ -16299,6 +16315,29 @@ async function generateReport(){
       if(!_rptAll)punches=(punches||[]).filter(p=>_rptCoIds.includes(p.company_id));
     }
   }catch(e){uiAlert(e.message);return;}
+
+  // A deactivated person who clocked in during the period is still owed that pay, and the payroll email lists them.
+  // They are added to the report (and ticked in the list) unless the user unticked them; only people the filters
+  // cover (company, site, a manager's own sites) and only from the punches already read above.
+  const _inactAdded=[];
+  {
+    const selSet0=new Set(selEmps);
+    const worked=new Set((punches||[]).filter(p=>p.type==='IN'&&p.punch_date>=start&&p.punch_date<=end).map(p=>p.emp_id));
+    const list=document.getElementById('empCheckList');
+    reportScopeEmps(true).filter(e=>!e.active&&worked.has(e.id)&&!selSet0.has(e.id)&&!_repUserUnticked.has(e.id))
+      .sort((a,b)=>(a.name||'').localeCompare(b.name||''))
+      .forEach(e=>{
+        const box=[...document.querySelectorAll('.emp-check')].find(c=>c.value===e.id);
+        if(box) box.checked=true;
+        else if(list) list.insertAdjacentHTML('beforeend',reportEmpCheckHtml(e,true));
+        selEmps.push(e.id); _inactAdded.push(e);
+      });
+  }
+  const inactNote=document.getElementById('reportInactiveNote');
+  if(inactNote){
+    inactNote.style.display=_inactAdded.length?'':'none';
+    inactNote.innerHTML=_inactAdded.length?esc(t('reports.inactiveAdded')||'Inactive employees with hours in this period were added: {names}').replace('{names}',()=>_inactAdded.map(e=>esc(e.name)).join(', ')):'';
+  }
 
   // Group employees by site for organised output
   // Build site groups in order
@@ -16424,9 +16463,12 @@ async function generateReport(){
           for(let k=bi-1;k>=0;k--){ if(epsAll[k].type==='IN'){ brLabel=epsAll[k].label_id||null; break; } }
           if(!labelMatch(brLabel)) continue;
           const gapMs=(new Date(b.punched_at)-new Date(a.punched_at));
-          breakMin+=gapMs/60000;
+          breakMin+=gapMs/60000;   // the break as taken (shown for information)
           if(breakCapMs>0){
-            const paidHrs=Math.min(gapMs,breakCapMs)/3600000;
+            // The paid part comes from the rounded punch times, like every worked session here and like the payroll
+            // email, the portal and the dashboard. With rounding off this is the same as the raw gap.
+            const paidGapMs=_roundPunchMs(b.punched_at,co?.punch_rounding||0)-_roundPunchMs(a.punched_at,co?.punch_rounding||0);
+            const paidHrs=Math.min(paidGapMs,breakCapMs)/3600000;
             if(paidHrs>0){
               rawRows.push({empName:emp.name,empCode:emp.emp_code||'',company:co?.name||'—',siteName:site?.name||'—',dept:emp.dept||'—',date:a.punch_date,punchIn:a.punch_time,punchOut:b.punch_time,hours:paidHrs,evOn:!!co?.evening_start,evHours:0,isManual:false,isPaidBreak:true,isSubtotal:false,isSiteHeader:false,trackOT,labelId:brLabel,_ts:a.punched_at});
             }
@@ -16456,16 +16498,19 @@ async function generateReport(){
         const breakNote=breakMin>0?` (${t('reports.breakTime')||'Break Time'}: ${(breakMin/60).toFixed(2)}h)`:'';
         const fixedN=empRows.filter(r=>r.isFixed&&r.hours!=null).length;
         const fixedNote=fixedN?` · ${(t('reports.fixedCount')||'{n} fixed shifts').replace('{n}',fixedN)}`:'';
-        allRows.push({empName:emp.name,subtotalLabel:`${emp.name} — Total${breakNote}${fixedNote}`,hours:tot,otHours:totOT,evOn:!!co?.evening_start,evHours:totEv,breakMin,trackOT,isSubtotal:true,isSiteHeader:false});
+        const inactiveTag=emp.active===false?' '+(t('reports.inactiveTag')||'(inactive)'):'';
+        // hours = everything paid; regHours = the part that is not overtime (what the "Reg Hours" column shows).
+        allRows.push({empId:emp.id,empName:emp.name,subtotalLabel:`${emp.name}${inactiveTag} — Total${breakNote}${fixedNote}`,hours:tot,regHours:tot-totOT,otHours:totOT,evOn:!!co?.evening_start,evHours:totEv,breakMin,trackOT,isSubtotal:true,isSiteHeader:false});
       }
     });
     if(siteGroups.length>1||site){
-      const siteRows=allRows.filter(r=>!r.isSiteHeader&&r.isSubtotal&&emps.some(e=>e.name===r.empName));
+      // Matched by employee id: two people with the same name at two sites each count at their own site only.
+      const siteRows=allRows.filter(r=>!r.isSiteHeader&&r.isSubtotal&&emps.some(e=>e.id===r.empId));
       const siteTot=siteRows.reduce((s,r)=>s+(r.hours??0),0);
       const siteOT=siteRows.reduce((s,r)=>s+(r.otHours||0),0);
       const siteBreakMin=siteRows.reduce((s,r)=>s+(r.breakMin||0),0);
       const siteEv=siteRows.reduce((s,r)=>s+(r.evHours||0),0);
-      allRows.push({isSiteTotal:true,siteName:site?site.name:'No Site Assigned',hours:siteTot,otHours:siteOT,evOn:siteRows.some(r=>r.evOn),evHours:siteEv,breakMin:siteBreakMin});
+      allRows.push({isSiteTotal:true,siteName:site?site.name:'No Site Assigned',hours:siteTot,regHours:siteTot-siteOT,otHours:siteOT,evOn:siteRows.some(r=>r.evOn),evHours:siteEv,breakMin:siteBreakMin,trackOT:siteRows.some(r=>r.trackOT)});
     }
   });
 
@@ -16478,6 +16523,10 @@ async function generateReport(){
   _repShowEvening=dataRows.some(r=>r.evOn);
   _repShowFixed=dataRows.some(r=>r.isFixed);
   const EV=_repShowEvening?1:0;
+  // "Total Hours" (regular + overtime) only when overtime is tracked, as the LAST column, so no existing column
+  // moves and a company without overtime gets exactly the report it always had.
+  _repShowTotal=allRows.some(r=>r.trackOT);
+  const TC=_repShowTotal?1:0;
   const lblName=id=>{const l=id?labelByIdAny(id):null;return l?l.name:(id?(t('labels.deleted')||'(deleted label)'):(t('labels.none')||'No label'));};
   _reportLabelSummary=[];
   if(_repShowLabel){
@@ -16516,7 +16565,8 @@ async function generateReport(){
     headRow.innerHTML=`<th>${esc(t('reports.col.employee')||'Employee')}</th><th>${esc(t('admin.col.site')||'Site')}</th>`
       +(LC?`<th>${esc(t('labels.shiftField')||'Label')}</th>`:'')
       +`<th>${esc(t('reports.date')||'Date')}</th><th>${esc(t('reports.col.in')||'Punch In')}</th><th>${esc(t('reports.col.out')||'Punch Out')}</th><th class="num">${esc(t('reports.col.reg')||'Reg Hours')}</th><th class="num">${esc(t('reports.col.ot')||'OT Hours')}</th>`
-      +(EV?`<th class="num">${esc(t('reports.col.evening')||'Evening Hrs')}</th>`:'');
+      +(EV?`<th class="num">${esc(t('reports.col.evening')||'Evening Hrs')}</th>`:'')
+      +(TC?`<th class="num">${esc(t('reports.col.total')||'Total Hours')}</th>`:'');
   }
   const totalH=allRows.filter(r=>r.isSiteTotal).reduce((s,r)=>s+(r.hours??0),0)||
     allRows.filter(r=>r.isSubtotal).reduce((s,r)=>s+(r.hours??0),0);
@@ -16560,17 +16610,22 @@ async function generateReport(){
   // screen was simply empty on a phone. Section headers and totals become their own emphasised
   // cards rather than being dropped — a payroll total is the one line worth reading on a phone.
   const repCards=document.getElementById('reportCardsContainer');
+  // With overtime, a total card reads Regular / Overtime / Total (the three add up); without, one Hours line as before.
+  const regOf=r=>r.regHours!=null?r.regHours:r.hours-(r.otHours||0);
+  const cardRegLbl=withOT=>withOT?(t('reports.regular')||'Regular'):(t('reports.hours')||'Hours');
   if(repCards) repCards.innerHTML=allRows.map(r=>{
     if(r.isSiteHeader) return `<div style="font-weight:700;font-size:13px;color:var(--accent);margin:14px 0 8px;letter-spacing:.3px">${esc(r.siteName)}</div>`;
     if(r.isSiteTotal)  return mcard(
       `<span style="color:var(--accent)">${esc(r.siteName)} — ${t('reports.siteTotal')||'Site Total'}</span>`,
-      [[t('reports.hours')||'Hours', `<strong>${r.hours.toFixed(2)}</strong>`],
+      [[cardRegLbl(r.otHours>0), r.otHours>0?regOf(r).toFixed(2):`<strong>${r.hours.toFixed(2)}</strong>`],
        r.otHours>0 ? [t('reports.ot')||'Overtime', `<span style="color:var(--amber)">${r.otHours.toFixed(2)}</span>`] : null,
+       r.otHours>0 ? [t('reports.total')||'Total', `<strong>${r.hours.toFixed(2)}</strong>`] : null,
        r.evHours>0 ? [t('reports.col.evening')||'Evening Hrs', `<span style="color:var(--amber)">${r.evHours.toFixed(2)}</span>`] : null]);
     if(r.isSubtotal)   return mcard(
       `<span style="color:var(--text2);font-size:13px">${esc(r.subtotalLabel)}</span>`,
-      [[t('reports.hours')||'Hours', r.hours.toFixed(2)],
+      [[cardRegLbl(r.trackOT&&r.otHours>0), (r.trackOT&&r.otHours>0?regOf(r):r.hours).toFixed(2)],
        r.trackOT&&r.otHours>0 ? [t('reports.ot')||'Overtime', `<span style="color:var(--amber)">${r.otHours.toFixed(2)}</span>`] : null,
+       r.trackOT&&r.otHours>0 ? [t('reports.total')||'Total', r.hours.toFixed(2)] : null,
        r.evHours>0 ? [t('reports.col.evening')||'Evening Hrs', `<span style="color:var(--amber)">${r.evHours.toFixed(2)}</span>`] : null]);
     return mcard(
       esc(r.empName||'') + (r.isManual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + (r.isPaidBreak?' <span class="break-badge">PAID BREAK</span>':'') + (r.isFixed?' <span class="break-badge">'+esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))+'</span>':''),
@@ -16579,32 +16634,34 @@ async function generateReport(){
        [t('reports.date')||'Date', r.date],
        [t('punch.in')||'In', `<span style="color:var(--green)">${r.punchIn}</span>`],
        [t('punch.out')||'Out', r.punchOut!=='—' ? `<span style="color:var(--red)">${r.punchOut}</span>` : '—'],
-       [t('reports.hours')||'Hours', r.hours!==null
+       [cardRegLbl(r.trackOT&&r.otHours>0), r.hours!==null
           ? `<strong>${(r.trackOT?(r.hours-(r.otHours||0)):r.hours).toFixed(2)}</strong>`+(r.isFixed?` <span style="color:var(--text3);font-size:11px">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</span>`:'')
           : (r.isFixed?(t('reports.onRun')||'On a run'):(t('reports.stillIn')||'Still in'))],
        r.trackOT&&r.otHours>0 ? [t('reports.ot')||'Overtime', `<span style="color:var(--amber)">${r.otHours.toFixed(2)}</span>`] : null,
+       r.trackOT&&r.otHours>0&&r.hours!==null ? [t('reports.total')||'Total', r.hours.toFixed(2)] : null,
        r.evHours>0 ? [t('reports.col.evening')||'Evening Hrs', `<span style="color:var(--amber)">${r.evHours.toFixed(2)}</span>`] : null]);
   }).join('');
 
   document.getElementById('reportTableBody').innerHTML=allRows.map(r=>{
     if(r.isSiteHeader)return`<tr style="background:rgba(79,142,247,.1)">
-      <td colspan="${7+LC+EV}" style="font-weight:700;font-size:14px;color:var(--accent);padding:12px 15px;letter-spacing:.3px">
+      <td colspan="${7+LC+EV+TC}" style="font-weight:700;font-size:14px;color:var(--accent);padding:12px 15px;letter-spacing:.3px">
         <svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(r.siteName)}
       </td>
     </tr>`;
+    // Reg column = regular hours only (total minus overtime), as on every worked row; the total is in the last column.
     if(r.isSiteTotal)return`<tr style="background:rgba(79,142,247,.04);border-top:2px solid rgba(79,142,247,.3)">
       <td colspan="${4+LC}" style="font-weight:700;color:var(--accent);font-size:13px;padding:10px 15px"><svg class="ic" style="margin-right:5px"><use href="#i-nav-reports"/></svg>${esc(r.siteName)} — Site Total</td>
       <td></td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--accent)">${r.hours.toFixed(2)}</td>
+      <td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--accent)">${regOf(r).toFixed(2)}</td>
       <td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:14px;color:var(--amber)">${r.otHours>0?r.otHours.toFixed(2):''}</td>
-      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:14px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}
+      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:14px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--accent)">${r.hours.toFixed(2)}</td>`:''}
     </tr>`;
     if(r.isSubtotal)return`<tr style="background:rgba(255,255,255,.02)">
       <td colspan="${4+LC}" style="font-weight:600;color:var(--text2);font-size:12px;padding:8px 15px;padding-left:28px">&#8627; ${esc(r.subtotalLabel)}</td>
       <td></td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:600;font-size:13px;color:var(--text2)">${r.hours.toFixed(2)}</td>
+      <td class="num" style="font-family:'DM Mono',monospace;font-weight:600;font-size:13px;color:var(--text2)">${regOf(r).toFixed(2)}</td>
       <td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.trackOT&&r.otHours>0?r.otHours.toFixed(2):''}</td>
-      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}
+      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:600;font-size:13px;color:var(--text2)">${r.hours.toFixed(2)}</td>`:''}
     </tr>`;
     const otCell=r.trackOT&&r.otHours>0
       ?`<span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber);font-weight:600">${r.otHours.toFixed(2)}</span>`
@@ -16618,7 +16675,7 @@ async function generateReport(){
       <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--red)">${r.punchOut!=='—'?r.punchOut:'<span style="color:var(--text3)">—</span>'}</td>
       <td class="num" style="font-family:'DM Mono',monospace;font-weight:600">${r.hours!==null?(r.trackOT?(r.hours-(r.otHours||0)).toFixed(2):r.hours.toFixed(2)):'<span style="color:var(--text3)">'+(r.isFixed?(t('reports.onRun')||'On a run'):t('reports.stillIn'))+'</span>'}${r.isFixed&&r.hours!==null?`<div style="font-size:10.5px;color:var(--text3);font-weight:400">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</div>`:''}</td>
       <td class="num">${r.hours!==null?otCell:'<span style="color:var(--text3)">—</span>'}</td>
-      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}
+      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px">${r.hours!==null?r.hours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}
     </tr>`;
   }).join('');
 }
@@ -16665,8 +16722,9 @@ function exportReport(fmt){
   const headers=['Employee','Employee ID','Site','Date','Punch In','Punch Out','Reg Hours','OT Hours'];
   const rows=reportData.map(r=>{
     if(r.isSiteHeader)return[`=== SITE: ${r.siteName} ===`,'','','','','','',''];
-    if(r.isSiteTotal)return[`${r.siteName} — SITE TOTAL`,'','','','','',r.hours.toFixed(2),r.otHours>0?r.otHours.toFixed(2):''];
-    if(r.isSubtotal)return[r.subtotalLabel,'','','','','',r.hours.toFixed(2),r.otHours>0?r.otHours.toFixed(2):''];
+    // Totals: Reg Hours = the regular part only, as on every worked row; the full total is the "Total Hours" column.
+    if(r.isSiteTotal)return[`${r.siteName} — SITE TOTAL`,'','','','','',(r.regHours!=null?r.regHours:r.hours).toFixed(2),r.otHours>0?r.otHours.toFixed(2):''];
+    if(r.isSubtotal)return[r.subtotalLabel,'','','','','',(r.regHours!=null?r.regHours:r.hours).toFixed(2),r.otHours>0?r.otHours.toFixed(2):''];
     const reg=r.regHours!=null?r.regHours:r.hours;
     return[r.empName+(r.isManual?' [MANUAL]':'')+(r.isPaidBreak?' [PAID BREAK]':'')+(r.isFixed?' [FIXED]':''),r.empCode,r.siteName,r.date,r.punchIn,r.punchOut,reg!=null?reg.toFixed(2):(r.isFixed?'On a run':'Still In'),r.otHours>0?r.otHours.toFixed(2):''];
   });
@@ -16711,6 +16769,13 @@ function exportReport(fmt){
     rows.forEach((row,i)=>{ const r=i<reportData.length?reportData[i]:null; row.push(r&&r.isFixed&&r.hours!=null?r.realHours.toFixed(2):''); });
   }
 
+  // Overtime tracked: "Total Hours" (regular + overtime) as the LAST column, after every other one, so a spreadsheet
+  // that reads the existing columns by position keeps working. Worked rows, employee and site totals only.
+  if(_repShowTotal){
+    headers.push('Total Hours');
+    rows.forEach((row,i)=>{ const r=i<reportData.length?reportData[i]:null; row.push(r&&!r.isSiteHeader&&r.hours!=null?r.hours.toFixed(2):''); });
+  }
+
   if(fmt==='excel'){
     const wb=XLSX.utils.book_new();
     const ws=xlSheet(headers,rows);
@@ -16733,19 +16798,23 @@ function exportReport(fmt){
     const PL=_repShowLabel?1:0;
     const PE=_repShowEvening?1:0;
     const evCell=(r,st)=>PE?[{content:r.evHours>0?r.evHours.toFixed(2):'',styles:st||{}}]:[];
+    // Overtime tracked: "Total Hrs" is the last column; the Reg cell of a total row holds the regular part only.
+    const PT=_repShowTotal?1:0;
+    const totCell=(r,st)=>PT?[{content:r.hours!=null?r.hours.toFixed(2):'',styles:st||{}}]:[];
+    const regOfT=r=>(r.regHours!=null?r.regHours:r.hours).toFixed(2);
     doc.autoTable({
-      head:[['Employee','Site',...(PL?['Label']:[]),'Date','In','Out','Reg Hrs','OT Hrs',...(PE?['Evening Hrs']:[])]],
+      head:[['Employee','Site',...(PL?['Label']:[]),'Date','In','Out','Reg Hrs','OT Hrs',...(PE?['Evening Hrs']:[]),...(PT?['Total Hrs']:[])]],
       body:reportData.map(r=>{
-        if(r.isSiteHeader)return[{content:`SITE: ${r.siteName}`,colSpan:7+PL+PE,styles:{fontStyle:'bold',fillColor:[30,50,100],textColor:[150,190,255]}}];
-        if(r.isSiteTotal)return[{content:`${r.siteName} — Site Total`,colSpan:5+PL,styles:{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]}},{content:r.hours.toFixed(2),styles:{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]}},{content:r.otHours>0?r.otHours.toFixed(2):'',styles:{fillColor:[238,242,255],textColor:[200,140,0]}},...evCell(r,{fillColor:[238,242,255],textColor:[200,140,0]})];
-        if(r.isSubtotal)return[{content:`  ${r.subtotalLabel}`,colSpan:5+PL,styles:{fontStyle:'italic',textColor:[120,130,150]}},{content:r.hours.toFixed(2),styles:{fontStyle:'italic',textColor:[120,130,150]}},{content:r.otHours>0?r.otHours.toFixed(2):'',styles:{textColor:[200,140,0]}},...evCell(r,{textColor:[200,140,0]})];
+        if(r.isSiteHeader)return[{content:`SITE: ${r.siteName}`,colSpan:7+PL+PE+PT,styles:{fontStyle:'bold',fillColor:[30,50,100],textColor:[150,190,255]}}];
+        if(r.isSiteTotal)return[{content:`${r.siteName} — Site Total`,colSpan:5+PL,styles:{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]}},{content:regOfT(r),styles:{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]}},{content:r.otHours>0?r.otHours.toFixed(2):'',styles:{fillColor:[238,242,255],textColor:[200,140,0]}},...evCell(r,{fillColor:[238,242,255],textColor:[200,140,0]}),...totCell(r,{fontStyle:'bold',fillColor:[238,242,255],textColor:[60,80,200]})];
+        if(r.isSubtotal)return[{content:`  ${r.subtotalLabel}`,colSpan:5+PL,styles:{fontStyle:'italic',textColor:[120,130,150]}},{content:regOfT(r),styles:{fontStyle:'italic',textColor:[120,130,150]}},{content:r.otHours>0?r.otHours.toFixed(2):'',styles:{textColor:[200,140,0]}},...evCell(r,{textColor:[200,140,0]}),...totCell(r,{fontStyle:'italic',textColor:[120,130,150]})];
         const reg=r.regHours!=null?r.regHours:r.hours;
-        return[r.empName+(r.isManual?' [M]':'')+(r.isPaidBreak?' [Break]':'')+(r.isFixed?(r.hours!=null?` [Fixed, real ${r.realHours.toFixed(2)}]`:' [Fixed]'):''),r.siteName!=='—'?r.siteName:'',...(PL?[exLabel(r.labelId)]:[]),r.date,r.punchIn,r.punchOut!=='—'?r.punchOut:'—',reg!=null?reg.toFixed(2):(r.isFixed?'On a run':'Still In'),r.otHours>0?r.otHours.toFixed(2):'',...(PE?[r.evHours>0?r.evHours.toFixed(2):'']:[])];
+        return[r.empName+(r.isManual?' [M]':'')+(r.isPaidBreak?' [Break]':'')+(r.isFixed?(r.hours!=null?` [Fixed, real ${r.realHours.toFixed(2)}]`:' [Fixed]'):''),r.siteName!=='—'?r.siteName:'',...(PL?[exLabel(r.labelId)]:[]),r.date,r.punchIn,r.punchOut!=='—'?r.punchOut:'—',reg!=null?reg.toFixed(2):(r.isFixed?'On a run':'Still In'),r.otHours>0?r.otHours.toFixed(2):'',...(PE?[r.evHours>0?r.evHours.toFixed(2):'']:[]),...(PT?[r.hours!=null?r.hours.toFixed(2):'']:[])];
       }),
       startY:27,styles:{fontSize:8,cellPadding:3},
       headStyles:{fillColor:[79,142,247],textColor:255,fontStyle:'bold'},
       alternateRowStyles:{fillColor:[245,245,250]},
-      columnStyles:{[5+PL]:{halign:'right'},[6+PL]:{halign:'right'},...(PE?{[7+PL]:{halign:'right'}}:{})},
+      columnStyles:{[5+PL]:{halign:'right'},[6+PL]:{halign:'right'},...(PE?{[7+PL]:{halign:'right'}}:{}),...(PT?{[7+PL+PE]:{halign:'right'}}:{})},
     });
     if(PL&&_reportLabelSummary.length){
       const lbBody=[];
@@ -17191,8 +17260,9 @@ function buildActShifts(punches, nowMs){
         if(joins){
           if(p.is_break){
             const gap=new Date(p.punched_at)-new Date(prev.punched_at);
-            cur.breakMin+=gap/60000;
-            if(breakCapMs>0) cur.hours+=Math.min(gap,breakCapMs)/3600000;
+            cur.breakMin+=gap/60000;   // the break as taken
+            // Paid part from the rounded punch times, like Reports and the payroll email.
+            if(breakCapMs>0) cur.hours+=Math.min(_roundPunchMs(p.punched_at,rnd)-_roundPunchMs(prev.punched_at,rnd),breakCapMs)/3600000;
           }
           cur.openIn=p; cur.outP=null; cur.punches.push(p);
         } else {
@@ -22011,7 +22081,7 @@ en:{
 'tour.s5t':'Hours add up on their own',
 'tour.s5b':'Every punch feeds Reports. Pick a date range and export to Excel, CSV or PDF when you run payroll. Nothing to tally by hand.',
 'reports.title':'Reports','reports.subtitle':'Generate time & attendance reports','reports.retention':'Punch records are kept for 18 months. Older records are archived and won\'t appear here.',
-'reports.generate':'Generate','reports.selectAll':'Select All','reports.deselectAll':'Deselect All','reports.col.reg':'Reg Hours','reports.col.ot':'OT Hours','reports.col.evening':'Evening Hrs',
+'reports.generate':'Generate','reports.selectAll':'Select All','reports.deselectAll':'Deselect All','reports.col.reg':'Reg Hours','reports.col.ot':'OT Hours','reports.col.evening':'Evening Hrs','reports.col.total':'Total Hours','reports.regular':'Regular','reports.inactiveTag':'(inactive)','reports.inactiveAdded':'Inactive employees with hours in this period were added to the report: {names}',
 'reports.period':'Period','reports.lastPeriod':'Last Payroll Period','reports.currentPeriod':'Current Period',
 'reports.btnPrevPeriod':'← Previous Period','reports.btnNextPeriod':'Next Period →','reports.btnCurPeriod':'Current Period','reports.payPeriod':'Pay period',
 'reports.thisWeek':'This Week','reports.biweekly':'Bi-Weekly',
@@ -23305,7 +23375,7 @@ fr:{
 'tour.s5t':'Les heures se calculent seules',
 'tour.s5b':'Chaque pointage alimente les Rapports. Choisissez une période et exportez vers Excel, CSV ou PDF au moment de la paie. Aucun calcul à la main.',
 'reports.title':'Rapports','reports.subtitle':'Générer des rapports de présence','reports.retention':'Les pointages sont conservés 18 mois. Les registres plus anciens sont archivés et n\'apparaissent plus ici.',
-'reports.generate':'Générer','reports.selectAll':'Tout sélectionner','reports.deselectAll':'Tout désélectionner','reports.col.reg':'Heures rég.','reports.col.ot':'Heures supp.','reports.col.evening':'Heures de soir',
+'reports.generate':'Générer','reports.selectAll':'Tout sélectionner','reports.deselectAll':'Tout désélectionner','reports.col.reg':'Heures rég.','reports.col.ot':'Heures supp.','reports.col.evening':'Heures de soir','reports.col.total':'Heures totales','reports.regular':'Régulières','reports.inactiveTag':'(inactif)','reports.inactiveAdded':'Employés inactifs ayant des heures dans cette période, ajoutés au rapport : {names}',
 'reports.period':'Période','reports.lastPeriod':'Dernière période de paie','reports.currentPeriod':'Période en cours',
 'reports.btnPrevPeriod':'← Période précédente','reports.btnNextPeriod':'Période suivante →','reports.btnCurPeriod':'Période en cours','reports.payPeriod':'Période de paie',
 'reports.thisWeek':'Cette semaine','reports.biweekly':'Aux deux semaines',

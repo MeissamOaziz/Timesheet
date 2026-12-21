@@ -142,7 +142,8 @@ const browser=await chromium.launch();
     while(i<eps.length){ const p=eps[i]; if(p.type==='IN'){ const o=eps[i+1]?.type==='OUT'?eps[i+1]:null;
       if(o){ rep+=(_roundPunchMs(o.punched_at,co.punch_rounding)-_roundPunchMs(p.punched_at,co.punch_rounding))/3600000; i+=2; } else i++; } else i++; }
     for(let b=0;b<eps.length-1;b++){ const a=eps[b],c=eps[b+1];
-      if(a.type==='OUT'&&a.is_break&&c.type==='IN'&&c.is_break) rep+=Math.min(new Date(c.punched_at)-new Date(a.punched_at),co.lunch_break_paid_minutes*60000)/3600000; }
+      // The paid part of a break from the rounded punch times, as Reports and the payroll email count it (WP5 B-5).
+      if(a.type==='OUT'&&a.is_break&&c.type==='IN'&&c.is_break) rep+=Math.min(_roundPunchMs(c.punched_at,co.punch_rounding)-_roundPunchMs(a.punched_at,co.punch_rounding),co.lunch_break_paid_minutes*60000)/3600000; }
     return {rep, mine:buildActShifts(C.punches).reduce((a,s)=>a+s.hours,0)};
   });
   ok('three days with breaks add up to the Reports total', near(parity.rep,parity.mine)&&parity.rep>20, `${parity.mine} vs ${parity.rep}`);

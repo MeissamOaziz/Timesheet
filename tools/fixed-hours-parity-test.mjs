@@ -342,8 +342,27 @@ for (const c of CASES) {
 }
 if (HAVE_BASE) {
   const a = await reportOf('__old/', scenario(BASE_DAY), 0), b = await reportOf('', scenario(BASE_DAY), 0);
-  ok('report without the rule = origin/main', near(a.total, b.total) && near(a.ot, b.ot) && JSON.stringify(a.rows) === JSON.stringify(b.rows), `${a.total}/${a.ot} vs ${b.total}/${b.ot}`);
-  ok('activity without the rule = origin/main', JSON.stringify(a.act) === JSON.stringify(b.act));
+  // WP5 B-5 (on purpose, 2026-12-21): the paid part of a break now comes from the rounded punch times, like the payroll
+  // email and the portal. While the base still uses the raw gap, the 14:20-14:40 break differs: raw 20 min, rounded
+  // 14:15-14:45 = 30 min (the cap), so exactly 10 minutes more on that row and that shift; everything else identical.
+  const oldIdx = gitShow('index.html') || '';
+  const baseRawBreak = oldIdx.includes('const gapMs=(new Date(b.punched_at)-new Date(a.punched_at));') && !oldIdx.includes('paidGapMs');
+  if (!baseRawBreak) {
+    ok('report without the rule = origin/main', near(a.total, b.total) && near(a.ot, b.ot) && JSON.stringify(a.rows) === JSON.stringify(b.rows), `${a.total}/${a.ot} vs ${b.total}/${b.ot}`);
+    ok('activity without the rule = origin/main', JSON.stringify(a.act) === JSON.stringify(b.act));
+  } else {
+    const isBrk = (x) => x.in === '14:20:00' && x.out === '14:40:00';
+    const rest = (rows) => JSON.stringify(rows.filter((x) => !isBrk(x)));
+    const ba = a.rows.find(isBrk), bb = b.rows.find(isBrk);
+    ok('report without the rule = origin/main, except the paid break now 10 min more (rounded times)',
+      near(b.total, a.total + 10 / 60) && near(a.ot, b.ot) && rest(a.rows) === rest(b.rows) && ba && bb && near(ba.hours, 20 / 60) && near(bb.hours, 30 / 60),
+      `${a.total}/${a.ot} vs ${b.total}/${b.ot}`);
+    const brkShift = (x) => x.date === addDays(BASE_DAY, 1) && x.state === 'done';
+    const ia = a.act.findIndex(brkShift), ib = b.act.findIndex(brkShift);
+    const restAct = (arr, i) => JSON.stringify(arr.filter((_, k) => k !== i));
+    ok('activity without the rule = origin/main, except the shift with the paid break now 10 min more',
+      ia === ib && ia >= 0 && near(b.act[ib].hours, a.act[ia].hours + 10 / 60) && restAct(a.act, ia) === restAct(b.act, ib), JSON.stringify([a.act[ia], b.act[ib]]));
+  }
 }
 
 console.log('\n── My hours (employee.html)');

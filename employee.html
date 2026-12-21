@@ -1996,8 +1996,11 @@ async function loadPeriodData(period) {
       d.setDate(d.getDate() - (weekStartsSunday ? dow : (dow + 6) % 7));
       return d.toLocaleDateString('en-CA');
     };
+    // Overtime only for a company that tracks it (NULL or missing = off), like the payroll email and the admin
+    // report. With it off every hour is regular and there is no overtime card.
+    const trackOT = co?.track_overtime === true;
     let otHours = 0, weeklyReg = 0, curWeek = null;
-    [...pairs].filter(p => p.hours).sort((a, b) => a.date < b.date ? -1 : 1).forEach(p => {
+    if (trackOT) [...pairs].filter(p => p.hours).sort((a, b) => a.date < b.date ? -1 : 1).forEach(p => {
       const wk = weekKey(p.date);
       if (wk !== curWeek) { curWeek = wk; weeklyReg = 0; }
       const dayTotal = dailyMap[p.date];
@@ -2010,10 +2013,10 @@ async function loadPeriodData(period) {
     const regHours = totalHours - otHours;
 
     statsEl.innerHTML = `
-      <div class="stat-card"><div class="stat-val">${fmtNum(totalHours, 1)}</div><div class="stat-label">${t('totalHours')}</div></div>
-      <div class="stat-card"><div class="stat-val" style="color:var(--green)">${fmtNum(regHours, 1)}</div><div class="stat-label">${t('regularHours')}</div></div>
-      <div class="stat-card"><div class="stat-val" style="color:var(--amber)">${fmtNum(otHours, 1)}</div><div class="stat-label">${t('overtimeHours')}</div></div>
-      <div class="stat-card"><div class="stat-val" style="color:var(--accent2)">${pairCount}</div><div class="stat-label">${t('totalPunches')}</div></div>
+      <div class="stat-card" data-stat="total"><div class="stat-val">${fmtNum(totalHours, 1)}</div><div class="stat-label">${t('totalHours')}</div></div>
+      <div class="stat-card" data-stat="regular"><div class="stat-val" style="color:var(--green)">${fmtNum(regHours, 1)}</div><div class="stat-label">${t('regularHours')}</div></div>
+      ${trackOT ? `<div class="stat-card" data-stat="overtime"><div class="stat-val" style="color:var(--amber)">${fmtNum(otHours, 1)}</div><div class="stat-label">${t('overtimeHours')}</div></div>` : ''}
+      <div class="stat-card" data-stat="punches"><div class="stat-val" style="color:var(--accent2)">${pairCount}</div><div class="stat-label">${t('totalPunches')}</div></div>
     `;
 
     if (!pairs.length) {

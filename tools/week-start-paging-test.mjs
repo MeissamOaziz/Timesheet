@@ -64,9 +64,14 @@ async function portalOT(prefix, weekStart) {
   const vals = await page.evaluate(async ({ punches, weekStart }) => {
     _session = { token: 't' };
     rpc = async (name) => (name === 'portal_get_punches' ? punches : []);
-    window._empCoPayroll = { week_start: weekStart, ot_daily_hours: 8, ot_weekly_hours: 40, punch_rounding: 0, lunch_break_paid_minutes: 0, payroll_frequency: 'weekly' };
+    // Overtime shows only for a company that tracks it (WP5 B-2), as here.
+    window._empCoPayroll = { week_start: weekStart, track_overtime: true, ot_daily_hours: 8, ot_weekly_hours: 40, punch_rounding: 0, lunch_break_paid_minutes: 0, payroll_frequency: 'weekly' };
     await loadPeriodData({ start: '2026-12-06', end: '2026-12-12' });
-    return [...document.querySelectorAll('#statsRow .stat-val')].map((e) => e.textContent.trim());
+    // The stat cards are named (data-stat) since WP5; an older page without the names keeps its fixed order.
+    const cards = [...document.querySelectorAll('#statsRow .stat-card')];
+    const named = (k) => { const c = cards.find((x) => x.getAttribute('data-stat') === k); return c ? c.querySelector('.stat-val').textContent.trim() : null; };
+    const vals = [...document.querySelectorAll('#statsRow .stat-val')].map((e) => e.textContent.trim());
+    return cards.some((x) => x.hasAttribute('data-stat')) ? [named('total'), named('regular'), named('overtime')] : vals;
   }, { punches, weekStart });
   await page.close();
   const num = (s) => parseFloat(String(s).replace(',', '.').replace(/[^\d.\-]/g, ''));
