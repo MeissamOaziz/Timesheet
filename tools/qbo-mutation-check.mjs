@@ -65,7 +65,7 @@ const M = [
   ['hour edits: only days with punches', "if (actual === 0) return no('no_hours', 409);", ""],
   ['hour edits: punches changed means review', "else if (ed && ed.actual_minutes !== actual) status = 'review';", ""],
   ['hour edits: punched minutes from the server', "actual_minutes: actual, admin_id: owner.id", "actual_minutes: x.minutes, admin_id: owner.id"],
-  ['hour edits: not during a send', "if (c.send_lock_until && new Date(c.send_lock_until).getTime() > Date.now()) return no('busy', 409);", ""],
+  ['hour edits: not during a send', "const sendRunning = (c: Conn) => !!c.send_lock_until && new Date(c.send_lock_until).getTime() > Date.now();", "const sendRunning = (c: Conn) => false;"],
   ['parallel send: a stop halts every worker', "if (stopped || Date.now() - startedAt > SEND_BUDGET_MS) return;", "if (Date.now() - startedAt > SEND_BUDGET_MS) return;"],
   ['state stored hashed', "state_hash: await sha256hex(state),", "state_hash: state,"],
   ['missing encryption key is not configured', "const key = await aesKey();   // outside the try", "const key = await aesKey().catch(() => null as any);   // outside the try"],

@@ -581,6 +581,8 @@ async function sendOne(companyId: string, rh: string, r: PreviewRow, batchId: nu
   return 'created';
 }
 
+const sendRunning = (c: Conn) => !!c.send_lock_until && new Date(c.send_lock_until).getTime() > Date.now();
+
 // ── actions ────────────────────────────────────────────────────────────────────────────────────────────────────
 async function handle(body: any): Promise<Response> {
   const action = body?.action;
@@ -765,7 +767,7 @@ async function handle(body: any): Promise<Response> {
     const c = await loadConn(company.id);
     if (!c || c.status !== 'active') return no('not_connected', 409);
     // Never change the hours under a send that is running.
-    if (c.send_lock_until && new Date(c.send_lock_until).getTime() > Date.now()) return no('busy', 409);
+    if (sendRunning(c)) return no('busy', 409);
     const input = Array.isArray(body.edits) ? body.edits : null;
     if (!input || !input.length || input.length > MAX_EDITS_PER_CALL) return no('bad_edits', 400);
     const edits: { emp_id: string; date: string; minutes: number | null }[] = [];
@@ -803,7 +805,7 @@ async function handle(body: any): Promise<Response> {
     }
     // Checked again right before writing: a send may have started while the totals were read.
     const c2 = await loadConn(company.id);
-    if (!c2 || (c2.send_lock_until && new Date(c2.send_lock_until).getTime() > Date.now())) return no('busy', 409);
+    if (!c2 || sendRunning(c2)) return no('busy', 409);
     for (const u of undo.filter((x) => had.has(`${x.emp_id}|${x.date}`))) must(await db('DELETE', `qbo_hour_edits?company_id=eq.${company.id}&emp_id=eq.${u.emp_id}&work_date=eq.${u.date}`, undefined, 'return=minimal'));
     if (save.length) must(await db('POST', 'qbo_hour_edits?on_conflict=company_id,emp_id,work_date', save, 'resolution=merge-duplicates,return=minimal'));
     await audit(owner.id, 'qbo_hours_edited', `s=${save.length} u=${undo.length}`);
