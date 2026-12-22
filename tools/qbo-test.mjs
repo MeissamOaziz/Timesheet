@@ -835,6 +835,11 @@ console.log('\n── outages and hygiene');
   const sps = readFileSync(new URL('../supabase/functions/send-period-summary/index.ts', import.meta.url), 'utf8');
   const blk = sps.slice(sps.indexOf("body.action === 'day_totals'"), sps.indexOf("body.action === 'day_totals'") + 2500);
   check('day_totals reuses totalsForPunches (no fourth hours rule)', blk.includes('totalsForPunches(') && blk.includes('fixedRuleOf(e)') && blk.includes('paidBreakMinutes(co)'));
+  // Overtime flag: the QuickBooks preview and the payroll email must agree; NULL counts as off in both (WP3 rule).
+  const dtStart = sps.indexOf("body.action === 'day_totals'");
+  const dtBlk = sps.slice(dtStart, sps.indexOf('return new Response', dtStart) + 200);
+  check('day_totals overtime flag: NULL counts as off, like the payroll email', /track_overtime: co\.track_overtime === true/.test(dtBlk) && !/track_overtime !== false/.test(dtBlk));
+  check('the payroll email uses the same overtime rule', (sps.match(/company\.track_overtime === true/g) || []).length >= 2);
   const src = readFileSync(new URL('../supabase/functions/qbo/index.ts', import.meta.url), 'utf8');
   check('the qbo function holds no hours rule of its own', !/punched_at|punch_rounding|ot_daily_hours/.test(src));
 }

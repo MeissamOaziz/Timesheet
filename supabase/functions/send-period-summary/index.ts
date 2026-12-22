@@ -1045,7 +1045,7 @@ Deno.serve(async (req)=>{
       }
       // QuickBooks hours (the qbo function, service key only, see isAuthorised above): paid hours per employee per day
       // for one company and period, from totalsForPunches, the same rule as the payroll summary. Nothing is sent from
-      // here. Returns ids and numbers only.
+      // here. Returns ids and numbers only. track_overtime uses the payroll email's rule (=== true, so NULL counts as off).
       if (body && body.action === 'day_totals') {
         const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const D = /^\d{4}-\d{2}-\d{2}$/;
@@ -1081,7 +1081,7 @@ Deno.serve(async (req)=>{
           const open = tot.openDates.filter((d) => d >= body.start_date && d <= body.end_date);
           if (Object.keys(days).length || open.length) employees.push({ emp_id: e.id, days, open_dates: open, overtime: tot.overtime });
         }
-        return new Response(JSON.stringify({ ok: true, track_overtime: co.track_overtime !== false, employees }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ ok: true, track_overtime: co.track_overtime === true, employees }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
       // "Send a test now" from the recipients panel: same email the cron would send, for the
       // period the admin picked, so a typo'd address gets caught before payroll day. Runs as if
