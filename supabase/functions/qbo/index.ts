@@ -790,6 +790,8 @@ async function handle(body: any): Promise<Response> {
       for (const d of e.open_dates || []) openOf.add(`${id}|${d}`);
     }
     const now = new Date().toISOString();
+    const had = new Set((await dbAll(`qbo_hour_edits?company_id=eq.${company.id}&work_date=gte.${body.start}&work_date=lte.${body.end}&select=emp_id,work_date&order=emp_id.asc,work_date.asc`))
+      .map((x: any) => `${String(x.emp_id).toLowerCase()}|${x.work_date}`));
     const save: any[] = [], undo: { emp_id: string; date: string }[] = [];
     for (const x of edits) {
       const k = `${x.emp_id}|${x.date}`;
@@ -799,7 +801,10 @@ async function handle(body: any): Promise<Response> {
       if (actual === 0) return no('no_hours', 409);     // hours only for a day that has punches
       save.push({ company_id: company.id, emp_id: x.emp_id, work_date: x.date, minutes: x.minutes, actual_minutes: actual, admin_id: owner.id, updated_at: now });
     }
-    for (const u of undo) must(await db('DELETE', `qbo_hour_edits?company_id=eq.${company.id}&emp_id=eq.${u.emp_id}&work_date=eq.${u.date}`, undefined, 'return=minimal'));
+    // Checked again right before writing: a send may have started while the totals were read.
+    const c2 = await loadConn(company.id);
+    if (!c2 || (c2.send_lock_until && new Date(c2.send_lock_until).getTime() > Date.now())) return no('busy', 409);
+    for (const u of undo.filter((x) => had.has(`${x.emp_id}|${x.date}`))) must(await db('DELETE', `qbo_hour_edits?company_id=eq.${company.id}&emp_id=eq.${u.emp_id}&work_date=eq.${u.date}`, undefined, 'return=minimal'));
     if (save.length) must(await db('POST', 'qbo_hour_edits?on_conflict=company_id,emp_id,work_date', save, 'resolution=merge-duplicates,return=minimal'));
     await audit(owner.id, 'qbo_hours_edited', `s=${save.length} u=${undo.length}`);
     return json({ ok: true, saved: save.length, undone: undo.length });
@@ -824,6 +829,8 @@ async function handle(body: any): Promise<Response> {
       // Recomputed here: the page's copy is only compared, never used.
       const p = await buildPreview(company.id, body.start, body.end);
       if (p.fingerprint !== body.fingerprint) return no('changed', 409);
+      // One key for all workers: refreshed here once (not four at a time), and a dead connection stops before anything is written.
+      await accessToken(company.id);
       const todo = p.rows.filter((r) => r.status === 'new' || r.status === 'changed' || r.status === 'remove');
       const batch = must(await db('POST', 'qbo_send_batches?select=id', {
         company_id: company.id, admin_id: owner.id, period_start: body.start, period_end: body.end,

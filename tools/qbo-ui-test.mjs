@@ -66,6 +66,8 @@ async function openApp(sess, opts = {}) {
       if (b.action === 'employees') return json(route, { ok: true, qbo_employees: [{ id: '55', name: 'Ana Lopez' }, { id: '56', name: 'Benoît Roy' }, { id: '57', name: HOSTILE }],
         employees: [{ id: E1, name: 'Ana Lopez' }, { id: E2, name: 'Benoit Roy' }, { id: E3, name: HOSTILE }], mappings: [{ emp_id: E1, qbo_employee_id: '55' }] });
       if (b.action === 'map_set') return json(route, { ok: true, saved: b.mappings.length });
+      if (b.action === 'preview' && opts.previews) return json(route, opts.previews[Math.min(st.calls.filter((c) => c.action === 'preview').length - 1, opts.previews.length - 1)]);
+      if (b.action === 'send' && opts.sendReplies) return json(route, opts.sendReplies[Math.min(st.calls.filter((c) => c.action === 'send').length - 1, opts.sendReplies.length - 1)]);
       if (b.action === 'preview') return json(route, { ok: true, fingerprint: 'f'.repeat(64), track_overtime: true, overtime_hours: 2.5, rows: [
         { emp_id: E1, name: 'Ana Lopez', date: '2026-12-07', minutes: 480, actual_minutes: 480, edited: false, sent_minutes: null, status: 'new' },
         { emp_id: E1, name: 'Ana Lopez', date: '2026-12-08', minutes: 510, actual_minutes: 510, edited: false, sent_minutes: 480, status: 'changed' },
@@ -234,6 +236,28 @@ console.log('\n── editing hours ──');
   await page.evaluate(() => { _appLang = 'fr'; applyAllTranslations(); renderQbo(); });
   txt = await body(page);
   ok('French: editing texts', /modifié · pointé 10:15/.test(txt) && /Mettre chaque jour travaillé à/.test(txt) && /Annuler/.test(txt), txt);
+  ok('no page error', st.errs.length === 0, st.errs.join(' | '));
+  await ctx.close();
+}
+{
+  // a day waiting for review is saved again with the same number; a later round never sends hours the owner did not see
+  const status = { ok: true, available: true, plan_ok: true, connected: true, environment: 'production', connected_at: '2026-12-19T15:00:00Z' };
+  const row = (o) => ({ emp_id: E1, name: 'Ana Lopez', edited: false, sent_minutes: null, ...o });
+  const p1 = { ok: true, fingerprint: 'a'.repeat(64), track_overtime: false, overtime_hours: 0, rows: [row({ date: '2026-12-07', minutes: 600, actual_minutes: 660, edited: true, status: 'review' }), row({ date: '2026-12-08', minutes: 480, actual_minutes: 480, status: 'new' }), row({ date: '2026-12-09', minutes: 480, actual_minutes: 480, status: 'new' })] };
+  const p2 = { ...p1, fingerprint: 'b'.repeat(64), rows: [p1.rows[0], { ...p1.rows[1], status: 'same' }, { ...p1.rows[2], minutes: 540, actual_minutes: 540 }] };
+  const more = { ok: true, created: 1, updated: 0, removed: 0, failed: 0, held: 1, unchanged: 0, unmapped: 0, more: true, stopped: null, failures: [] };
+  const { page, st, ctx } = await openApp(OWNER, { query: '?qbo=1', status, previews: [p1, p1, p2], sendReplies: [more] });
+  await page.evaluate(() => openQbo()); await page.waitForSelector('#qboBody button:has-text("Preview")');
+  await page.click('#qboBody button:has-text("Preview")'); await page.waitForSelector('#qboBody table');
+  ok('a day waiting for review is shown as such', /Check: punches changed/.test(await body(page)));
+  await page.fill('#qboBody input.qbo-h[data-date="2026-12-07"]', '10:00');
+  ok('retyping the same hours on a review day counts as a change to save', await page.isVisible('#qboDirtyBar'));
+  await page.click('#qboBody button:has-text("Save hours")'); await page.waitForTimeout(300);
+  const hs = st.calls.find((c) => c.action === 'hours_set');
+  ok('...and is sent to be saved', hs && hs.edits.length === 1 && hs.edits[0].minutes === 600, JSON.stringify(hs));
+  await page.click('#qboBody button:has-text("Send to QuickBooks")'); await page.waitForSelector('#uiDialog >> text=Send these hours?'); await page.click('#uiDlgOk');
+  await page.waitForTimeout(800);
+  ok('hours changed between rounds: the page stops instead of sending them', st.calls.filter((c) => c.action === 'send').length === 1, String(st.calls.filter((c) => c.action === 'send').length));
   ok('no page error', st.errs.length === 0, st.errs.join(' | '));
   await ctx.close();
 }

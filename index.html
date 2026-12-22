@@ -5810,7 +5810,7 @@ function renderQbo(){
         const d=_qbo.dirty[key];
         let cell;
         if(r.status==='held') cell='–';
-        else if(editable) cell=`<input class="qbo-h" data-emp="${esc(r.emp_id)}" data-date="${esc(r.date)}" data-cur="${Number(r.minutes)||0}" value="${esc(d?d.text:qboHours(r.minutes))}" inputmode="decimal" autocomplete="off" aria-label="${esc(t('qbo.colHours'))}" oninput="qboHourInput(this)" style="width:64px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums${d&&d.minutes===null?';border-color:var(--red)':''}">`;
+        else if(editable) cell=`<input class="qbo-h" data-emp="${esc(r.emp_id)}" data-date="${esc(r.date)}" data-cur="${Number(r.minutes)||0}" data-review="${r.status==='review'?1:0}" value="${esc(d?d.text:qboHours(r.minutes))}" inputmode="decimal" autocomplete="off" aria-label="${esc(t('qbo.colHours'))}" oninput="qboHourInput(this)" style="width:64px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums${d&&d.minutes===null?';border-color:var(--red)':''}">`;
         else cell=esc(qboHours(r.minutes));
         let sub='';
         if(r.status==='changed'&&r.sent_minutes!=null) sub+=`<span style="color:var(--text3)">${esc(t('qbo.sentWas').replace('{h}',qboHours(r.sent_minutes)))}</span>`;
@@ -5892,7 +5892,8 @@ function qboDirtyUi(){
 function qboHourInput(el){
   const key=el.dataset.emp+'|'+el.dataset.date;
   const m=qboParseHours(el.value);
-  if(m!==null&&m===Number(el.dataset.cur)) delete _qbo.dirty[key];
+  // A day waiting for review can be saved with the same number (that confirms it on the new punches).
+  if(m!==null&&m===Number(el.dataset.cur)&&el.dataset.review!=='1') delete _qbo.dirty[key];
   else _qbo.dirty[key]={emp_id:el.dataset.emp,date:el.dataset.date,minutes:m,text:el.value};
   el.style.borderColor=m===null?'var(--red)':'';
   qboDirtyUi();
@@ -5939,6 +5940,9 @@ async function qboSend(btn){
   try{
     // The server sends a bounded slice per call; carry on by itself (fresh preview each time) while it says "more".
     let fp=p.fingerprint;
+    // What the owner confirmed: a later round may only send days from this list, with the same hours.
+    const sig=r=>[r.emp_id,r.date,r.minutes,r.status].join('|');
+    const confirmed=new Set((p.rows||[]).filter(r=>r.status==='new'||r.status==='changed'||r.status==='remove').map(sig));
     for(let round=0;round<6;round++){
       const r=await qboCall('send',{start:_qbo.start,end:_qbo.end,fingerprint:fp});
       for(const k of ['created','updated','removed','failed']) total[k]+=Number(r[k])||0;
@@ -5946,6 +5950,8 @@ async function qboSend(btn){
       _qbo.result=Object.assign({},total);
       try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){ _qbo.prev=null; }
       if(!r.more||r.stopped||!_qbo.prev) break;
+      const left=(_qbo.prev.rows||[]).filter(x=>x.status==='new'||x.status==='changed'||x.status==='remove');
+      if(left.some(x=>!confirmed.has(sig(x)))){ showToast(t('qbo.e.changed'),'error'); break; }   // hours changed meanwhile: the owner looks again
       fp=_qbo.prev.fingerprint;
     }
   }catch(e){

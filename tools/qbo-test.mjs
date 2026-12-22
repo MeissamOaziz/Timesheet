@@ -809,6 +809,12 @@ console.log('\n── edited hours');
   s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
   check('QuickBooks says slow down: every worker stops (at most the ones already running finish)', s.status === 200 && s.j.stopped === 'qbo_busy' && Q.creates - cB <= 3 && s.j.more === false, s.text);
   r = await call({ action: 'preview', ...bo });
+  cO.access_expires_at = new Date(Date.now() - 1000).toISOString();
+  const rc = Q.refreshCalls;
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('an expired key at the start of a parallel send is refreshed once, not by every worker', s.status === 200 && Q.refreshCalls - rc === 1 && !s.j.failed, s.text);
+  hoursO[o1].days['2026-12-16'] = 1; hoursO[o3].days['2026-12-14'] = 3; hoursO[o3].days['2026-12-15'] = 3; hoursO[o3].days['2026-12-16'] = 3; hoursO[o3].days['2026-12-17'] = 3;
+  r = await call({ action: 'preview', ...bo });
   Q.access.forEach((v, k) => { if (v.realm === realmO) Q.access.delete(k); });
   Q.refresh.forEach((v) => { if (v.realm === realmO) v.live = false; });   // Intuit refuses the key: every worker must stop
   const cS = Q.creates;
