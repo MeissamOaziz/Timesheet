@@ -12408,8 +12408,8 @@ async function executePunch(empId,type,isBreak,opts){
         return;
       }
       showPunchMsg(switchOutDone
-        ? (t('plabel.switchFailed')||'The switch did not finish and {name} is now clocked OUT. Please clock IN again.').replace('{name}',emp.name)
-        : t('msg.errorSaving')+': '+e.message,'error');
+        ? (t('plabel.switchFailed')||'The switch did not finish and {name} is now clocked OUT. Please clock IN again.').replace('{name}',esc(emp.name))
+        : t('msg.errorSaving')+': '+esc(e.message),'error');
       if(switchOutDone)refreshClockedIn();
     }
   } finally {
@@ -18250,7 +18250,7 @@ async function saveTimeOff(){
                               &&r.start_date<=end&&r.end_date>=start);
   if(clash){
     showMsg('timeOffMsg',(t('to.errOverlap')||'{name} already has time off from {a} to {b}. Edit that entry instead.')
-      .replace('{name}',emp.name).replace('{a}',clash.start_date).replace('{b}',clash.end_date),'error');
+      .replace('{name}',esc(emp.name)).replace('{a}',clash.start_date).replace('{b}',clash.end_date),'error');
     return;
   }
   const payload={company_id:emp.company_id,site_id:emp.site_id||null,emp_id:empId,emp_name:emp.name,
