@@ -54,7 +54,7 @@ check('Edit off: adding still passes', punchSwitchRefusal('POST', [added, live],
 check('a company of another account is left to the scope check', punchSwitchRefusal('POST', [{ ...added, company_id: 'other' }], addOff, [CO], now) === null);
 
 // The rule runs for managers only, before the site scope check.
-const pcAt = ts.indexOf("    case 'punches': {");
+const pcAt = ts.lastIndexOf("    case 'punches': {");   // the write rule: an earlier case of that name is the read scope
 const punchCase = ts.slice(pcAt, ts.indexOf("    case 'time_off':", pcAt));
 check('secure-db: punches case checks the switches for managers, then the site scope',
   /if \(!isMgr\) return null;/.test(punchCase) && punchCase.indexOf('managerPunchSwitchViolation') > 0

@@ -38,6 +38,8 @@ const PROTECTED_TABLES = new Set([
   // Company-defined work labels (task / job / project names). Tenant data; managed only by owners
   // and admins on an account with the Scheduling add-on (enforced below).
   'work_labels',
+  // The other sites an employee works at. Read here; written only by the employee_sites_set action.
+  'employee_sites',
 ]);
 
 // Every table the app may touch through this function: the protected set (each with its own access
@@ -257,7 +259,7 @@ interface WriteViolation { field: string; reason: 'tenant' | 'entitlement' | 'pl
 // lookup that cannot be answered never blocks a customer from saving their settings. Exception, on
 // purpose: setting a pay rule (employees.fixed_paid_*) fails CLOSED, because it changes payroll.
 // Do not "fix" that to match.
-async function planRpc(fn: string, args: Record<string, string>): Promise<unknown> {
+async function planRpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
@@ -443,7 +445,7 @@ const ENTITLEMENT_FIELDS = [
 ];
 
 // Tables scoped to a tenant by their company_id column.
-const COMPANY_SCOPED = new Set(['sites', 'employees', 'punches', 'missed_punch_requests', 'invitations', 'holidays', 'shifts', 'time_off', 'report_recipients', 'kiosk_devices', 'visitors', 'work_labels']);
+const COMPANY_SCOPED = new Set(['sites', 'employees', 'punches', 'missed_punch_requests', 'invitations', 'holidays', 'shifts', 'time_off', 'report_recipients', 'kiosk_devices', 'visitors', 'work_labels', 'employee_sites']);
 
 // Fields a kiosk (no admin session) may set when checking a visitor out. Nothing else — a kiosk
 // checking someone out must never be able to rewrite who they are, only that they've left.
@@ -667,6 +669,28 @@ function kioskNarrowing(table: string, clientFilter: string): string {
     }
   }
   return keep.join('&');
+}
+
+// ── People who work at more than one site (employee_sites, 2026-12-24) ─────────────────────────────
+// employees.site_id is the main site. The extra ones are read through the database's own functions, so the rule (same
+// company, active, plan with the paid features) is written once. Both answer "no" when the database cannot say.
+async function sharedAtSite(siteId: string): Promise<string[]> {
+  if (!UUID_RE.test(siteId)) return [];
+  const rows = await planRpc('_site_shared_employees', { p_site_id: siteId });
+  return Array.isArray(rows) ? rows.filter((v): v is string => typeof v === 'string' && UUID_RE.test(v)).map((v) => v.toLowerCase()) : [];
+}
+async function worksAtSite(empId: string, mainSite: unknown, siteId: string): Promise<boolean> {
+  if (mainSite === siteId) return true;
+  return (await sharedAtSite(siteId)).includes(empId.toLowerCase());
+}
+// The people with more than one site whom a manager meets at their sites: `shared` have their main site elsewhere, `all`
+// also holds the manager's own people who work elsewhere too. Both empty once the plan no longer includes it.
+async function multiSitePeople(sites: string[]): Promise<{ shared: string[]; all: string[] }> {
+  const ids = sites.filter((id) => UUID_RE.test(id));
+  const rows = ids.length ? await planRpc('_sites_multi_people', { p_sites: ids }) : [];
+  const ok = (Array.isArray(rows) ? rows as { employee_id: unknown; main_here: unknown }[] : [])
+    .filter((r) => !!r && typeof r.employee_id === 'string' && UUID_RE.test(r.employee_id));
+  return { shared: ok.filter((r) => r.main_here !== true).map((r) => r.employee_id as string), all: ok.map((r) => r.employee_id as string) };
 }
 
 function pickCols(row: Record<string, unknown>, cols: string[]): Record<string, unknown> {
@@ -984,7 +1008,7 @@ async function sendKioskScheduleEmail(siteId: string, rawBody: unknown): Promise
   const b = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Record<string, unknown>;
   if (strOf(b.type, 40) !== 'schedule') return jsonResp({ ok: false, error: 'Unauthorized' }, 401);
   if (!(await verifySite(siteId))) return jsonResp({ ok: false, error: 'Unauthorized' }, 401);
-  const empId = strOf(b.employee_id, 60);
+  const empId = strOf(b.employee_id, 60).toLowerCase();   // one spelling: wrong PINs are counted per id
   if (!UUID_RE.test(empId)) return jsonResp({ ok: false, error: 'Invalid employee' }, 400);
   const pin = strOf(b.pin, 8);
   if (!/^\d{4}$/.test(pin)) return jsonResp({ ok: false, error: 'PIN required' }, 400);
@@ -993,7 +1017,7 @@ async function sendKioskScheduleEmail(siteId: string, rawBody: unknown): Promise
   if (attempt.locked) return jsonResp({ ok: false, error: 'Too many wrong PINs. Please wait a few minutes.' }, 429);
   const emp = (await restJson(`employees?id=eq.${empId}&select=id,name,email,pin,site_id&limit=1`))?.[0];
   // Same answer for "no such employee", "employee at another site" and "wrong PIN": nothing to probe.
-  if (!emp || emp.site_id !== siteId || !emp.pin || String(emp.pin) !== pin) return jsonResp({ ok: false, error: 'Forbidden' }, 403);
+  if (!emp || !emp.pin || String(emp.pin) !== pin || !(await worksAtSite(empId, emp.site_id, siteId))) return jsonResp({ ok: false, error: 'Forbidden' }, 403);
   await pinAttemptClear(attempt.id);
 
   const since = new Date(Date.now() - 3600 * 1000).toISOString();
@@ -1642,6 +1666,7 @@ async function managerScopeViolation(
     }
   }
 
+  let sharedMine: Set<string> | null = null;
   for (const it of items) {
     const emp = typeof it.emp === 'string' ? emps.get(it.emp) : undefined;
     // An employee id that does not resolve to an employee is never accepted on a write.
@@ -1652,7 +1677,11 @@ async function managerScopeViolation(
     const company = it.company ?? emp?.company_id ?? (typeof siteForRow === 'string' ? siteCompany.get(siteForRow) : null) ?? null;
     if (!siteOk(siteForRow, company)) return MGR_SCOPE_MSG;
     // A schedule is for staff the manager runs: the employee's own site must be theirs too.
-    if (table === 'shifts' && emp && it.hasEmp && !siteOk(emp.site_id, emp.company_id ?? company)) return MGR_SCOPE_MSG;
+    // (or one of the manager's sites must be a site this person also works at).
+    if (table === 'shifts' && emp && it.hasEmp && !siteOk(emp.site_id, emp.company_id ?? company)) {
+      sharedMine ??= new Set((await multiSitePeople([...mine])).shared);
+      if (!sharedMine.has(it.emp as string)) return MGR_SCOPE_MSG;
+    }
   }
   return null;
 }
@@ -1724,7 +1753,7 @@ async function managerPunchSwitchViolation(
 // sites' companies, plus any company that lets managers schedule all sites).
 const MANAGER_READ_SCOPED = new Set([
   'punches', 'employees', 'time_off', 'missed_punch_requests', 'shifts', 'availability', 'visitors', 'employee_portal', 'kiosk_devices',
-  'report_recipients', 'manager_sites', 'holidays', 'sites', 'companies', 'work_labels',
+  'report_recipients', 'manager_sites', 'holidays', 'sites', 'companies', 'work_labels', 'employee_sites',
   // 2026-11-28: invitations carry each pending invitation's token and email, join requests the owner's email.
   // Both belong to the admin-only Admins tab, so a manager reads none (managerReadScope's default: no rows).
   'invitations', 'join_requests',
@@ -1760,7 +1789,22 @@ async function managerReadScope(table: string, caller: Caller): Promise<string> 
     return [...ids];
   };
   switch (table) {
-    case 'punches': case 'missed_punch_requests': case 'visitors': case 'kiosk_devices':
+    case 'punches': {
+      // Plus every punch of the people who work at more than one site, one of them the manager's: without them a manager
+      // would see "in" or "out" wrongly after a punch at the other site, and could clock someone in twice.
+      if (!mine.length) return MATCH_NOTHING;
+      const { all } = await multiSitePeople(mine);
+      return all.length ? `or=(${bySite},emp_id.in.(${all.join(',')}))` : bySite.replace('.in.', '=in.');
+    }
+    case 'employee_sites': {
+      // Who else works at the manager's sites, and where the manager's own people also work.
+      if (!mine.length) return MATCH_NOTHING;
+      const own = await restJson(`employees?site_id=in.(${mine.join(',')})&select=id&limit=1000`);
+      if (own === null) return MATCH_NOTHING;
+      const ids = own.map((e: { id: string }) => e.id).filter((id: string) => TOKEN_RE.test(id));
+      return ids.length ? `or=(${bySite},employee_id.in.(${ids.join(',')}))` : bySite.replace('.in.', '=in.');
+    }
+    case 'missed_punch_requests': case 'visitors': case 'kiosk_devices':
     case 'report_recipients': case 'manager_sites':
       return mine.length ? `site_id=in.(${mine.join(',')})` : MATCH_NOTHING;
     case 'sites': {
@@ -1782,15 +1826,26 @@ async function managerReadScope(table: string, caller: Caller): Promise<string> 
     }
     case 'time_off':
       return mine.length ? `or=(site_id.in.(${mine.join(',')}),site_id.is.null)` : 'site_id=is.null';
-    case 'shifts': case 'employees':
-      return siteOrCompany();
+    case 'employees': {
+      const { shared } = await multiSitePeople(mine);
+      if (!shared.length) return siteOrCompany();
+      return `or=(${[bySite, byCompany, `id.in.(${shared.join(',')})`].filter(Boolean).join(',')})`;
+    }
+    case 'shifts': {
+      // Their shifts at the other site too, so nobody is scheduled at two places at once.
+      const { all } = await multiSitePeople(mine);
+      if (!all.length) return siteOrCompany();
+      return `or=(${[bySite, byCompany, `employee_id.in.(${all.join(',')})`].filter(Boolean).join(',')})`;
+    }
     case 'availability': case 'employee_portal': {
       // These hang off employee_id: scope through the employees the manager may see (availability is part of scheduling).
       const empScope = table === 'availability' ? siteOrCompany() : (mine.length ? `site_id=in.(${mine.join(',')})` : MATCH_NOTHING);
       if (empScope === MATCH_NOTHING) return MATCH_NOTHING;
       const ids = await restJson(`employees?${empScope}&select=id&limit=1000`);
-      if (ids === null || !ids.length) return MATCH_NOTHING;
-      return `employee_id=in.(${ids.map((e: { id: string }) => e.id).filter((id: string) => TOKEN_RE.test(id)).join(',')})`;
+      if (ids === null) return MATCH_NOTHING;
+      const also = table === 'availability' ? (await multiSitePeople(mine)).shared : [];
+      const list = [...new Set([...ids.map((e: { id: string }) => e.id).filter((id: string) => TOKEN_RE.test(id)), ...also])];
+      return list.length ? `employee_id=in.(${list.join(',')})` : MATCH_NOTHING;
     }
   }
   return MATCH_NOTHING;
@@ -1814,6 +1869,8 @@ const PLAN_CAPS: Record<string, { employees: number; sites: number; companies: n
   business:  { employees: Infinity, sites: Infinity, companies: 1 },
   unlimited: { employees: Infinity, sites: Infinity, companies: Infinity },
 };
+
+const PREVIEW_SITES = 2;
 
 async function planLimitViolation(
   table: string, method: string, body: unknown, filter: string, caller: Caller,
@@ -1841,6 +1898,10 @@ async function planLimitViolation(
   }
 
   if (sites) {
+    // The 14-day preview of the paid features on a Free account includes a second site, so that "works at two sites"
+    // can be tried. Same rule in index.html canAddSite. Existing sites are never removed when it ends.
+    let siteCap = caps.sites;
+    if (siteCap === 1 && (await planRpc('has_paid_features', { p_admin: caller.primaryAdminId })) === true) siteCap = PREVIEW_SITES;
     const perCompany = new Map<string, number>();
     for (const r of rows) {
       const cid = typeof r.company_id === 'string' ? r.company_id : '';
@@ -1848,7 +1909,7 @@ async function planLimitViolation(
       perCompany.set(cid, (perCompany.get(cid) ?? 0) + 1);
     }
     for (const [cid, adding] of perCompany) {
-      const cap = caps.sites;
+      const cap = siteCap;
       if (cap === Infinity) continue;
       const cur = await restJson(`sites?company_id=eq.${cid}&select=id&limit=${cap + 1}`);
       if (cur === null) return 'Forbidden: could not check your plan, please try again';
@@ -1971,6 +2032,7 @@ async function roleViolation(
       if (method === 'DELETE') return 'Forbidden: managers cannot delete employees';
       // Pay rules (fixed paid time per shift) are set by the owner or a co-admin only.
       if (rows.some(r => 'fixed_paid_minutes' in r || 'fixed_paid_from' in r)) return 'Forbidden: managers cannot change pay rules';
+      if (rows.some(r => 'main_site_phone_ok' in r)) return 'Forbidden: only the owner or a co-admin can change where someone works';
       const mine = await managerSiteSet(caller.adminId);
       for (const r of rows) {
         if (method === 'POST' && r.site_id === undefined) return 'Forbidden: choose one of your sites';
@@ -2930,6 +2992,8 @@ Deno.serve(async (req: Request) => {
   // Identifiers that are interpolated into upstream URLs must be plain tokens, never query syntax.
   if (sessionToken !== null && (typeof sessionToken !== 'string' || !TOKEN_RE.test(sessionToken))) sessionToken = null;
   if (kioskSiteId !== null && (typeof kioskSiteId !== 'string' || !TOKEN_RE.test(kioskSiteId))) return errResp('Unauthorized', 401);
+  // One spelling per site: the wrong-PIN counters are kept by this text, so another casing must not start a fresh count.
+  if (kioskSiteId !== null && UUID_RE.test(kioskSiteId)) kioskSiteId = kioskSiteId.toLowerCase();
 
   // ── Admin Apple Watch: a watch token reaches the four watch actions and nothing else ─────────────────
   // Resolved here, before any other route: no table path (table, method and filter are never used), no other action,
@@ -3160,7 +3224,7 @@ Deno.serve(async (req: Request) => {
     if (attempt.locked) return jsonResp({ ok: false, locked: true, error: 'Too many wrong PINs. Please wait a few minutes.' }, 429);
     const emp = (await restJson(`employees?id=eq.${vEmp}&select=id,site_id,pin,active&limit=1`))?.[0];
     // A deactivated employee gets the same answer as a wrong PIN (nothing to probe).
-    if (!emp || emp.active === false || emp.site_id !== kioskSiteId || !emp.pin || String(emp.pin) !== vPin) return jsonResp({ ok: false, error: 'incorrect' }, 200);
+    if (!emp || emp.active === false || !emp.pin || String(emp.pin) !== vPin || !(await worksAtSite(vEmp, emp.site_id, kioskSiteId))) return jsonResp({ ok: false, error: 'incorrect' }, 200);
     await pinAttemptClear(attempt.id);
     return jsonResp({ ok: true, proof: await mintPinProof(vEmp, kioskSiteId), ttl: PIN_PROOF_TTL_MS });
   }
@@ -3211,6 +3275,61 @@ Deno.serve(async (req: Request) => {
     deviceGateCache.clear();
     logAudit(caller.adminId, `kiosk_device_${op}`, 'kiosk_devices', 'PATCH', `n:${Array.isArray(changed) ? changed.length : 0}`);
     return jsonResp({ ok: true, changed: Array.isArray(changed) ? changed.map((d: any) => d.id) : [] });
+  }
+
+  // Where else an employee works, and at which of their sites they may clock in by phone. Owners and co-admins only.
+  // The database function checks the employee and every site against the companies worked out here from the session.
+  if (action === 'employee_sites_set') {
+    if (!caller) return errResp('Unauthorized', 401);
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') return errResp('Forbidden: only the owner or a co-admin can change where someone works', 403);
+    const eb = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const empId = strOf(eb.employee_id, 60).toLowerCase();
+    const list = Array.isArray(eb.sites) ? eb.sites as Record<string, unknown>[] : null;
+    if (!UUID_RE.test(empId) || !list || list.length > 200 || typeof eb.main_phone_ok !== 'boolean' ||
+        !list.every((x) => !!x && typeof x === 'object' && typeof x.site_id === 'string' && UUID_RE.test(x.site_id) && typeof x.phone_ok === 'boolean')) {
+      return errResp('Invalid sites', 400);
+    }
+    let cos: string[];
+    if (caller.role === 'super_admin') {
+      const e = (await restJson(`employees?id=eq.${empId}&select=company_id&limit=1`))?.[0];
+      cos = e && typeof e.company_id === 'string' ? [e.company_id] : [];
+    } else cos = (await ownedCompanyIds(caller.primaryAdminId)).filter((c) => TOKEN_RE.test(c));
+    if (!cos.length) return errResp('Forbidden', 403);
+    const sr = await fetch(`${SUPABASE_URL}/rest/v1/rpc/set_employee_sites`, {
+      method: 'POST',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_employee: empId, p_companies: cos, p_main_phone: eb.main_phone_ok,
+        p_sites: list.map((x) => ({ site_id: (x.site_id as string).toLowerCase(), phone_ok: x.phone_ok })),
+      }),
+    });
+    const res = sr.ok ? await sr.json().catch(() => null) : null;
+    if (res === 'ok') {
+      logAudit(caller.adminId, 'employee_sites_set', 'employee_sites', 'POST', `emp:${empId} sites:${list.length}`);
+      return jsonResp({ ok: true });
+    }
+    if (res === 'plan') return errResp('Forbidden: working at more than one site is not included in your plan', 403);
+    if (res === 'not_found') return errResp('Forbidden', 403);
+    if (res === 'no_main_site') return errResp('Choose a main site first', 400);
+    if (res === 'bad_sites') return errResp('Invalid sites', 400);
+    return errResp('Could not save the sites', 502);
+  }
+
+  // Called by the site list right before it deletes a site: people who also work elsewhere move to their other site first.
+  if (action === 'site_rehome_shared') {
+    if (!caller) return errResp('Unauthorized', 401);
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') return errResp('Forbidden', 403);
+    const siteId = strOf((body && typeof body === 'object' ? body as Record<string, unknown> : {}).site_id, 60).toLowerCase();
+    if (!UUID_RE.test(siteId)) return errResp('Invalid site', 400);
+    let cos: string[];
+    if (caller.role === 'super_admin') {
+      const s = (await restJson(`sites?id=eq.${siteId}&select=company_id&limit=1`))?.[0];
+      cos = s && typeof s.company_id === 'string' ? [s.company_id] : [];
+    } else cos = (await ownedCompanyIds(caller.primaryAdminId)).filter((c) => TOKEN_RE.test(c));
+    const moved = cos.length ? await planRpc('rehome_shared_employees', { p_site: siteId, p_companies: cos }) : null;
+    if (typeof moved !== 'number') return errResp('Forbidden', 403);
+    if (moved) logAudit(caller.adminId, 'site_rehome_shared', 'employees', 'PATCH', `site:${siteId} moved:${moved}`);
+    return jsonResp({ ok: true, moved });
   }
 
   if (action === 'send_email') {
@@ -3292,6 +3411,8 @@ Deno.serve(async (req: Request) => {
     // Announcements are a global broadcast feed (not tenant data) -- read by every admin, but
     // authored only by Meissam. Checked first since the tenant-payload validation below has
     // nothing to say about a table with no company/site/employee columns.
+    // Written only through the employee_sites_set action (the database refuses it too).
+    if (table === 'employee_sites') return errResp('Forbidden', 403);
     if (table === 'announcements' && (!caller || caller.role !== 'super_admin')) {
       return errResp('Unauthorized', 401);
     }
@@ -3354,7 +3475,7 @@ Deno.serve(async (req: Request) => {
         if (typeof empId !== 'string' || !TOKEN_RE.test(empId)) return errResp('Forbidden: employee does not belong to this site', 403);
         const emp = (await restJson(`employees?id=eq.${empId}&select=id,site_id,company_id,name,active&limit=1`))?.[0];
         // A deactivated employee is refused like a stranger: same answer, nothing to probe.
-        if (!emp || emp.active === false || emp.site_id !== kioskSiteId) return errResp('Forbidden: employee does not belong to this site', 403);
+        if (!emp || emp.active === false || !(await worksAtSite(empId, emp.site_id, kioskSiteId))) return errResp('Forbidden: employee does not belong to this site', 403);
         if (kb.company_id !== undefined && kb.company_id !== null && kb.company_id !== emp.company_id) {
           return errResp('Forbidden: employee does not belong to this site', 403);
         }
@@ -3497,6 +3618,11 @@ Deno.serve(async (req: Request) => {
         if (recent) return new Response(JSON.stringify(recent), { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
       }
       filter = `site_id=eq.${kioskSiteId}`;
+      if (table === 'employees') {
+        // Also the people whose main site is another one but who work here too.
+        const shared = await sharedAtSite(kioskSiteId);
+        if (shared.length) filter = `or=(site_id.eq.${kioskSiteId},id.in.(${shared.join(',')}))`;
+      }
       // The forced filter above replaces whatever the kiosk asked for, including its ordering.
       // PostgREST caps a response at 1000 rows, so once a site passed ~1000 punches an unordered
       // read returned an arbitrary 1000 in table order — admin-added OUTs (inserted later) fell
@@ -3713,7 +3839,8 @@ Deno.serve(async (req: Request) => {
     // A terminal learns who works at its site, never their PIN or email: it only needs to know whether
     // each of them has one (the PIN itself is checked by kiosk_verify_pin).
     if (table === 'employees' && kioskSiteId && !authedAdminId && Array.isArray(data)) {
-      data = data.map((e: any) => ({ ...pickCols(e, KIOSK_EMPLOYEE_COLS), has_pin: !!e.pin, has_email: !!e.email }));
+      // Its own site id for everyone, shared people included: "works here" is all a terminal needs, and pages filter on it.
+      data = data.map((e: any) => ({ ...pickCols(e, KIOSK_EMPLOYEE_COLS), site_id: kioskSiteId, has_pin: !!e.pin, has_email: !!e.email }));
     }
     // Also the row a check-in or check-out sends back: never the phone number or email a visitor left.
     if (table === 'visitors' && kioskSiteId && !authedAdminId && Array.isArray(data)) {

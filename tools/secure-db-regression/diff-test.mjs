@@ -1055,7 +1055,9 @@ const cases = [
       R(G, 'editing an employee at the limit still works', { table: 'employees', method: 'PATCH', filter: 'id=eq.eLX', body: { name: 'Renamed' }, ...L1 }, ok),
       R(G, 'deactivating an employee at the limit still works', { table: 'employees', method: 'PATCH', filter: 'id=eq.eLX', body: { active: false }, ...L1 }, ok),
       R(G, 'deleting an employee at the limit still works', { table: 'employees', method: 'DELETE', filter: 'id=eq.eLX', ...L1 }, ok),
-      R(G, 'free account with its 1 site cannot add a second', { table: 'sites', method: 'POST', body: { company_id: 'cL1', name: 'Two' }, ...L1 }, no('POST', 'allows 1 site')),
+      // the 14-day preview (has_paid_features true) includes a second site since 2026-12-24
+      R(G, 'free account in its preview, with 1 site, can add a second', { table: 'sites', method: 'POST', body: { company_id: 'cL1', name: 'Two' }, ...L1 }, ok),
+      R(G, 'free account in its preview cannot reach 3 sites', { table: 'sites', method: 'POST', body: [{ company_id: 'cL1', name: 'Two' }, { company_id: 'cL1', name: 'Three' }], ...L1 }, no('POST', 'allows 2 sites')),
       R(G, 'starter with its 2 sites cannot add a third', { table: 'sites', method: 'POST', body: { company_id: 'cL2', name: 'Three' }, ...L2 }, no('POST', 'allows 2 sites')),
       R(G, 'growth with its 6 sites cannot add a seventh', { table: 'sites', method: 'POST', body: { company_id: 'cL4', name: 'Seven' }, ...L4 }, no('POST', 'allows 6 sites')),
       R(G, 'a comped (unlimited) account can add sites', { table: 'sites', method: 'POST', body: { company_id: 'cG', name: 'More' }, ...L3 }, ok),

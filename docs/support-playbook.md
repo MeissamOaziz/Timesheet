@@ -181,8 +181,9 @@ the previous 48 hours.
   "It says the plan does not include the app": the account is on Free. They can keep using punchclock.ca in the
   browser, or the owner can move to Starter. If the account is on a paid plan, flag it POSSIBLE REGRESSION.
   Employees sign in with the email and password of their employee portal; no access yet means the admin invites them.
-  A punch made from the employee portal on a phone is tagged MOBILE in Activity. Portal punches always use the employee's
-  assigned site: there is no site picker, so geofence distance is measured against that one site.
+  A punch made from the employee portal on a phone is tagged MOBILE in Activity. Portal punches use the employee's
+  assigned site, and geofence distance is measured against it. Someone set up to work at more than one site gets a site
+  choice in the clock-in bar (see "One employee at two sites").
 - Sales: a prospect who asks about "the terminal" (how to get it, who supplies it) may not want a fixed
   device at all: staff placed at client sites, crews on the road. Do not answer with kiosk steps only.
   Give both ways in the same reply, then ask how their people work. (1) Employees punch on their own
@@ -475,7 +476,7 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
 
 | | Free | Starter $19.49 | Growth $39.49 | Business $79.49 |
 |---|---|---|---|---|
-| Company / sites / employees / admins | 1 / 1 / 10 / 1 | 1 / 2 / 25 / 2 | 1 / 6 / 60 / 4 | 1 / unlimited / unlimited / 6 |
+| Company / sites / employees / admins | 1 / 1 (2 during the 14-day preview) / 10 / 1 | 1 / 2 / 25 / 2 | 1 / 6 / 60 / 4 | 1 / unlimited / unlimited / 6 |
 | PIN clock-in on the customer's own tablet or computer (we supply no device), dashboard and activity log, PDF reports, missed clock-out alerts | yes | yes | yes | yes |
 | Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary), two-step sign-in for admins (authenticator app or passkey; locked on Free, no preview; an account that already has it keeps it after a downgrade) | no | yes | yes | yes |
 | Lunch breaks, visitor check-in, fixed paid time per shift | no | no | yes | yes |
@@ -566,6 +567,34 @@ default: **Managers can use Clock In/Out**, **Managers can add punches**, **Mana
   co-admins are never limited. Managers cannot change these switches.
 - "Can I stop my managers from clocking people in / adding punches?": yes, send them that path. Before 2026-12-16
   the answer was no (first asked by a Business customer that day).
+
+## One employee at two sites or more ("Also works at", since 2026-12-23)
+
+"Can the same employee punch at both our locations?": **yes**, one employee, one PIN, one timesheet. Every paid plan
+(Starter and above), and the 14-day preview of a new account, which allows 2 sites for that reason.
+
+- Set up (owner or co-admin, on the website): **Employees**, Edit, keep the main site under **Site**, tick the other under
+  **Also works at**, Save. The box shows only when the company has two sites or more and the plan includes it.
+- Tablets: the tablet of each ticked site lists the person at its next refresh (reload it to see it now). Same PIN. In at one
+  shop and out at the other is fine: the shift counts once, and each punch keeps the site where it was made.
+- Phones: with **Remote Clock-In** on for the person, **Phone clock-in allowed at** lists their sites; untick a site to
+  make it tablet only. In the browser portal they choose the site in the clock-in bar. The phone app offers the allowed
+  sites as well, with no update. When a site has a location and the phone is inside its boundary, that site is used.
+  A shift started at a Strict site cannot be ended from outside by picking a site without a location.
+- Phone steps for the owner: Settings > Clocking > Allow Remote Clock-In, then Employees > Edit: turn on the email option, type
+  the email, Send invitation, turn on Remote Clock-In, tick the sites, Save.
+- Hours: added together under the main site in Reports, exports and payroll emails (overtime too). One shop only: Activity,
+  By shift, Site filter (a shift that starts at one shop and ends at the other shows both, and is filtered under where it started).
+- Managers: the second site's manager sees the person, their punches and shifts, but only the main site's manager, the owner
+  and co-admins edit the person. In the Admin phone app that manager sees the punches but not the person in the Team list.
+- Plan count: one employee. Trial limits stay 10 active employees and 2 sites; a team larger than 10 can try it with some
+  of its people or start on Starter (25 employees, 2 sites).
+- When the preview ends or a paid plan is cancelled: nothing is deleted, but the extra sites stop counting (the person is listed
+  at the main site only) until the account is on a paid plan again.
+- Deleting a site: people who also work elsewhere are kept and moved to their other site; only that site's punches go.
+- Before this, people were entered twice. To merge: tick the second site on the record they keep, then **deactivate** the
+  other one (deleting it would delete its hours).
+- "Not listed on the second tablet": check the tick, that the person is active, the plan, then reload the tablet.
 
 ## Reviews and testimonials (since 2026-12-19)
 

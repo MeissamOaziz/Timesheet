@@ -44,7 +44,8 @@ for(const lang of ['en','fr']){
   // 22 since 2026-12-10: q35 "Can I pay a fixed time per shift?" (asked before buying Growth; also a help article).
   // 23 since 2026-12-15: q36 "Can I choose which features my team sees?".
   // 25 since 2026-12-19: q37 "Can I limit what my managers can do?" (2026-12-16) and q38 "Do you publish customer reviews?".
-  const faqWant = 25 +(await page.evaluate(()=>typeof referralOpen==='function'&&referralOpen()?1:0));
+  // 26 since 2026-12-22: q40 "Can one employee work at two locations?".
+  const faqWant = 26 +(await page.evaluate(()=>typeof referralOpen==='function'&&referralOpen()?1:0));
   ok('landing FAQ is trimmed to the pre-sale set', faq.count===faqWant, faq.count+' questions');
   ok('troubleshooting is no longer on the sales page',
      !/reset it|réinitialiser/i.test(faq.text) && !/alert emails|courriels d.alerte/i.test(faq.text));

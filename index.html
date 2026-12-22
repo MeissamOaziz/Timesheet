@@ -157,7 +157,7 @@ if (window.top !== window.self) {
       "name": "Can I manage multiple locations?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. You can add as many sites (locations) as your plan allows under your single company account. Each site has its own employees, access code, and optional geofencing. Free: 1 site, Starter: 2 sites, Growth: 6 sites, Business: unlimited."
+        "text": "Yes. You can add as many sites (locations) as your plan allows under your single company account. Each site has its own employees, access code, and optional geofencing. Free: 1 site (2 during the 14-day preview of a new account), Starter: 2 sites, Growth: 6 sites, Business: unlimited."
       }
     },
     {
@@ -3356,7 +3356,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
   </div>
   <div class="filter-bar">
     <div><label data-i18n="common.company">Company</label><select id="reportCompany" onchange="onReportCompanyChange()"><option value="all" data-i18n="common.allCompanies">All Companies</option></select></div>
-    <div><label data-i18n="admin.site">Site</label><select id="reportSite" onchange="loadReportEmps()"><option value="all" data-i18n="admin.allSites">All Sites</option></select></div>
+    <div><label data-i18n="admin.site">Site</label><select id="reportSite" onchange="loadReportEmps()"><option value="all" data-i18n="admin.allSites">All Sites</option></select><div id="reportSharedHint" style="display:none;font-size:11px;color:var(--text3);margin-top:4px" data-i18n="reports.sharedHint">People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift.</div></div>
     <div id="reportLabelWrap" style="display:none"><label data-i18n="labels.shiftField">Label</label><select id="reportLabel"></select></div>
     <div><label data-i18n="reports.period">Period</label>
       <select id="reportPeriod" onchange="updateDateRange()">
@@ -4277,7 +4277,13 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div class="form-group"><label data-i18n="emp.department">Department</label><input type="text" id="empDept" data-i18n="emp.departmentPlaceholder" placeholder="Engineering..."></div>
       <div class="form-group"><label data-i18n="emp.employeeId">Employee ID</label><input type="text" id="empIdCode" placeholder="EMP-001"></div>
     </div>
-    <div class="form-group"><label data-i18n="emp.site">Site</label><select id="empSiteSelect"></select></div>
+    <div class="form-group"><label data-i18n="emp.site">Site</label><select id="empSiteSelect" onchange="_empMainChanged()"></select></div>
+    <!-- "Also works at": the other sites of someone who works at more than one. Owners and co-admins, companies with 2+ sites. -->
+    <div class="form-group" id="empExtraSitesRow" style="display:none">
+      <label><span data-i18n="emp.alsoWorks">Also works at</span> <span style="color:var(--text3);font-weight:400" data-i18n="labels.optional">(optional)</span></label>
+      <div id="empExtraSites" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div style="font-size:11px;color:var(--text3);margin-top:5px" data-i18n="emp.alsoWorksHint">The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.</div>
+    </div>
     <div class="form-group">
       <label><span data-i18n="emp.pin">4-Digit PIN</span> <span style="color:var(--text3);font-weight:400" data-i18n="emp.pinRequired">(required)</span></label>
       <div style="display:flex;gap:8px;align-items:center">
@@ -4339,6 +4345,12 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
             <div id="empRemotePunchThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
           </div>
         </div>
+      </div>
+      <!-- Where the phone may be used, for someone who works at more than one site. -->
+      <div id="empPhoneSitesRow" style="display:none;margin-top:8px;margin-left:20px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md)">
+        <div style="font-size:12.5px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:14px;height:14px"><use href="#i-pin"/></svg><span data-i18n="emp.phoneSites">Phone clock-in allowed at</span></div>
+        <div id="empPhoneSites" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px" data-i18n="emp.phoneSitesHint">At a site that is not ticked, this employee clocks in on the tablet only.</div>
       </div>
       <!-- Arrival reminders: per employee, shown only when the company switch is on (Growth and up) and this
            employee has phone clock-in. Mixed crews: an admin picks who gets them. -->
@@ -5145,7 +5157,8 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     <h3 data-i18n="addPunch.title">Add Punch Record</h3>
     <div id="addPunchMsg"></div>
     <div class="msg info" style="margin-bottom:14px"><svg class="ic" style="margin-right:6px"><use href="#i-edit"/></svg><span data-i18n="addPunch.hint">Manual entry — use for forgotten clock-ins/outs.</span></div>
-    <div class="form-group"><label data-i18n="addPunch.employee">Employee</label><select id="addPunchEmp" onchange="_syncAddPunchLabelRow()"></select></div>
+    <div class="form-group"><label data-i18n="addPunch.employee">Employee</label><select id="addPunchEmp" onchange="_syncAddPunchLabelRow();_syncAddPunchSiteRow()"></select></div>
+    <div class="form-group" id="addPunchSiteRow" style="display:none"><label data-i18n="emp.site">Site</label><select id="addPunchSite"></select></div>
     <div class="form-row">
       <div class="form-group"><label data-i18n="addPunch.type">Type</label>
         <select id="addPunchType" onchange="_onAddPunchTypeChange();_syncAddPunchLabelRow()">
@@ -6264,10 +6277,15 @@ function canAddEmployee(co) {
   return { ok: totalEmps < maxEmps, current: totalEmps, max: maxEmps, plan };
 }
 
+// The 14-day preview on a Free account includes a second site, so "works at two sites" can be tried. Same rule in
+// secure-db (PREVIEW_SITES). When it ends nothing is deleted; the extra sites of employees stop counting.
+const PREVIEW_SITES = 2;
+function maxSitesNow(plan) { return plan.name === 'Free' && inPaidPreview() ? Math.max(plan.maxSites, PREVIEW_SITES) : plan.maxSites; }
 function canAddSite(co) {
   const plan = getCompanyPlan(co);
   const cur = C.sites.filter(s=>s.company_id===co.id).length;
-  return { ok: cur < plan.maxSites, current: cur, max: plan.maxSites, plan };
+  const max = maxSitesNow(plan);
+  return { ok: cur < max, current: cur, max, plan };
 }
 
 function canAddCompany() {
@@ -6446,7 +6464,7 @@ function _legalFromHash(){
 window.addEventListener('hashchange',_legalFromHash);
 _legalFromHash();
 
-const FAQ_SALES=[1,32,2,6,7,8,24,36,37,38,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
+const FAQ_SALES=[1,32,2,40,6,7,8,24,36,37,38,31,11,12,13,15,16,19,25,26,27,28,29,33,34,35];
 
 function renderFAQ(){
   const acc=document.getElementById('faqAccordion');
@@ -6548,6 +6566,14 @@ async function _mintSessionToken(email,pass){
 // CACHE
 // ═══════════════════════════════════════════════════
 let C={companies:[],sites:[],employees:[],punches:[]};
+// People who work at more than one site. e.site_id is the main site; C.empSites holds the others, by employee id
+// ([{site_id, phone_ok}]). Part of the paid features: without them the extra sites do not count (the server says the same).
+// A clock-in tablet never fills this in: it receives everyone it should list with its own site as site_id.
+function extraSitesOf(e){ const x=(e&&C.empSites&&C.empSites[e.id])||[]; return x.length&&featureEntitled('paid')?x:[]; }
+function worksAtSite(e,siteId){ return !!e&&!!siteId&&(e.site_id===siteId||extraSitesOf(e).some(x=>x.site_id===siteId)); }
+// A manager's people: main site or another site of theirs. Editing someone stays with the main site's manager.
+function empAtMySites(e){ return managerSiteIds===null||managerSiteIds.some(id=>worksAtSite(e,id)); }
+function canEditEmp(e){ return managerSiteIds===null||managerSiteIds.includes(e.site_id); }
 
 async function getEffectiveAdminId(){
   // Co-admins operate under their parent admin's companies
@@ -6660,14 +6686,18 @@ async function refreshCache(opts={}){
   }
   const ranged=!!(opts.startDate||opts.endDate);
   if(!ranged)parts.push('limit=5000');
-  const[sites,employees,punches,timeOff]=await Promise.all([
+  const[sites,employees,punches,timeOff,empSites]=await Promise.all([
     DB.all('sites',sitesFilter),
     DB.all('employees',empsFilter),
     ranged?fetchPunchRange(parts.join('&'),opts.startDate,opts.endDate,false):DB.all('punches',parts.join('&')),
     // Loaded with the rest so the dashboard, schedule and reports can all read absences without
     // each having to fetch. Failure is non-fatal — the rest of the app must still work.
     DB.all('time_off','order=start_date.desc').catch(()=>[]),
+    // Who also works at another site. Not fatal either: without it everyone is at their main site.
+    DB.all('employee_sites',allTenants?'':`company_id=in.(${coIdList})`).catch(()=>[]),
   ]);
+  C.empSites={};
+  (empSites||[]).forEach(x=>{ if(allTenants||visibleCoIds.has(x.company_id)) (C.empSites[x.employee_id]||(C.empSites[x.employee_id]=[])).push({site_id:x.site_id,phone_ok:x.phone_ok!==false}); });
   _timeOff=(timeOff||[]).filter(r=>allTenants||visibleCoIds.has(r.company_id));
   // Client-side guards — belt-and-suspenders in case DB returns unexpected rows
   C.sites=(sites||[]).filter(s=>allTenants||visibleCoIds.has(s.company_id));
@@ -6858,7 +6888,7 @@ function showSitePicker(co,sites){
   const colors=['#4f8ef7','#22c55e','#a78bfa','#f59e0b','#ef4444','#06b6d4'];
   const grid=document.getElementById('pickerSiteGrid');
   grid.innerHTML=sites.map((s,i)=>{
-    const empCnt=C.employees.filter(e=>e.site_id===s.id&&e.active).length;
+    const empCnt=C.employees.filter(e=>worksAtSite(e,s.id)&&e.active).length;
     const col=colors[i%colors.length];
     return `<div class="pick-card" onclick="onSitePicked('${co.id}','${s.id}')" style="border-color:${col}33">
       <div class="pick-icon" style="color:var(--accent)"><svg style="width:26px;height:26px"><use href="#i-pin"/></svg></div>
@@ -7248,7 +7278,7 @@ function startDemo(){
   window._demoLabels=LABELS;
   try{ sessionStorage.setItem('pc_demo','1'); }catch(_){}
   Sess.clear();
-  C.companies=[CO]; C.sites=SITES; C.employees=EMPS; C.punches=punches; C.coAdmins=[]; C.primaryAdmin=null;
+  C.companies=[CO]; C.sites=SITES; C.employees=EMPS; C.punches=punches; C.coAdmins=[]; C.primaryAdmin=null; C.empSites={};
   managerSiteIds=null;
   Ctx.set({co:CO,site:null});
   hideLanding(); updateNav(); _renderDemoBanner();
@@ -8391,6 +8421,9 @@ const HELP_ARTICLES=[
    kw:{en:'site location branch store add new place',fr:'site emplacement succursale magasin ajouter nouveau lieu'}},
   {id:'employees', vid:'add-an-employee', tk:'help.s3title', dk:'help.s3desc', cat:'setup', icon:'i-nav-admin', pages:['admin'], shot:'03-add-employee',
    kw:{en:'employee staff worker add team people hire',fr:'employé personnel travailleur ajouter équipe embaucher'}},
+  {id:'twosites', tk:'help.twoTitle', dk:'help.twoDesc', cat:'team', icon:'i-nav-sites', pages:['admin','sites'],
+   kw:{en:'employee two sites both locations multiple shops second site share shared move between stores branches works at more than one also works at floater',
+       fr:'employé deux sites deux emplacements plusieurs magasins deuxième site partagé partager succursales travaille aussi à plus d\'un site volant'}},
   {id:'pin', vid:'find-or-reset-a-pin', tk:'help.pinTitle', dk:'help.pinDesc', cat:'setup', icon:'i-key', pages:['admin','punch'], shot:'05-find-pin',
    kw:{en:'pin code forgot lost reveal show reset 4 digit password',fr:'nip code oublié perdu afficher voir réinitialiser 4 chiffres mot de passe'}},
   {id:'kiosk', vid:'set-up-the-tablet', tk:'help.s5title', dk:'help.s5desc', cat:'setup', icon:'i-monitor', pages:['sites','punch'], shot:'07-kiosk-modal',
@@ -11230,7 +11263,7 @@ function openProfile(){
     const maxAdmins=(planDef.maxCoAdmins===Infinity?Infinity:planDef.maxCoAdmins)+extraSeats;
     statsEl.innerHTML=
       usageBar(t('profile.employees')||'Employees', usedEmployees, effectiveMaxEmps, planDef.color)+
-      usageBar(t('profile.sites')||'Sites', usedSites, planDef.maxSites, planDef.color)+
+      usageBar(t('profile.sites')||'Sites', usedSites, maxSitesNow(planDef), planDef.color)+
       usageBar(t('profile.companies')||'Companies', usedCompanies, planDef.maxCompanies, planDef.color)+
       usageBar(t('profile.admins')||'Admins', usedAdmins, maxAdmins, planDef.color);
   }
@@ -11379,7 +11412,7 @@ async function loadPunchPage(){
   // Employees scoped to site (if site selected) or company
   const sel=document.getElementById('empSelect');
   let emps=C.employees.filter(e=>e.active&&e.company_id===coId);
-  if(siteId)emps=emps.filter(e=>e.site_id===siteId);
+  if(siteId)emps=emps.filter(e=>worksAtSite(e,siteId));
   emps.sort((a,b)=>a.name.localeCompare(b.name));
   sel.innerHTML='<option value="">'+esc(t('punch.chooseEmployee')||'-- Choose employee --')+'</option>';
   emps.forEach(e=>{
@@ -11434,7 +11467,7 @@ function refreshClockedIn(){
   const today=new Date().toLocaleDateString('en-CA');
   let emps=ctx
     ?(ctx.site
-      ?C.employees.filter(e=>e.active&&e.site_id===ctx.site.id)
+      ?C.employees.filter(e=>e.active&&worksAtSite(e,ctx.site.id))
       :C.employees.filter(e=>e.active&&e.company_id===ctx.co.id))
     :C.employees.filter(e=>e.active);
 
@@ -11462,6 +11495,7 @@ function refreshClockedIn(){
       ${ciAvatar}
       <div style="flex:1;min-width:0"><div class="ci-name">${esc(emp.name)}${warn}</div>
         ${emp.dept?`<div class="ci-dur">${esc(emp.dept)}</div>`:''}
+        ${ctx&&ctx.site&&last.site_name&&last.site_name!==ctx.site.name?`<div class="ci-dur"><svg class="ic" style="margin-right:3px"><use href="#i-pin"/></svg>${esc(last.site_name)}</div>`:''}
         ${(() => { const lb = last.label_id ? labelByIdAny(last.label_id) : null; return lb ? `<div><span class="ci-label" style="--lb:${esc(lb.color)}"><i></i>${esc(lb.name)}</span></div>` : ''; })()}
       </div>
       <div style="text-align:right;flex-shrink:0">
@@ -12629,7 +12663,7 @@ function openMissedPunchModal(prefillEmpId, prefillType, prefillDate){
   // Populate dropdown with current site employees (or all company employees if no site context)
   const siteEmps = C.employees.filter(e =>
     e.company_id === ctx.co.id &&
-    (!ctx.site || e.site_id === ctx.site.id) &&
+    (!ctx.site || worksAtSite(e, ctx.site.id)) &&
     e.status !== 'inactive'
   );
   const sel = document.getElementById('missedPunchEmp');
@@ -12950,7 +12984,7 @@ function updateBulkBar(){
   }
   // Sync header checkbox
   const all = document.getElementById('empSelectAll');
-  const boxes = document.querySelectorAll('.emp-cb');
+  const boxes = document.querySelectorAll('.emp-cb:not(:disabled)');
   if(all && boxes.length){
     all.checked = boxes.length > 0 && [...boxes].every(b=>b.checked);
     all.indeterminate = _selectedEmps.size > 0 && !all.checked;
@@ -12964,7 +12998,7 @@ function toggleEmpSelect(id, checked){
 
 function toggleAllEmp(checked){
   _selectedEmps.clear();
-  document.querySelectorAll('.emp-cb').forEach(b=>{
+  document.querySelectorAll('.emp-cb:not(:disabled)').forEach(b=>{
     b.checked = checked;
     if(checked) _selectedEmps.add(b.dataset.id);
   });
@@ -13085,7 +13119,7 @@ let _bulkReportQueue = [];
 function empScope(){
   const ctx=Ctx.get();
   let emps=ctx?C.employees.filter(e=>e.company_id===ctx.co.id):C.employees;
-  if(managerSiteIds!==null) emps=emps.filter(e=>managerSiteIds.includes(e.site_id));
+  if(managerSiteIds!==null) emps=emps.filter(empAtMySites);
   return emps;
 }
 
@@ -13100,7 +13134,7 @@ function filteredEmployees(){
 
   let emps=empScope();
   if(search)emps=emps.filter(e=>(e.name+(e.dept||'')+(e.emp_code||'')).toLowerCase().includes(search));
-  if(siteF)emps=emps.filter(e=>e.site_id===siteF);
+  if(siteF)emps=emps.filter(e=>worksAtSite(e,siteF));
   if(deptF)emps=emps.filter(e=>e.dept===deptF);
   if(statusF==='active')emps=emps.filter(e=>e.active);
   else if(statusF==='inactive')emps=emps.filter(e=>!e.active);
@@ -13426,29 +13460,33 @@ function renderEmployees(){
     const pin=e.pin
       ? `<span data-pincell="${e.id}"><button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${e.id}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button></span>`
       : `<span class="pill out"><svg class="ic" style="margin-right:4px"><use href="#i-warn"/></svg>${t('admin.pinNone')||'None'}</span>`;
-    const emailStatus=phoneCellHtml(e);
+    // A manager of someone's second site sees them, but their main site's manager runs the account.
+    const canEdit=canEditEmp(e);
+    const emailStatus=canEdit?phoneCellHtml(e):'<span style="color:var(--text3)">—</span>';
     const avatarHtml=e.photo_url
       ?`<div class="avatar"><img src="${esc(e.photo_url)}" alt="${ini}" width="45" height="45" onerror="this.parentElement.innerHTML='<svg class=\\'avatar-usericon\\'><use href=\\'#i-user\\'/></svg>'"></div>`
       :`<div class="avatar"><svg class="avatar-usericon"><use href="#i-user"/></svg></div>`;
-    return {e,site,ini,pin,emailStatus,avatarHtml};
+    let alsoAt=extraSitesOf(e).map(x=>C.sites.find(s=>s.id===x.site_id)).filter(Boolean);
+    const shown=site||alsoAt[0]; alsoAt=alsoAt.filter(s=>s!==shown).map(s=>s.name);   // a manager may not know the main site
+    return {e,site:shown,ini,pin,emailStatus,avatarHtml,alsoAt,canEdit};
   });
 
   // Desktop table
-  tbody.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus})=>{
+  tbody.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus,alsoAt,canEdit})=>{
     const isOrphaned=e.dept==='Admin Deleted';
     const orphanBadge=isOrphaned?`<span style="display:inline-block;margin-left:6px;font-size:10px;padding:1px 6px;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);border-radius:4px"></span>`:'';
     const isSelected=_selectedEmps.has(e.id);
     const rowBase=isOrphaned?'opacity:0.75;background:rgba(239,68,68,0.04)':isSelected?'background:rgba(79,142,247,.06)':'';
     return `<tr${rowBase?` style="${rowBase}"`:''}>
-      <td style="width:36px;text-align:center"><input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected?'checked':''} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"></td>
+      <td style="width:36px;text-align:center"><input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected?'checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"></td>
       <td><div class="emp-row">${avatarHtml}<div><div style="font-weight:500">${esc(e.name)}${orphanBadge}</div></div></div></td>
-      <td>${site?`<span class="pill site" style="font-size:11px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(site.name)}</span>`:'<span style="color:var(--text3)">—</span>'}</td>
+      <td>${site?`<span class="pill site" style="font-size:11px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(site.name)}</span>`:'<span style="color:var(--text3)">—</span>'}${alsoAt.length?`<div class="emp-also" style="font-size:11px;color:var(--text3);margin-top:4px">${esc(t('emp.alsoShort'))} ${esc(alsoAt.join(', '))}</div>`:''}</td>
       <td style="font-size:12px;color:var(--text2)">${isOrphaned?'<span style="color:#ef4444;font-size:11px"><svg class="ic" style="margin-right:3px"><use href="#i-warn"/></svg>Deleted</span>':esc(e.dept||'—')}</td>
       <td style="font-size:12px;color:var(--text3);font-family:'DM Mono',monospace">${esc(e.emp_code||'—')}</td>
       <td>${pin}</td>
       <td class="ph-col">${emailStatus}</td>
       <td><span class="pill ${e.active?'in':'out'}" style="font-size:10px">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span></td>
-      <td><div style="display:flex;gap:4px;flex-wrap:nowrap">
+      <td><div style="display:${canEdit?'flex':'none'};gap:4px;flex-wrap:nowrap">
         <button class="icon-btn" title="${t('common.edit')||'Edit'}" onclick="editEmployee('${e.id}')"><svg class="ic"><use href="#i-edit"/></svg></button>
         <button class="icon-btn" title="${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}" onclick="toggleEmp('${e.id}')" style="${e.active?'color:var(--amber)':'color:var(--green)'}"><svg class="ic"><use href="#${e.active?'i-pause':'i-play'}"/></svg></button>
         <button class="icon-btn" title="${t('admin.sendReport')||'Send Report'}" onclick="openSendReportModal('${e.id}')" style="color:var(--amber)"><svg class="ic"><use href="#i-mail"/></svg></button>
@@ -13459,17 +13497,17 @@ function renderEmployees(){
 
   // Mobile cards
   const cards=document.getElementById('empCardsContainer');
-  if(cards) cards.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus})=>{
+  if(cards) cards.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus,alsoAt,canEdit})=>{
     const isOrphaned=e.dept==='Admin Deleted';
     const isSelected2=_selectedEmps.has(e.id);
     const cardBorder=isOrphaned?'border-color:rgba(239,68,68,0.3);opacity:0.75':isSelected2?'border-color:rgba(79,142,247,.4);background:rgba(79,142,247,.04)':'';
     return `<div class="mobile-card-row"${cardBorder?` style="${cardBorder}"`:''}>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-        <input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected2?'checked':''} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0" onclick="event.stopPropagation()">
+        <input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected2?'checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0" onclick="event.stopPropagation()">
         ${avatarHtml}
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.name)}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:1px">${site?'<svg class="ic" style="margin-right:3px"><use href="#i-pin"/></svg>'+esc(site.name):''}${e.dept?' · '+esc(e.dept):''}</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:1px">${site?'<svg class="ic" style="margin-right:3px"><use href="#i-pin"/></svg>'+esc([site.name,...alsoAt].join(' + ')):''}${e.dept?' · '+esc(e.dept):''}</div>
         </div>
         <span class="pill ${e.active?'in':'out'}" style="font-size:10px;flex-shrink:0">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span>
       </div>
@@ -13478,7 +13516,7 @@ function renderEmployees(){
         <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Code</div><div style="font-size:12px;color:var(--text2);font-family:'DM Mono',monospace;margin-top:3px">${esc(e.emp_code||'—')}</div></div>
       </div>
       <div class="ph-card" style="margin-bottom:10px"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">${esc(t('ph.col')||'Phone')}</div>${emailStatus}</div>
-      <div class="mc-actions">
+      <div class="mc-actions"${canEdit?'':' style="display:none"'}>
         <button class="btn-secondary" style="font-size:12px" onclick="editEmployee('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-edit"/></svg>${t('common.edit')||'Edit'}</button>
         <button class="btn-secondary" style="font-size:12px;color:${e.active?'var(--amber)':'var(--green)'}" onclick="toggleEmp('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#${e.active?'i-pause':'i-play'}"/></svg>${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}</button>
         <button class="btn-amber" style="font-size:12px" onclick="openSendReportModal('${e.id}')"><svg class="ic"><use href="#i-mail"/></svg></button>
@@ -13507,7 +13545,7 @@ async function renderSitesAdmin(){
   const managers=(C.coAdmins||[]).filter(a=>a.role==='manager');
 
   list.innerHTML=sites.map(s=>{
-    const empCnt=C.employees.filter(e=>e.site_id===s.id).length;
+    const empCnt=C.employees.filter(e=>worksAtSite(e,s.id)).length;
     const co=C.companies.find(c=>c.id===s.company_id);
     const hasGeo=!!(s.geo_lat&&s.geo_lng);
     const geoBadge=hasGeo
@@ -14756,7 +14794,57 @@ function _empArrivalAvailable(companyId){
   const remoteOn=document.getElementById('empRemotePunchThumb').style.left==='20px';
   return !!(co&&co.remote_punch_enabled&&co.arrival_prompts_enabled&&hasGrowthOrAbove()&&remoteOn);
 }
+// ── "Also works at" in the employee window ──────────────────────────────────────────────────────
+// _empSites: the ticked sites besides the main one (site id -> phone allowed there); _empMainPhone: the same for the main
+// site. Saved together through the employee_sites_set action, only when something changed and only by owners and co-admins.
+let _empSites=new Map(), _empMainPhone=true, _empSitesHad='';
+function _empSitesState(){ const main=document.getElementById('empSiteSelect').value; const x=[..._empSites].filter(([id])=>id!==main).sort(); return JSON.stringify([x,x.length?_empMainPhone:true]); }
+function setEmpSites(e){
+  _empSites=new Map(((e&&C.empSites&&C.empSites[e.id])||[]).map(x=>[x.site_id,x.phone_ok!==false]));
+  _empMainPhone=!e||e.main_site_phone_ok!==false;
+  _empSitesHad=_empSitesState();
+  _renderEmpSites();
+}
+function _empSitesCompany(){ return (C.employees.find(e=>e.id===document.getElementById('editEmpUid').value)||{}).company_id||Ctx.get()?.co?.id; }
+function _empSitesCanEdit(){ const s=Sess.get(); return !!s&&s.role!=='manager'&&featureEntitled('paid'); }
+function _renderEmpSites(){
+  const row=document.getElementById('empExtraSitesRow'); if(!row) return;
+  const coId=_empSitesCompany(), main=document.getElementById('empSiteSelect').value;
+  const others=C.sites.filter(s=>s.company_id===coId&&s.id!==main);
+  row.style.display=(_empSitesCanEdit()&&main&&others.length)?'':'none';
+  const box=(id,name,on,fn,sub)=>`<label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;margin:0">
+      <input type="checkbox" value="${esc(id)}"${on?' checked':''} onchange="${fn}(this.value,this.checked)" style="width:auto;accent-color:var(--accent)">
+      <span style="font-size:13px;color:var(--text);font-weight:400;text-transform:none;letter-spacing:0">${esc(name)}</span>${sub?`<span style="font-size:11px;color:var(--text3);margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0">${esc(sub)}</span>`:''}</label>`;
+  document.getElementById('empExtraSites').innerHTML=others.map(s=>box(s.id,s.name,_empSites.has(s.id),'toggleEmpSite')).join('');
+  const extras=others.filter(s=>_empSites.has(s.id));
+  const prow=document.getElementById('empPhoneSitesRow');
+  const remoteOn=document.getElementById('empRemotePunchThumb').style.left==='20px'&&document.getElementById('empRemotePunchRow').style.display!=='none';
+  prow.style.display=(row.style.display===''&&extras.length&&remoteOn)?'':'none';
+  const mainSite=C.sites.find(s=>s.id===main);
+  document.getElementById('empPhoneSites').innerHTML=(mainSite?box(main,mainSite.name,_empMainPhone,'toggleEmpPhoneSite',t('emp.mainSite')):'')
+    +extras.map(s=>box(s.id,s.name,_empSites.get(s.id),'toggleEmpPhoneSite')).join('');
+}
+// The new main site was one of the extra ones: its phone choice comes along.
+function _empMainChanged(){ const m=document.getElementById('empSiteSelect').value; if(_empSites.has(m)){ _empMainPhone=_empSites.get(m); _empSites.delete(m); } _renderEmpSites(); }
+function toggleEmpSite(id,on){ if(on)_empSites.set(id,true); else _empSites.delete(id); _renderEmpSites(); }
+function toggleEmpPhoneSite(id,on){ if(id===document.getElementById('empSiteSelect').value)_empMainPhone=on; else if(_empSites.has(id))_empSites.set(id,on); }
+// The sites to save, or null when nothing changed or this person may not change them.
+function _empSitesForm(){
+  const main=document.getElementById('empSiteSelect').value;
+  if(!_empSitesCanEdit()||_empSitesState()===_empSitesHad) return null;
+  const sites=[..._empSites].filter(([id])=>id!==main&&C.sites.some(s=>s.id===id)).map(([site_id,phone_ok])=>({site_id,phone_ok}));
+  if(sites.length&&!main) return null;
+  return {sites,main_phone_ok:sites.length?_empMainPhone:true};
+}
+async function _saveEmpSites(empId,form){
+  await supaFetch('POST','employee_sites',{action:'employee_sites_set',body:{employee_id:empId,...form}});
+  if(!C.empSites) C.empSites={};
+  if(form.sites.length) C.empSites[empId]=form.sites; else delete C.empSites[empId];
+  const e=C.employees.find(x=>x.id===empId); if(e) e.main_site_phone_ok=form.main_phone_ok;
+  _empSitesHad=_empSitesState();
+}
 function _refreshEmpArrivalRow(companyId){
+  _renderEmpSites();
   const row=document.getElementById('empArrivalRow'); if(!row) return;
   row.style.display=_empArrivalAvailable(companyId)?'':'none';
 }
@@ -14882,6 +14970,7 @@ function openAddEmpModal(){
     if(hint) hint.remove();
   }
   populateSiteDropdown('empSiteSelect',ctx.co.id,null);
+  setEmpSites(null);
   openModal('addEmpModal');
 }
 
@@ -14986,6 +15075,7 @@ function editEmployee(id){
   _refreshEmpFixedRow(fixedRuleOf(e));
   _refreshEmpRemotePunchRowState(e.company_id||ctx?.co?.id);
   populateSiteDropdown('empSiteSelect',e.company_id||ctx?.co?.id,e.site_id);
+  setEmpSites(e);
   // Show manage availability button only in edit mode
   const manageAvailBtn = document.getElementById('manageAvailBtn');
   if(manageAvailBtn) manageAvailBtn.style.display = '';
@@ -15225,6 +15315,11 @@ async function saveEmployee(opts){
   if(!editId&&!pin){showMsg('empModalMsg',t('val.pinRequired')||'A 4-digit PIN is required for new employees.','error');return null;}
   if(send_report&&!email){showMsg('empModalMsg',t('val.emailForReport')||'Please enter an email address for the report, or turn off the email report toggle.','error');return null;}
   if(send_report&&email&&!/^[^@]+@[^@]+\.[^@]+$/.test(email)){showMsg('empModalMsg',t('val.emailInvalid')||'Please enter a valid email address.','error');return null;}
+  const empSitesForm=_empSitesForm();
+  // Remote Clock-In on with every site unticked would look allowed and be refused everywhere.
+  if(empSitesForm&&empSitesForm.sites.length&&remote_punch_enabled&&!empSitesForm.main_phone_ok&&!empSitesForm.sites.some(x=>x.phone_ok)){
+    showMsg('empModalMsg',t('emp.phoneNowhere')||'Tick at least one site for phone clock-in, or turn off Remote Clock-In.','error');return null;
+  }
   // Fixed paid time: sent only when an owner or co-admin changed it, so a manager's save and an ordinary save on a
   // downgraded account never carry it (the server refuses it from both).
   let fixedUpd=null;
@@ -15255,6 +15350,7 @@ async function saveEmployee(opts){
       await DB.update('employees',`id=eq.${editId}`,upd);
       const idx=C.employees.findIndex(e=>e.id===editId);
       if(idx!==-1)C.employees[idx]={...C.employees[idx],...upd,photo_url:viewUrl(photo_url)};
+      if(C.empSites&&C.empSites[editId]) C.empSites[editId]=C.empSites[editId].filter(x=>x.site_id!==site_id);   // the database does the same
       savedRow=(idx!==-1)?C.employees[idx]:{id:editId,name,email};
     }else{
       if(!ctx){showMsg('empModalMsg',t('val.noCompany')||'No active company.','error');return null;}
@@ -15267,6 +15363,14 @@ async function saveEmployee(opts){
       }
       const r=await DB.insert('employees',{name,dept,emp_code,company_id:ctx.co.id,site_id,pin,active:true,email,send_report,remote_punch_enabled,arrival_prompts_enabled,photo_url,...(fixedUpd||{})});
       if(r?.[0]){C.employees.push(r[0]);savedRow=r[0];}
+    }
+    if(savedRow&&empSitesForm){
+      try{ await _saveEmpSites(savedRow.id,empSitesForm); }
+      catch(e){   // the employee is saved, only the sites are not: pressing Save again must not add them twice
+        document.getElementById('editEmpUid').value=savedRow.id;
+        renderEmployees();
+        showMsg('empModalMsg',esc((t('emp.sitesNotSaved')||'The employee is saved, but not the sites they also work at:')+' '+e.message),'error');return null;
+      }
     }
     renderEmployees();renderSitesAdmin();
     // keepOpen lets "Save & send invitation" continue in the same modal; normal saves still close.
@@ -15450,8 +15554,8 @@ async function loadSitesPage(){
   const weekLabel={monday:`${t('common.days.mon')}–${t('common.days.sun')}`,sunday:`${t('common.days.sun')}–${t('common.days.sat')}`};
   grid.innerHTML=sites.map(s=>{
     const co=C.companies.find(c=>c.id===s.company_id);
-    const empCnt=C.employees.filter(e=>e.site_id===s.id).length;
-    const activeEmp=C.employees.filter(e=>e.site_id===s.id&&e.active).length;
+    const empCnt=C.employees.filter(e=>worksAtSite(e,s.id)).length;
+    const activeEmp=C.employees.filter(e=>worksAtSite(e,s.id)&&e.active).length;
     const hasGeo=!!(s.geo_lat&&s.geo_lng);
     const geoBadge=hasGeo
       ?`<span class="geo-status-badge geo-ok" title="${esc(t('geo.activeTitle').replace('{m}',s.geo_radius_m||25))}"><svg class="ic" style="width:11px;height:11px;margin-right:3px;vertical-align:-1px"><use href="#i-map-pin"/></svg>${esc(geoBadgeLabel(s))}</span>`
@@ -16252,6 +16356,8 @@ function _repNoteTick(id,checked){ if(checked)_repUserUnticked.delete(id); else 
 
 function loadReportEmps(){
   const inclInactive=!!document.getElementById('reportInclInactive')?.checked;
+  const sharedHint=document.getElementById('reportSharedHint');
+  if(sharedHint) sharedHint.style.display=C.employees.some(e=>e.active&&extraSitesOf(e).length)?'':'none';
   const emps=reportScopeEmps(inclInactive);
   // Active first, then inactive, each alphabetical — a long-departed list never buries current staff.
   emps.sort((a,b)=>(a.active===b.active)?(a.name||'').localeCompare(b.name||''):(a.active?-1:1));
@@ -17208,7 +17314,7 @@ async function loadActivityPage(){
   const prevEmp=aef.value;
   let _actEmps=C.employees;
   if(coId!=='all')_actEmps=_actEmps.filter(e=>e.company_id===coId);
-  if(managerSiteIds!==null)_actEmps=_actEmps.filter(e=>managerSiteIds.includes(e.site_id));
+  if(managerSiteIds!==null)_actEmps=_actEmps.filter(empAtMySites);
   _actEmps=_actEmps.filter(e=>e.active).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   aef.innerHTML=`<option value="all">${t('common.allEmployees')||'All Employees'}</option>`+
     _actEmps.map(e=>`<option value="${e.id}"${e.id===prevEmp?' selected':''}>${esc(e.name)}</option>`).join('');
@@ -17231,6 +17337,8 @@ async function loadActivityPage(){
   // Belt-and-suspenders: strip any punch not belonging to this admin's companies
   const _actCoIds=new Set(C.companies.map(c=>c.id));
   let all=isSuperAdmin()?C.punches:C.punches.filter(p=>_actCoIds.has(p.company_id));
+  // By shift pairs first: someone in at the manager's site may be out at another of their sites.
+  const allSites=all;
   if(managerSiteIds!==null)all=all.filter(p=>managerSiteIds.includes(p.site_id));
   // The Site dropdown's value was already read into `siteId` and even threaded through to
   // refreshCache (which deliberately ignores it — punches are always fetched by company, never
@@ -17238,7 +17346,7 @@ async function loadActivityPage(){
   // applied it client-side, so selecting a site here had no effect on what was shown at all.
   // By shift pairs each IN with its OUT before the Site and Label filters are applied: an OUT carries
   // no label, so filtering punches first would leave every labelled shift without its clock-out.
-  const shiftBase=empId==='all'?all:all.filter(p=>p.emp_id===empId);
+  const shiftBase=empId==='all'?allSites:allSites.filter(p=>p.emp_id===empId);
   if(siteId!=='all')all=all.filter(p=>p.site_id===siteId);
   if(empId!=='all')all=all.filter(p=>p.emp_id===empId);
   const labelF=document.getElementById('actLabelFilter')?.value||'all';
@@ -17410,6 +17518,7 @@ function renderActShifts(punches, siteId, labelF){
   const tb=document.getElementById('actShiftBody'), cards=document.getElementById('actShiftCards');
   if(!tb) return;
   let shifts=buildActShifts(punches);
+  if(managerSiteIds!==null) shifts=shifts.filter(s=>[s.inP,s.outP].some(p=>p&&managerSiteIds.includes(p.site_id)));
   if(siteId&&siteId!=='all') shifts=shifts.filter(s=>s.siteId===siteId);
   if(labelF&&labelF!=='all') shifts=shifts.filter(s=>labelF==='__none__'?!s.labels.length:s.labels.includes(labelF));
   if(!shifts.length){
@@ -17434,7 +17543,9 @@ function renderActShifts(punches, siteId, labelF){
   };
   const subOf=s=>{
     const co=C.companies.find(c=>c.id===s.companyId), site=C.sites.find(x=>x.id===s.siteId);
-    const where=esc([C.companies.length>1?co?.name:null,site?.name].filter(Boolean).join(' · '));
+    // In at one site and out at another: both are named.
+    const inAt=site?.name||(s.inP||s.outP).site_name, outAt=s.inP&&s.outP&&s.outP.site_id!==s.inP.site_id?s.outP.site_name:null;
+    const where=esc([C.companies.length>1?co?.name:null,[inAt,outAt].filter(Boolean).join(' → ')].filter(Boolean).join(' · '));
     const brk=s.breakMin>=1?(t('activity.breakNote')||'Break {m} min').replace('{m}',Math.round(s.breakMin)):'';
     const first=s.inP||s.outP;
     const badges=(s.punches.some(p=>p.is_manual)?`<span class="manual-badge">${t('reports.manual')}</span>`:'')
@@ -17489,6 +17600,8 @@ function actAddMissing(empId, date, type){
   document.getElementById('addPunchType').value=type==='IN'?'IN':'OUT';
   _onAddPunchTypeChange();
   _syncAddPunchLabelRow();
+  const lastThere=C.punches.filter(p=>p.emp_id===empId&&p.punch_date<=date).sort((a,b)=>new Date(b.punched_at)-new Date(a.punched_at))[0];
+  _syncAddPunchSiteRow(lastThere&&lastThere.site_id);
   document.getElementById('addPunchTime')?.focus();
 }
 
@@ -17831,7 +17944,7 @@ async function savePunchEdit(){
   // a choice that doesn't match the employee's own site through.
   const punchRow=C.punches.find(p=>p.id===id);
   const emp=C.employees.find(e=>e.id===punchRow?.emp_id);
-  if(emp?.site_id && site_id && site_id!==emp.site_id){
+  if(emp?.site_id && site_id && !worksAtSite(emp,site_id)){
     const home=C.sites.find(s=>s.id===emp.site_id);
     const warnMsg=(t('editPunch.warnWrongSite')||"{name}'s usual site is {home}. You're about to save this punch at {chosen} instead — the employee's own kiosk won't be able to see or correct it there. Save it anyway?")
       .replace('{name}',emp.name).replace('{home}',home?.name||'—').replace('{chosen}',site?.name||'—');
@@ -17885,6 +17998,7 @@ function openAddPunchModal(){
   _onAddPunchTypeChange();
   loadAllWorkLabels().then(_syncAddPunchLabelRow);
   _syncAddPunchLabelRow();
+  _syncAddPunchSiteRow();
   openModal('addPunchModal');
 }
 
@@ -17973,6 +18087,23 @@ function _punchPairError(prev, next){
   return null;
 }
 
+// Which site a hand-added punch belongs to: asked only for someone who works at more than one (a manager: at more than
+// one of the manager's own sites). Everyone else keeps their own site.
+function _addPunchSites(emp){
+  if(!emp) return [];
+  return [emp.site_id,...extraSitesOf(emp).map(x=>x.site_id)].filter(id=>id&&(managerSiteIds===null||managerSiteIds.includes(id)))
+    .map(id=>C.sites.find(s=>s.id===id)).filter(Boolean);
+}
+function _syncAddPunchSiteRow(preferred){
+  const row=document.getElementById('addPunchSiteRow'), sel=document.getElementById('addPunchSite');
+  if(!row||!sel) return;
+  const emp=C.employees.find(e=>e.id===document.getElementById('addPunchEmp').value);
+  const sites=emp&&extraSitesOf(emp).length?_addPunchSites(emp):[];
+  sel.innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if(preferred&&sites.some(s=>s.id===preferred)) sel.value=preferred;
+  row.style.display=sites.length>1?'':'none';
+}
+
 // The label picker in Add Punch applies to the IN being added (a full shift's IN, or a lone IN), and
 // only appears when that employee's company has labels.
 function _syncAddPunchLabelRow() {
@@ -18008,7 +18139,9 @@ async function saveAddPunch(){
   // belongs where the employee actually works, regardless of which site the admin dashboard
   // happens to be scoped to when they open this modal (a mismatch here hid a punch from the
   // employee's own kiosk, since the kiosk's punch reads are server-forced to its own site).
-  const site=C.sites.find(s=>s.id===emp?.site_id)||ctx?.site;
+  // Someone who works at several sites: the site chosen in the window, else the manager's own.
+  const _aps=emp&&extraSitesOf(emp).length?_addPunchSites(emp):[];
+  const site=_aps.find(s=>s.id===document.getElementById('addPunchSite')?.value)||_aps[0]||C.sites.find(s=>s.id===emp?.site_id)||ctx?.site;
 
   // An out time at or before the in time means the shift ran past midnight, so the OUT belongs to
   // the next calendar day. Silently writing it on the same date would produce a negative shift.
@@ -18446,6 +18579,10 @@ async function confirmDelete(type,id,name){
     delMsg+=' '+(t('msg.deleteEmpPunches')||'This also permanently deletes their {n} punch records — payroll history you may be required to keep.').replace('{n}',n);
     delMsg+=' '+(t('msg.deleteEmpHint')||'To free a seat under your plan without losing history, deactivate them instead.');
   }
+  if(type==='site'){
+    const n=C.employees.filter(e=>((C.empSites||{})[e.id]||[]).length&&(e.site_id===id||C.empSites[e.id].some(x=>x.site_id===id))).length;
+    if(n) delMsg+=' '+(t('msg.deleteSiteShared')||'{n} employee(s) who also work at another site are kept there; only their punches at this site are deleted.').replace('{n}',n);
+  }
   document.getElementById('deleteMsg').textContent=delMsg;
   document.getElementById('confirmDeleteBtn').onclick=async()=>{
     try{
@@ -18471,7 +18608,13 @@ async function confirmDelete(type,id,name){
         if(warnChk){warnChk.checked=false;}
       } else if(type==='site'){
         // Delete punches → employees → site (cascade manually)
-        const siteEmps=C.employees.filter(e=>e.site_id===id).map(e=>e.id);
+        // Someone who also works elsewhere is not deleted with this site: their other site becomes the main one.
+        // The server does it, on the data as it is now; if that fails, nothing is deleted.
+        let siteEmps=C.employees.filter(e=>e.site_id===id).map(e=>e.id);
+        if(!window._demoMode){
+          await supaFetch('POST','sites',{action:'site_rehome_shared',body:{site_id:id}});
+          siteEmps=(await DB.all('employees',`site_id=eq.${id}`)).map(e=>e.id);
+        }
         for(const eid of siteEmps) await DB.del('punches',`emp_id=eq.${eid}`);
         await DB.del('punches',`site_id=eq.${id}`);
         await DB.del('employees',`site_id=eq.${id}`);
@@ -18479,6 +18622,8 @@ async function confirmDelete(type,id,name){
         C.punches=C.punches.filter(p=>p.site_id!==id&&!siteEmps.includes(p.emp_id));
         C.employees=C.employees.filter(e=>e.site_id!==id);
         C.sites=C.sites.filter(s=>s.id!==id);
+        for(const k of Object.keys(C.empSites||{})) C.empSites[k]=C.empSites[k].filter(x=>x.site_id!==id);
+        if(!window._demoMode) await refreshCache({}).catch(()=>{});   // the people who moved to their other site
         // Clear site from context if deleted
         const ctx=Ctx.get();if(ctx?.site?.id===id){Ctx.set({...ctx,site:null});updateContextPill();}
         renderSitesAdmin();populateEmpSiteFilter();
@@ -20542,7 +20687,7 @@ function schedRoster(coId) {
   let emps = C.employees.filter(e => e.company_id === coId && e.active);
   const co = C.companies.find(c => c.id === coId);
   if(managerSiteIds !== null && !(co && co.managers_see_all_sites)) {
-    emps = emps.filter(e => managerSiteIds.includes(e.site_id));
+    emps = emps.filter(empAtMySites);
   }
   return emps;
 }
@@ -20643,7 +20788,7 @@ async function renderScheduleGrid() {
 
   // Get employees for this company/site
   let emps = schedRoster(coId);
-  if(siteId && siteId !== 'all') emps = emps.filter(e => e.site_id === siteId);
+  if(siteId && siteId !== 'all') emps = emps.filter(e => worksAtSite(e, siteId));
   // Shifts of people this view may not list shouldn't inflate the "shifts this week" counts either.
   { const _vis = new Set(emps.map(e => e.id)); _schedShifts = _schedShifts.filter(sh => _vis.has(sh.employee_id)); }
 
@@ -20898,7 +21043,7 @@ async function copyLastWeekAll() {
   const siteId = document.getElementById('schedSiteFilter')?.value;
   if(!coId) return;
   let emps = schedRoster(coId);
-  if(siteId && siteId !== 'all') emps = emps.filter(e => e.site_id === siteId);
+  if(siteId && siteId !== 'all') emps = emps.filter(e => worksAtSite(e, siteId));
   if(!emps.length) return;
 
   const s = Sess.get();
@@ -21068,6 +21213,18 @@ function toggleShiftCopyAllEmps(btn) {
   btn.classList.toggle('active', turnOn);
 }
 
+// The site a shift is for. Someone who works at several sites: the shift's own site when it is being edited, else the
+// site the schedule is filtered on, else (a manager) one of the manager's sites. Everyone else: their own site.
+function _shiftSiteFor(emp, shiftId) {
+  if(!extraSitesOf(emp).length) return emp.site_id;
+  const had = shiftId && (_schedShifts.find(sh => sh.id === shiftId) || {}).site_id;
+  if(had && worksAtSite(emp, had)) return had;
+  const f = document.getElementById('schedSiteFilter')?.value;
+  if(f && f !== 'all' && worksAtSite(emp, f)) return f;
+  if(managerSiteIds !== null && !managerSiteIds.includes(emp.site_id)) return managerSiteIds.find(id => worksAtSite(emp, id)) || emp.site_id;
+  return emp.site_id;
+}
+
 async function saveShift() {
   const shiftId  = document.getElementById('shiftModalId').value;
   const empId    = document.getElementById('shiftEmpSelect').value;
@@ -21108,7 +21265,7 @@ async function saveShift() {
   const payload = {
     admin_id:    adminId,
     company_id:  emp.company_id,
-    site_id:     emp.site_id,
+    site_id:     _shiftSiteFor(emp, shiftId),
     employee_id: empId,
     shift_date:  date,
     start_time:  start,
@@ -21154,7 +21311,7 @@ async function saveShift() {
         for(const ds of dates){
           if(_shiftClash(otherId, ds, start, end) || timeOffOn(ds, otherId).length){ empSkipped++; continue; }
           try{
-            await DB.insert('shifts', { ...payload, company_id: other.company_id, site_id: other.site_id, employee_id: otherId, shift_date: ds });
+            await DB.insert('shifts', { ...payload, company_id: other.company_id, site_id: _shiftSiteFor(other), employee_id: otherId, shift_date: ds });
             empCopied++; empTouched.add(otherId);
           }catch(e){ console.warn('shift copy-to-employee insert error:', e); }
         }
@@ -22107,6 +22264,7 @@ en:{
 'emp.photo':'Photo','emp.fullName':'Full Name','emp.fullNamePlaceholder':'John Smith',
 'emp.department':'Department','emp.departmentPlaceholder':'Engineering...',
 'emp.employeeId':'Employee ID','emp.site':'Site',
+'emp.alsoWorks':'Also works at','emp.alsoWorksHint':'The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.','emp.alsoShort':'also at','emp.mainSite':'main site','emp.phoneSites':'Phone clock-in allowed at','emp.phoneSitesHint':'At a site that is not ticked, this employee clocks in on the tablet only.','emp.phoneNowhere':'Tick at least one site for phone clock-in, or turn off Remote Clock-In.','emp.sitesNotSaved':'The employee is saved, but not the sites they also work at:','reports.sharedHint':'People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift, and filter by site.','msg.deleteSiteShared':'{n} employee(s) who also work at another site are kept there; only their punches at this site are deleted.',
 'emp.pin':'4-Digit PIN','emp.pinRequired':'(required)','emp.random':'Random',
 'emp.pinHint':'Exactly 4 digits. Share only with the employee.',
 'emp.emailToggleTitle':'Enable email (for automated reports)',
@@ -22572,8 +22730,9 @@ en:{
 'faq.q30':'Is there a referral offer?','faq.a30':'Yes, for new accounts created from 1 to 31 December 2026. Sign up with the referral code of a business that already uses PunchClock Crew and you get 10% off your first paid month. The business that referred you gets a $19.49 credit, the price of one month of Starter: $9.75 when you pay your first month and $9.74 when you pay your second. The credit comes off their next invoice automatically, for up to 10 referred businesses. Every account has its own code in the profile menu, under "Refer a business". Conditions are in the Terms of Service.',
 'faq.q1':'Do employees need smartphones or apps to clock in?',
 'faq.a1':'No. Employees clock in using a 4-digit PIN on any shared device — a tablet, desktop, or laptop. No app download or personal device required. PunchClock Crew is software: you use a tablet, computer or phone you already have. We do not sell or supply devices.',
+'faq.q40':'Can one employee work at two locations?','faq.a40':'Yes, on <strong>every paid plan</strong> (Starter and above; new accounts can try it with 2 sites during their 14-day preview). In <strong>Admin → Employees</strong>, open the employee and tick the other location under <strong>Also works at</strong>. The tablet at each location then lists them, with the same PIN, and their hours from both places are added together in one timesheet. If they may also clock in from their phone, you choose at which locations. They count as one employee in your plan.','help.twoTitle':'Let an employee work at two sites or more','help.twoDesc':'For people who work at more than one of your sites, with <strong>one PIN</strong> and one timesheet. Included on <strong>every paid plan</strong> (Starter and above) and during the 14-day preview of a new account.<ul><li><strong>Set it up:</strong> open <strong>Employees</strong>, press <em>Edit</em> on the person and keep their main site under <em>Site</em>. Under <strong>Also works at</strong>, tick the other site, then press Save.</li><li><strong>On the tablets:</strong> the tablet of each of those sites lists the person. They use the same PIN everywhere, and can clock in at one site and clock out at the other.</li><li><strong>On their phone:</strong> in the same window, turn on the email option, add their email and turn on <strong>Remote Clock-In</strong> (phone clock-in must be on for your company). A list called <strong>Phone clock-in allowed at</strong> then appears: tick the sites where they may use their phone. At a site you leave unticked, they clock in on the tablet only.</li><li><strong>Hours and reports:</strong> the person counts as one employee in your plan. Reports show them under their main site, with the hours of every site added together. To see one site only, open <strong>Activity</strong>, choose <em>By shift</em> and filter by site.</li><li><strong>Managers:</strong> the manager of the second site sees the person and their punches. Only the manager of the main site, you and your co-admins can edit the person.</li></ul>Only the owner and co-admins can choose the sites.',
 'faq.q2':'Can I manage multiple locations?',
-'faq.a2':'Yes. You can add as many sites (locations) as your plan allows under your single company account. Each site has its own employees, access code, and optional geofencing. Free: 1 site, Starter: 2 sites, Growth: 6 sites, Business: unlimited.',
+'faq.a2':'Yes. You can add as many sites (locations) as your plan allows under your single company account. Each site has its own employees, access code, and optional geofencing. Free: 1 site (2 during the 14-day preview of a new account), Starter: 2 sites, Growth: 6 sites, Business: unlimited.',
 'faq.q3':'How do automated email reports work?',
 'faq.a3':'At the end of each pay period (weekly, bi-weekly, or monthly — set per company), every employee with a registered email and reports enabled automatically receives a summary of their hours with their full punch log. You can also add your accountant or bookkeeper as a recipient: they get one payroll summary for the whole team, with a CSV attached, and do not need a login. Admins can also send a report manually for any employee, or in bulk. Automatic reports are included on the Starter plan and above, and every new account previews them free for 14 days.',
 'faq.q4':'Can I edit or correct time punches after the fact?',
@@ -23402,6 +23561,7 @@ fr:{
 'emp.photo':'Photo','emp.fullName':'Nom complet','emp.fullNamePlaceholder':'Jean Dupont',
 'emp.department':'Département','emp.departmentPlaceholder':'Ingénierie...',
 'emp.employeeId':'ID employé','emp.site':'Site',
+'emp.alsoWorks':'Travaille aussi à','emp.alsoWorksHint':'La tablette de chaque site coché affiche aussi cet employé. Il reste un seul employé : ses heures de tous les sites s’additionnent sous le site ci-dessus.','emp.alsoShort':'aussi à','emp.mainSite':'site principal','emp.phoneSites':'Pointage par téléphone permis à','emp.phoneSitesHint':'À un site non coché, cet employé pointe seulement sur la tablette.','emp.phoneNowhere':'Cochez au moins un site pour le pointage par téléphone, ou désactivez le Pointage à distance.','emp.sitesNotSaved':'L’employé est enregistré, mais pas les sites où il travaille aussi :','reports.sharedHint':'Les personnes qui travaillent à plus d’un site sont sous leur site principal, avec leurs heures de tous les sites. Pour un seul site, utilisez Activité, Par quart, et filtrez par site.','msg.deleteSiteShared':'{n} employé(s) qui travaillent aussi à un autre site y sont conservés; seuls leurs pointages à ce site sont supprimés.',
 'emp.pin':'NIP à 4 chiffres','emp.pinRequired':'(requis)','emp.random':'Aléatoire',
 'emp.pinHint':'Exactement 4 chiffres. Partagez uniquement avec l\'employé.',
 'emp.emailToggleTitle':'Activer le courriel (pour les rapports automatisés)',
@@ -23865,8 +24025,9 @@ fr:{
 'faq.q30':'Y a-t-il une offre de parrainage?','faq.a30':'Oui, pour les nouveaux comptes créés du 1er au 31 décembre 2026. Inscrivez-vous avec le code de parrainage d\'une entreprise qui utilise déjà PunchClock Crew et obtenez 10 % de rabais sur votre premier mois payé. L\'entreprise qui vous a recommandé reçoit un crédit de 19,49 $, soit le prix d\'un mois du forfait Débutant : 9,75 $ lorsque vous payez votre premier mois et 9,74 $ lorsque vous payez le deuxième. Le crédit se déduit automatiquement de sa prochaine facture, pour au plus 10 entreprises recommandées. Chaque compte a son propre code dans le menu du profil, sous « Recommander une entreprise ». Les conditions figurent dans les Conditions d\'utilisation.',
 'faq.q1':'Les employés ont-ils besoin d\'un téléphone ou d\'une application?',
 'faq.a1':'Non. Les employés pointent avec un NIP à 4 chiffres sur n\'importe quel appareil partagé — tablette, ordinateur de bureau ou portable. Aucune application ni appareil personnel requis. PunchClock Crew est un logiciel : vous utilisez une tablette, un ordinateur ou un téléphone que vous avez déjà. Nous ne vendons pas et ne fournissons pas les appareils.',
+'faq.q40':'Un employé peut-il travailler à deux emplacements?','faq.a40':'Oui, avec <strong>tous les forfaits payants</strong> (Débutant et plus; les nouveaux comptes peuvent l’essayer avec 2 sites pendant leur aperçu de 14 jours). Dans <strong>Admin → Employés</strong>, ouvrez l’employé et cochez l’autre emplacement sous <strong>Travaille aussi à</strong>. La tablette de chaque emplacement affiche alors l’employé, avec le même NIP, et ses heures des deux endroits s’additionnent dans une seule feuille de temps. S’il peut aussi pointer avec son téléphone, vous choisissez à quels emplacements. Il compte pour un seul employé dans votre forfait.','help.twoTitle':'Faire travailler un employé à deux sites ou plus','help.twoDesc':'Pour les personnes qui travaillent à plus d’un de vos sites, avec <strong>un seul NIP</strong> et une seule feuille de temps. Inclus dans <strong>tous les forfaits payants</strong> (Débutant et plus) et pendant l’aperçu de 14 jours d’un nouveau compte.<ul><li><strong>Pour le configurer :</strong> ouvrez <strong>Employés</strong>, appuyez sur <em>Modifier</em> à côté de la personne et gardez son site principal sous <em>Site</em>. Sous <strong>Travaille aussi à</strong>, cochez l’autre site, puis appuyez sur Enregistrer.</li><li><strong>Sur les tablettes :</strong> la tablette de chacun de ces sites affiche la personne. Elle utilise le même NIP partout et peut pointer son entrée à un site et sa sortie à l’autre.</li><li><strong>Sur son téléphone :</strong> dans la même fenêtre, activez l’option courriel, ajoutez son courriel et activez le <strong>Pointage à distance</strong> (le pointage par téléphone doit être activé pour votre entreprise). La liste <strong>Pointage par téléphone permis à</strong> apparaît alors : cochez les sites où elle peut utiliser son téléphone. À un site non coché, elle pointe seulement sur la tablette.</li><li><strong>Heures et rapports :</strong> la personne compte pour un seul employé dans votre forfait. Les rapports la montrent sous son site principal, avec les heures de tous les sites additionnées. Pour voir un seul site, ouvrez <strong>Activité</strong>, choisissez <em>Par quart</em> et filtrez par site.</li><li><strong>Gestionnaires :</strong> le gestionnaire du deuxième site voit la personne et ses pointages. Seuls le gestionnaire du site principal, vous et vos coadministrateurs pouvez modifier la personne.</li></ul>Seuls le propriétaire et les coadministrateurs peuvent choisir les sites.',
 'faq.q2':'Puis-je gérer plusieurs emplacements?',
-'faq.a2':'Oui. Vous pouvez ajouter autant de sites (emplacements) que votre forfait le permet sous votre compte d\'entreprise. Chaque site a ses propres employés, code d\'accès et géolocalisation optionnelle. Gratuit : 1 site, Débutant : 2 sites, Croissance : 6 sites, Entreprise : illimité.',
+'faq.a2':'Oui. Vous pouvez ajouter autant de sites (emplacements) que votre forfait le permet sous votre compte d\'entreprise. Chaque site a ses propres employés, code d\'accès et géolocalisation optionnelle. Gratuit : 1 site (2 pendant l’aperçu de 14 jours d’un nouveau compte), Débutant : 2 sites, Croissance : 6 sites, Entreprise : illimité.',
 'faq.q3':'Comment fonctionnent les rapports par courriel automatiques?',
 'faq.a3':'À la fin de chaque période de paie (hebdomadaire, bimensuelle ou mensuelle — défini par compagnie), chaque employé avec un courriel et les rapports activés reçoit automatiquement un résumé de ses heures avec son journal de pointages complet. Vous pouvez aussi ajouter votre comptable comme destinataire : il reçoit un seul sommaire de paie pour toute l\'équipe, avec un CSV en pièce jointe, sans avoir besoin de compte. Les admins peuvent aussi envoyer un rapport manuellement pour un employé, ou en lot. Les rapports automatiques sont inclus dans le forfait Débutant et plus, et chaque nouveau compte les essaie gratuitement pendant 14 jours.',
 'faq.q4':'Puis-je corriger des pointages après coup?',

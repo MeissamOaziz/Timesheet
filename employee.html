@@ -94,6 +94,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .btn-punch.in{background:var(--green);}
 .btn-punch.out{background:var(--red);}
 .punch-msg{width:100%;font-size:12px;}
+/* Which site this punch is for, only for someone who works at more than one. */
+.punch-site{width:100%;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);}
+.punch-site select{flex:1;min-width:0;max-width:320px;padding:9px 12px;font-family:inherit;font-size:16px;color:var(--text);background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);}
+.punch-site strong{color:var(--text);font-weight:600;}
 /* Errors used to only flash as the generic bottom toast, which faded in 3s while the employee
    was naturally looking at the button up top, not the bottom of the screen -- easy to miss
    entirely. This sits right in the punch bar, under the button, and stays until the next attempt. */
@@ -482,6 +486,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
       <svg class="ic" style="width:16px;height:16px"><use href="#i-clock"/></svg>
       <span id="punchBtnLabel">…</span>
     </button>
+    <div class="punch-site" id="punchSiteRow" style="display:none"></div>
     <div class="punch-msg" id="punchMsg"></div>
     <div class="punch-error" id="punchError" style="display:none" role="alert"></div>
     <div id="refusedPanel" style="display:none;margin-top:10px"></div>
@@ -804,6 +809,7 @@ const T = {
     punchClockedIn: 'Clocked in', punchClockedOut: 'Clocked out', punchSince: 'since',
     punchAt: 'Site', punchIn: 'Clock In', punchOut: 'Clock Out', punchWorking: '…',
     punchNoSite: 'No site assigned — ask your admin to assign you one.',
+    punchNoPhoneSite: 'Phone clock-in is not allowed at your sites. Clock in on the tablet there, or ask your admin.',
     punchErr_too_far: 'You need to be closer to the site to clock in/out.',
     punchErr_location_required: 'This site requires location access. Please allow it and try again.',
     punchErr_already_in: 'You are already clocked in.',
@@ -935,6 +941,7 @@ const T = {
     punchClockedIn: 'Entré', punchClockedOut: 'Sorti', punchSince: 'depuis',
     punchAt: 'Site', punchIn: 'Entrée', punchOut: 'Sortie', punchWorking: '…',
     punchNoSite: 'Aucun site assigné — demandez à votre admin de vous en assigner un.',
+    punchNoPhoneSite: 'Le pointage par téléphone n’est pas permis à vos sites. Pointez sur la tablette sur place, ou demandez à votre admin.',
     punchErr_too_far: 'Vous devez être plus près du site pour pointer.',
     punchErr_location_required: 'Ce site exige l\'accès à la localisation. Veuillez l\'autoriser et réessayer.',
     punchErr_already_in: 'Vous êtes déjà entré.',
@@ -1317,7 +1324,7 @@ async function doChangePw() {
 async function doEmpLogout() {
   try{ if(_session?.token) await rpc('portal_logout', { p_session: _session.token }); }catch(e){}
   clearSession();
-  _session = null; _employee = null; _calFeedToken = null;
+  _session = null; _employee = null; _calFeedToken = null; _workSites = []; _punchSitePick = null;
   document.getElementById('tabAvail').style.display = 'none';
   showScreen('screenLogin');
   document.getElementById('loginEmail').value = '';
@@ -1356,6 +1363,9 @@ let _remotePunchEnabled = false;
 let _lastPunchType = null;   // 'IN' | 'OUT' | null (never punched)
 let _lastPunchLabel = '';   // job picked at the last clock-in, '' when none
 let _lastPunchAt = null;     // Date | null
+let _lastPunchSite = '';     // name of the site of the last punch
+let _workSites = [];         // the sites of someone who works at more than one ({id,name,is_main,phone_ok}); empty for everyone else
+let _punchSitePick = null;   // the site picked in the punch bar, until the page is closed
 let _punching = false;
 let _punchLabels = [];       // the company's active work labels; empty = no picker (feature off, no add-on, or error)
 let _punchLabelMode = 'off'; // 'off' | 'optional' | 'required', from the server alongside the labels
@@ -1370,6 +1380,29 @@ async function loadPunchLabels() {
     _punchLabels = rows.filter(r => r && r.id);
     _punchLabelMode = _punchLabels.length ? (_punchLabels[0].mode || 'off') : 'off';
   } catch(e) { _punchLabels = []; _punchLabelMode = 'off'; }
+}
+
+// Someone who works at more than one site picks which one the punch is for, among those their admin allows on a phone.
+// The server has the last word (it also uses the location when the sites have one). Everyone else: their own site, as before.
+async function loadWorkSites() {
+  try { _workSites = asRows(await rpc('portal_get_work_sites', { p_session: _session.token })).filter(r => r && r.id); }
+  catch(e) { _workSites = []; }
+}
+function phoneSites() { return _workSites.filter(s => s.phone_ok); }
+function currentPunchSite() {
+  if (!_workSites.length) return _session.siteId || null;
+  const ok = phoneSites();
+  const pick = ok.find(s => s.id === _punchSitePick) || ok.find(s => s.name === _lastPunchSite) || ok.find(s => s.is_main) || ok[0];
+  return pick ? pick.id : null;
+}
+function renderPunchSite() {
+  const row = document.getElementById('punchSiteRow');
+  const ok = phoneSites(), cur = currentPunchSite();
+  row.style.display = ok.length ? '' : 'none';
+  if (!ok.length) { row.innerHTML = ''; return; }
+  row.innerHTML = ok.length === 1
+    ? `<span>${escHtml(t('punchAt'))}</span><strong>${escHtml(ok[0].name)}</strong>`
+    : `<label for="punchSiteSel">${escHtml(t('punchAt'))}</label><select id="punchSiteSel" onchange="_punchSitePick=this.value"${_punching ? ' disabled' : ''}>${ok.map(s => `<option value="${escHtml(s.id)}"${s.id === cur ? ' selected' : ''}>${escHtml(s.name)}</option>`).join('')}</select>`;
 }
 
 // Resolves {labelId} (null = skipped) or null when cancelled. Nothing is recorded on a guess.
@@ -1411,7 +1444,8 @@ async function initPunchBar() {
   const bar = document.getElementById('punchBar');
   if (!_remotePunchEnabled) { bar.style.display = 'none'; return; }
   bar.style.display = '';
-  await Promise.all([refreshPunchStatus(), loadPunchLabels()]);
+  await Promise.all([refreshPunchStatus(), loadPunchLabels(), loadWorkSites()]);
+  renderPunchStatus();
 }
 
 async function refreshPunchStatus() {
@@ -1423,6 +1457,7 @@ async function refreshPunchStatus() {
     const last = punches.length ? punches[punches.length - 1] : null;
     _lastPunchType = last ? last.type : null;
     _lastPunchAt = last ? new Date(last.punched_at) : null;
+    _lastPunchSite = last ? (last.site_name || '') : '';
     _lastPunchLabel = last && last.type === 'IN' ? (last.label_name || '') : '';
   } catch(e) { fetched = false; }   // keep what the screen already shows rather than guess
   renderPunchStatus();
@@ -1439,14 +1474,15 @@ function renderPunchStatus() {
   dot.classList.toggle('in', isIn);
   text.textContent = isIn ? t('punchClockedIn') : t('punchClockedOut');
   sub.textContent = _lastPunchAt
-    ? `${t('punchSince')} ${_lastPunchAt.toLocaleTimeString(_empLang === 'fr' ? 'fr-CA' : 'en-CA', { hour: 'numeric', minute: '2-digit' })}${isIn && _lastPunchLabel ? ' · ' + _lastPunchLabel : ''}`
+    ? `${t('punchSince')} ${_lastPunchAt.toLocaleTimeString(_empLang === 'fr' ? 'fr-CA' : 'en-CA', { hour: 'numeric', minute: '2-digit' })}${isIn && _workSites.length && _lastPunchSite ? ' · ' + _lastPunchSite : ''}${isIn && _lastPunchLabel ? ' · ' + _lastPunchLabel : ''}`
     : '';
   btn.classList.toggle('in', !isIn);
   btn.classList.toggle('out', isIn);
   label.textContent = isIn ? t('punchOut') : t('punchIn');
-  const hasSite = !!_session.siteId;
+  const hasSite = !!currentPunchSite();
+  renderPunchSite();
   btn.disabled = _punching || !hasSite;
-  document.getElementById('punchMsg').innerHTML = hasSite ? '' : `<span style="color:var(--red)">${t('punchNoSite')}</span>`;
+  document.getElementById('punchMsg').innerHTML = hasSite ? '' : `<span style="color:var(--red)">${escHtml(t(_workSites.length ? 'punchNoPhoneSite' : 'punchNoSite'))}</span>`;
 }
 
 function getGeolocation() {
@@ -1492,8 +1528,10 @@ let _punchTimeoutMs = 20000;
 const _sleepMs = ms => new Promise(r => setTimeout(r, ms));
 
 async function doPunch() {
-  if (_punching || !_session.siteId) return;
+  const siteId = currentPunchSite();
+  if (_punching || !siteId) return;
   _punching = true;
+  renderPunchSite();
   const btn = document.getElementById('punchBtn');
   const label = document.getElementById('punchBtnLabel');
   const prevLabel = label.textContent;
@@ -1524,7 +1562,7 @@ async function doPunch() {
     const params = {
       p_session: _session.token,
       p_type: type,
-      p_site_id: _session.siteId,
+      p_site_id: siteId,
       // Local calendar date/time, matching the kiosk's own convention (executePunch in
       // index.html) -- dateStr()'s toISOString() is UTC and would misdate a punch made in the
       // evening in any Canadian timezone.
@@ -1554,6 +1592,7 @@ async function doPunch() {
 
     if (res && res.ok) {
       showToast(type === 'IN' ? t('punchOk_in') : t('punchOk_out'), 'success');
+      _punchSitePick = null;   // the next one starts from where this one was recorded
       await refreshPunchStatus();
       if (document.getElementById('tabContentReports')?.style.display === '') renderReports();
     } else if (res) {

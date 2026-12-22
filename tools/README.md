@@ -23,6 +23,8 @@ node check.mjs kiosk portal      # only test files whose name contains "kiosk" o
   or a page that scrolls sideways. A new page is covered without touching the test.
 - `reviews-sql-test.sh` checks the reviews migration against a throwaway local Postgres (`PGHOST=... tools/reviews-sql-test.sh`);
   it is not part of this run because CI has no database.
+- `two-sites-sql-test.sh` does the same for the "works at two sites" migration, and `two-sites-e2e.mjs` runs the real secure-db code
+  against such a database, with one made-up company, two shops and a tablet in each.
 - `secure-db-regression/` is not part of this run: its scripts take arguments and some need a live project (see its README).
 
 # Screenshot tooling
