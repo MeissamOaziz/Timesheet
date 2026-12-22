@@ -446,7 +446,7 @@ console.log('\n── keys cannot move between companies');
   check('sealed value opens for its own company and field', (await mod.unseal(a, coA, 'refresh')) === 'secret-value');
   check("...not for another company", (await mod.unseal(a, coB, 'refresh')) === null);
   check('...not for another field', (await mod.unseal(a, coA, 'access')) === null);
-  const tampered = a.slice(0, -2) + (a.endsWith('A') ? 'B' : 'A') + a.slice(-1);
+  const tampered = a.slice(0, -2) + (a.at(-2) === 'A' ? 'B' : 'A') + a.slice(-1);   // always a different character
   check('a tampered value does not open', (await mod.unseal(tampered, coA, 'refresh')) === null);
   // Copy A's keys into B's row: B must not reach A's QuickBooks.
   const rowA = T.qbo_connections.find((c) => c.company_id === coA), rowB = T.qbo_connections.find((c) => c.company_id === coB);
