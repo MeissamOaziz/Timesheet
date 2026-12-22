@@ -7,6 +7,7 @@
 //   employees       QuickBooks employees, PunchClock employees and the current matches
 //   map_set         save matches (PunchClock employee -> QuickBooks employee)
 //   preview         paid hours per employee per day for a period, and what Send would do with each day
+//   hours_set       save or undo the owner's own hours for some days (e.g. 10:00 instead of the punched 10:15)
 //   send            create / update / delete one QuickBooks TimeActivity per employee per day (total hours only)
 //   disconnect      revoke the keys at Intuit and delete them here
 //
@@ -20,6 +21,9 @@
 //   - QuickBooks keys and company number are encrypted with AES-256-GCM (QBO_TOKEN_KEY), bound to the company id
 //     and the field, and never returned, logged or put in a URL. One token refresh at a time per company.
 //   - The sign-in state is 32 random bytes, stored as sha-256, 10 minutes, single use, tied to the owner and company.
+//   - Edited hours (qbo_hour_edits): the page sends only employee, day and minutes (0 to 24 h); the server checks the
+//     employee is this company's, the day is in the period and has punched hours, and keeps the punched minutes beside
+//     the edit. Punches changed since the edit: the day is held ('review') until the owner saves or undoes it again.
 //   - Send: the page must echo the preview's fingerprint (hours changed since = refused), one send at a time per
 //     company, a capped number per hour, one entry per employee and day (unique row + Intuit requestid).
 //   - The audit log gets the event and counts only: no names, hours or QuickBooks ids.
@@ -53,6 +57,9 @@ const READS_PER_OWNER_HOUR = 200;
 const MAX_ROWS_PER_SEND = 100;
 const MAPS_PER_OWNER_HOUR = 60;
 const SEND_TRIES_PER_OWNER_HOUR = 60;
+const HOUR_EDITS_PER_OWNER_HOUR = 120;
+const MAX_EDITS_PER_CALL = 500;
+const SEND_WORKERS = 4;                    // entries sent at the same time (Intuit allows 10 concurrent per company)
 const SEND_BUDGET_MS = 90 * 1000;          // stop and say "more" well before the edge function's own limit
 const STATE_TTL_MS = 10 * 60 * 1000;
 const SEND_LOCK_MS = 5 * 60 * 1000;
@@ -402,8 +409,9 @@ const SEND_COLS = 'id,emp_id,work_date,minutes,qbo_employee_id,qbo_time_activity
 const isSent = (s: SendRow | undefined) => !!s && s.status === 'sent' && !!s.qbo_time_activity_id;
 const isOutstanding = (s: SendRow | undefined) => !!s && !isSent(s) && s.pending_minutes !== null && s.pending_minutes !== undefined && !!s.pending_qbo_employee_id;
 
-type RowStatus = 'new' | 'changed' | 'same' | 'remove' | 'held' | 'unmapped';
-interface PreviewRow { emp_id: string; name: string; date: string; minutes: number; sent_minutes: number | null; status: RowStatus; qbo_employee_id: string | null }
+// review: the owner edited this day's hours, then its punches changed: nothing is sent until the edit is saved or undone again.
+type RowStatus = 'new' | 'changed' | 'same' | 'remove' | 'held' | 'review' | 'unmapped';
+interface PreviewRow { emp_id: string; name: string; date: string; minutes: number; actual_minutes: number; edited: boolean; sent_minutes: number | null; status: RowStatus; qbo_employee_id: string | null }
 interface Preview { rows: PreviewRow[]; fingerprint: string; track_overtime: boolean; overtime_hours: number; realm_hash: string }
 
 async function buildPreview(companyId: string, start: string, end: string): Promise<Preview> {
@@ -411,12 +419,14 @@ async function buildPreview(companyId: string, start: string, end: string): Prom
   if (!conn) throw new QboError('not_connected', 409);
   if (conn.status !== 'active') throw new QboError('reconnect', 409);
   const rh = conn.realm_hash;
-  const [totals, emps, maps, sends] = await Promise.all([
+  const [totals, emps, maps, sends, edits] = await Promise.all([
     dayTotals(companyId, start, end),
     dbAll(`employees?company_id=eq.${companyId}&select=id,name&order=id.asc`),
     dbAll(`qbo_employee_map?company_id=eq.${companyId}&realm_hash=eq.${rh}&select=emp_id,qbo_employee_id&order=emp_id.asc`),
     dbAll(`qbo_time_sends?company_id=eq.${companyId}&realm_hash=eq.${rh}&work_date=gte.${start}&work_date=lte.${end}&select=${SEND_COLS}&order=id.asc`),
+    dbAll(`qbo_hour_edits?company_id=eq.${companyId}&work_date=gte.${start}&work_date=lte.${end}&select=emp_id,work_date,minutes,actual_minutes&order=emp_id.asc,work_date.asc`),
   ]);
+  const editOf = new Map<string, { minutes: number; actual_minutes: number }>(edits.map((x: any) => [`${x.emp_id}|${x.work_date}`, { minutes: Number(x.minutes), actual_minutes: Number(x.actual_minutes) }]));
   const nameOf = new Map(emps.map((e: any) => [e.id, String(e.name || '')]));
   const mapOf = new Map(maps.map((m: any) => [m.emp_id, m.qbo_employee_id]));
   const sentOf = new Map<string, SendRow>(sends.map((s: SendRow) => [`${s.emp_id}|${s.work_date}`, s]));
@@ -429,28 +439,32 @@ async function buildPreview(companyId: string, start: string, end: string): Prom
     const qid = mapOf.get(e.emp_id) || null;
     const open = new Set(e.open_dates || []);
     const dates = new Set([...Object.keys(e.days || {}), ...open]);
+    for (const k of editOf.keys()) if (k.startsWith(e.emp_id + '|')) dates.add(k.slice(e.emp_id.length + 1));
     for (const date of [...dates].sort()) {
       if (!realDate(date) || date < start || date > end) continue;
       const key = `${e.emp_id}|${date}`; seen.add(key);
-      const minutes = Math.max(0, Math.min(1440, Math.round((Number(e.days?.[date]) || 0) * 60)));
+      const actual = Math.max(0, Math.min(1440, Math.round((Number(e.days?.[date]) || 0) * 60)));
+      const ed = editOf.get(key);
+      const minutes = ed ? ed.minutes : actual;
       const s = sentOf.get(key);
       let status: RowStatus;
       if (!qid) status = 'unmapped';
       else if (open.has(date)) status = 'held';
+      else if (ed && ed.actual_minutes !== actual) status = 'review';
       else if (isSent(s)) status = minutes === 0 ? 'remove' : (s!.minutes === minutes && s!.qbo_employee_id === qid) ? 'same' : 'changed';
       else if (isOutstanding(s)) status = minutes > 0 ? 'new' : 'remove';
       else status = minutes > 0 ? 'new' : 'same';
-      rows.push({ emp_id: e.emp_id, name: nameOf.get(e.emp_id) || '', date, minutes, sent_minutes: isSent(s) ? s!.minutes : null, status, qbo_employee_id: qid });
+      rows.push({ emp_id: e.emp_id, name: nameOf.get(e.emp_id) || '', date, minutes, actual_minutes: actual, edited: !!ed, sent_minutes: isSent(s) ? s!.minutes : null, status, qbo_employee_id: qid });
     }
   }
   // Sent (or possibly sent) before, no hours now (punches deleted): the QuickBooks entry is removed on Send.
   for (const s of sends as SendRow[]) {
     const key = `${s.emp_id}|${s.work_date}`;
     if (seen.has(key) || !nameOf.has(s.emp_id) || !(isSent(s) || isOutstanding(s))) continue;
-    rows.push({ emp_id: s.emp_id, name: nameOf.get(s.emp_id) || '', date: s.work_date, minutes: 0, sent_minutes: isSent(s) ? s.minutes : null, status: 'remove', qbo_employee_id: mapOf.get(s.emp_id) || null });
+    rows.push({ emp_id: s.emp_id, name: nameOf.get(s.emp_id) || '', date: s.work_date, minutes: 0, actual_minutes: 0, edited: false, sent_minutes: isSent(s) ? s.minutes : null, status: 'remove', qbo_employee_id: mapOf.get(s.emp_id) || null });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name) || a.emp_id.localeCompare(b.emp_id) || a.date.localeCompare(b.date));
-  const canon = rows.map((r) => [r.emp_id, r.date, r.minutes, r.status, r.qbo_employee_id, r.sent_minutes].join(':')).join(';');
+  const canon = rows.map((r) => [r.emp_id, r.date, r.minutes, r.actual_minutes, r.edited ? 1 : 0, r.status, r.qbo_employee_id, r.sent_minutes].join(':')).join(';');
   const sendState = sends.map((s: SendRow) => [s.id, s.status, s.minutes, s.qbo_time_activity_id, s.pending_minutes].join(':')).join(';');
   const fingerprint = await sha256hex(`${companyId}|${rh}|${start}|${end}|${canon}|${sendState}`);
   return { rows, fingerprint, track_overtime: totals.track_overtime, overtime_hours: Math.round(overtime * 100) / 100, realm_hash: rh };
@@ -458,7 +472,7 @@ async function buildPreview(companyId: string, start: string, end: string): Prom
 
 // What the page sees of a preview: no QuickBooks ids, no internal row ids.
 function publicRows(rows: PreviewRow[]) {
-  return rows.map((r) => ({ emp_id: r.emp_id, name: r.name, date: r.date, minutes: r.minutes, sent_minutes: r.sent_minutes, status: r.status }));
+  return rows.map((r) => ({ emp_id: r.emp_id, name: r.name, date: r.date, minutes: r.minutes, actual_minutes: r.actual_minutes, edited: r.edited, sent_minutes: r.sent_minutes, status: r.status }));
 }
 
 // ── sending ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -570,7 +584,7 @@ async function sendOne(companyId: string, rh: string, r: PreviewRow, batchId: nu
 // ── actions ────────────────────────────────────────────────────────────────────────────────────────────────────
 async function handle(body: any): Promise<Response> {
   const action = body?.action;
-  const ACTIONS = ['status', 'connect_start', 'connect_finish', 'employees', 'map_set', 'preview', 'send', 'disconnect'];
+  const ACTIONS = ['status', 'connect_start', 'connect_finish', 'employees', 'map_set', 'preview', 'hours_set', 'send', 'disconnect'];
   if (typeof action !== 'string' || !ACTIONS.includes(action)) return no('bad_action', 400);
 
   const owner = await resolveOwner(body.sessionToken);
@@ -686,6 +700,7 @@ async function handle(body: any): Promise<Response> {
   }
   if (action === 'map_set' && await overLimit(owner.id, 'qbo_map', MAPS_PER_OWNER_HOUR)) return no('too_many', 429);
   if (action === 'send' && await overLimit(owner.id, 'qbo_send_try', SEND_TRIES_PER_OWNER_HOUR)) return no('too_many', 429);
+  if (action === 'hours_set' && await overLimit(owner.id, 'qbo_hours', HOUR_EDITS_PER_OWNER_HOUR)) return no('too_many', 429);
 
   if (action === 'employees') {
     const c = await loadConn(company.id);
@@ -744,6 +759,52 @@ async function handle(body: any): Promise<Response> {
     return json({ ok: true, fingerprint: p.fingerprint, track_overtime: p.track_overtime, overtime_hours: p.overtime_hours, rows: publicRows(p.rows) });
   }
 
+  if (action === 'hours_set') {
+    const bad = periodOk(body.start, body.end);
+    if (bad) return no(bad, 400);
+    const c = await loadConn(company.id);
+    if (!c || c.status !== 'active') return no('not_connected', 409);
+    // Never change the hours under a send that is running.
+    if (c.send_lock_until && new Date(c.send_lock_until).getTime() > Date.now()) return no('busy', 409);
+    const input = Array.isArray(body.edits) ? body.edits : null;
+    if (!input || !input.length || input.length > MAX_EDITS_PER_CALL) return no('bad_edits', 400);
+    const edits: { emp_id: string; date: string; minutes: number | null }[] = [];
+    const seen = new Set<string>();
+    for (const x of input) {
+      const e = x?.emp_id, d = x?.date, m = x?.minutes;
+      if (typeof e !== 'string' || !UUID_RE.test(e) || !realDate(d) || d < body.start || d > body.end) return no('bad_edits', 400);
+      if (m !== null && !(Number.isInteger(m) && m >= 0 && m <= 1440)) return no('bad_edits', 400);
+      const k = `${e.toLowerCase()}|${d}`;
+      if (seen.has(k)) return no('bad_edits', 400);
+      seen.add(k);
+      edits.push({ emp_id: e.toLowerCase(), date: d, minutes: m });
+    }
+    const mine = new Set((await dbAll(`employees?company_id=eq.${company.id}&select=id&order=id.asc`)).map((x: any) => String(x.id).toLowerCase()));
+    if (edits.some((x) => !mine.has(x.emp_id))) return no('forbidden', 403);
+    // The punched minutes come from the server's own totals, never from the page.
+    const totals = await dayTotals(company.id, body.start, body.end);
+    const actualOf = new Map<string, number>(), openOf = new Set<string>();
+    for (const e of totals.employees) {
+      const id = String(e.emp_id).toLowerCase();
+      for (const [d, h] of Object.entries(e.days || {})) actualOf.set(`${id}|${d}`, Math.max(0, Math.min(1440, Math.round((Number(h) || 0) * 60))));
+      for (const d of e.open_dates || []) openOf.add(`${id}|${d}`);
+    }
+    const now = new Date().toISOString();
+    const save: any[] = [], undo: { emp_id: string; date: string }[] = [];
+    for (const x of edits) {
+      const k = `${x.emp_id}|${x.date}`;
+      const actual = actualOf.get(k) || 0;
+      if (x.minutes !== null && openOf.has(k)) return no('day_open', 409);   // an unclosed punch: its hours are not known yet
+      if (x.minutes === null || x.minutes === actual) { undo.push(x); continue; }   // same as the punches: nothing to keep
+      if (actual === 0) return no('no_hours', 409);     // hours only for a day that has punches
+      save.push({ company_id: company.id, emp_id: x.emp_id, work_date: x.date, minutes: x.minutes, actual_minutes: actual, admin_id: owner.id, updated_at: now });
+    }
+    for (const u of undo) must(await db('DELETE', `qbo_hour_edits?company_id=eq.${company.id}&emp_id=eq.${u.emp_id}&work_date=eq.${u.date}`, undefined, 'return=minimal'));
+    if (save.length) must(await db('POST', 'qbo_hour_edits?on_conflict=company_id,emp_id,work_date', save, 'resolution=merge-duplicates,return=minimal'));
+    await audit(owner.id, 'qbo_hours_edited', `s=${save.length} u=${undo.length}`);
+    return json({ ok: true, saved: save.length, undone: undo.length });
+  }
+
   if (action === 'send') {
     const bad = periodOk(body.start, body.end);
     if (bad) return no(bad, 400);
@@ -773,8 +834,12 @@ async function handle(body: any): Promise<Response> {
       let stopped: string | null = null;
       let done = 0;
       // A bounded slice per call, and a time budget, so a send never outlives its lock; the page sends the rest.
-      for (const r of todo.slice(0, MAX_ROWS_PER_SEND)) {
-        if (Date.now() - startedAt > SEND_BUDGET_MS) break;
+      // A few workers at once (each day is its own row and its own QuickBooks entry); a stop halts them all.
+      const queue = todo.slice(0, MAX_ROWS_PER_SEND);
+      const worker = async () => { for (;;) {
+        if (stopped || Date.now() - startedAt > SEND_BUDGET_MS) return;
+        const r = queue.shift();
+        if (!r) return;
         done++;
         try {
           const res = await sendOne(company.id, p.realm_hash, r, batch.id);
@@ -787,10 +852,11 @@ async function handle(body: any): Promise<Response> {
           await db('PATCH', `qbo_time_sends?company_id=eq.${company.id}&realm_hash=eq.${p.realm_hash}&emp_id=eq.${r.emp_id}&work_date=eq.${r.date}&status=neq.sent`,
             { status: 'failed', error_code: code.slice(0, 40), updated_at: new Date().toISOString() }, 'return=minimal');
           // The connection itself is gone or refused: nothing after this can succeed.
-          if (['reconnect', 'not_connected', 'qbo_forbidden', 'qbo_client_rejected', 'not_configured', 'unavailable', 'qbo_busy'].includes(code)) { stopped = code; break; }
+          if (['reconnect', 'not_connected', 'qbo_forbidden', 'qbo_client_rejected', 'not_configured', 'unavailable', 'qbo_busy'].includes(code)) { stopped = stopped || code; return; }
         }
-      }
-      const held = p.rows.filter((r) => r.status === 'held').length;
+      } };
+      await Promise.all(Array.from({ length: SEND_WORKERS }, worker));
+      const held = p.rows.filter((r) => r.status === 'held' || r.status === 'review').length;
       const unchanged = p.rows.filter((r) => r.status === 'same').length + counts.unchanged;
       await db('PATCH', `qbo_send_batches?id=eq.${batch.id}`, {
         created: counts.created, updated: counts.updated + counts.removed, unchanged, held, failed: counts.failed, finished_at: new Date().toISOString(),

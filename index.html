@@ -5701,7 +5701,7 @@ function qboOn(){
 }
 function qboIsOwner(){ const s=Sess.get(); return !!s&&!isDemo()&&!isSuperAdmin()&&!isManager()&&!s.parent_admin_id; }
 function qboCompanyId(){ return (Ctx.get()?.co?.id)||((C.companies&&C.companies[0])||{}).id||null; }
-let _qbo={st:null,emps:null,prev:null,start:'',end:'',busy:false,result:null};
+let _qbo={st:null,emps:null,prev:null,start:'',end:'',busy:false,result:null,dirty:{}};
 async function qboCall(action,extra){
   const res=await fetch(`${SUPA_URL}/functions/v1/qbo`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${SUPA_KEY}`},
     body:JSON.stringify(Object.assign({action,sessionToken:Sess.get()?.token||null,companyId:qboCompanyId()},extra||{}))});
@@ -5725,7 +5725,7 @@ async function openQbo(){
   if(!qboIsOwner()) return;
   openModal('qboModal');
   if(!_qbo.start){ const p=qboDefaultPeriod(); _qbo.start=p.start; _qbo.end=p.end; }
-  _qbo.emps=null; _qbo.prev=null; _qbo.result=null;
+  _qbo.emps=null; _qbo.prev=null; _qbo.result=null; _qbo.dirty={};
   const body=document.getElementById('qboBody');
   if(body) body.innerHTML=`<p style="color:var(--text2);font-size:13px">${esc(t('ai.loading'))}</p>`;
   try{ _qbo.st=await qboCall('status'); }
@@ -5790,20 +5790,47 @@ function renderQbo(){
   if(p){
     const rows=p.rows||[];
     const cnt=k=>rows.filter(r=>r.status===k).length;
-    const label={new:'qbo.s.new',changed:'qbo.s.changed',same:'qbo.s.same',remove:'qbo.s.remove',held:'qbo.s.held',unmapped:'qbo.s.unmapped'};
-    const color={new:'var(--green)',changed:'var(--amber)',same:'var(--text3)',remove:'var(--red)',held:'var(--red)',unmapped:'var(--text3)'};
+    const label={new:'qbo.s.new',changed:'qbo.s.changed',same:'qbo.s.same',remove:'qbo.s.remove',held:'qbo.s.held',review:'qbo.s.review',unmapped:'qbo.s.unmapped'};
+    const color={new:'var(--green)',changed:'var(--amber)',same:'var(--text3)',remove:'var(--red)',held:'var(--red)',review:'var(--red)',unmapped:'var(--text3)'};
     if(p.track_overtime&&p.overtime_hours>0) h+=`<div class="msg info" style="margin-top:10px">${esc(t('qbo.otNote').replace('{h}',_appLang==='fr'?String(p.overtime_hours).replace('.',','):String(p.overtime_hours)))}</div>`;
     if(cnt('held')) h+=`<div class="msg error" style="margin-top:10px">${esc(t('qbo.heldNote'))}</div>`;
+    if(cnt('review')) h+=`<div class="msg error" style="margin-top:10px">${esc(t('qbo.reviewNote'))}</div>`;
     if(cnt('unmapped')) h+=`<div class="msg info" style="margin-top:10px">${esc(t('qbo.unmappedNote'))}</div>`;
     if(!rows.length) h+=`<p style="${small};margin:10px 0 0">${esc(t('qbo.noHours'))}</p>`;
-    else h+=`<div style="max-height:280px;overflow:auto;margin-top:10px;border:1px solid var(--border);border-radius:var(--r-md)"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
-      <thead><tr style="text-align:left;color:var(--text2)"><th style="padding:6px 8px">${esc(t('qbo.colEmp'))}</th><th style="padding:6px 8px">${esc(t('qbo.colDay'))}</th><th style="padding:6px 8px;text-align:right">${esc(t('qbo.colHours'))}</th><th style="padding:6px 8px">${esc(t('qbo.colWhat'))}</th></tr></thead><tbody>`
-      +rows.map(r=>`<tr style="border-top:1px solid var(--border)"><td style="padding:6px 8px;overflow-wrap:anywhere">${esc(r.name)}</td><td style="padding:6px 8px;white-space:nowrap">${esc(qboDate(r.date))}</td>
-        <td style="padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums">${r.status==='held'?'–':esc(qboHours(r.minutes))}${r.status==='changed'&&r.sent_minutes!=null?` <span style="color:var(--text3)">(${esc(qboHours(r.sent_minutes))})</span>`:''}</td>
-        <td style="padding:6px 8px;color:${color[r.status]||'var(--text2)'};white-space:nowrap">${esc(t(label[r.status]||'qbo.s.same'))}</td></tr>`).join('')+`</tbody></table></div>`;
+    else {
+      h+=`<p style="${small};margin:10px 0 6px">${esc(t('qbo.editHelp'))}</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;${small}">${esc(t('qbo.setAll'))}
+        <input id="qboSetAll" value="10:00" inputmode="decimal" autocomplete="off" style="width:72px;padding:5px 8px;text-align:right">
+        <button class="btn-secondary" style="width:auto;padding:6px 12px;font-size:12px" onclick="qboApplyAll()">${esc(t('qbo.apply'))}</button></div>`;
+      h+=`<div style="max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--border);border-radius:var(--r-md)"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <thead><tr style="text-align:left;color:var(--text2)"><th style="padding:6px 8px">${esc(t('qbo.colEmp'))}</th><th style="padding:6px 8px">${esc(t('qbo.colDay'))}</th><th style="padding:6px 8px;text-align:right">${esc(t('qbo.colHours'))}</th><th style="padding:6px 8px">${esc(t('qbo.colWhat'))}</th></tr></thead><tbody>`;
+      rows.forEach((r,i)=>{
+        const key=r.emp_id+'|'+r.date;
+        const editable=qboEditable(r);
+        const d=_qbo.dirty[key];
+        let cell;
+        if(r.status==='held') cell='–';
+        else if(editable) cell=`<input class="qbo-h" data-emp="${esc(r.emp_id)}" data-date="${esc(r.date)}" data-cur="${Number(r.minutes)||0}" value="${esc(d?d.text:qboHours(r.minutes))}" inputmode="decimal" autocomplete="off" aria-label="${esc(t('qbo.colHours'))}" oninput="qboHourInput(this)" style="width:64px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums${d&&d.minutes===null?';border-color:var(--red)':''}">`;
+        else cell=esc(qboHours(r.minutes));
+        let sub='';
+        if(r.status==='changed'&&r.sent_minutes!=null) sub+=`<span style="color:var(--text3)">${esc(t('qbo.sentWas').replace('{h}',qboHours(r.sent_minutes)))}</span>`;
+        if(r.edited) sub+=`${sub?' · ':''}<span style="color:var(--text3)">${esc(t('qbo.edited').replace('{h}',qboHours(r.actual_minutes)))}</span> <button type="button" class="link-btn" data-emp="${esc(r.emp_id)}" data-date="${esc(r.date)}" onclick="qboUndo(this)" style="background:none;border:none;padding:0;color:var(--accent);font-size:11px;cursor:pointer;text-decoration:underline">${esc(t('qbo.undo'))}</button>`;
+        h+=`<tr style="border-top:1px solid var(--border)"><td style="padding:6px 8px;overflow-wrap:anywhere">${esc(r.name)}</td><td style="padding:6px 8px;white-space:nowrap">${esc(qboDate(r.date))}</td>
+          <td style="padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums">${cell}${sub?`<div style="font-size:11px;margin-top:2px;white-space:nowrap">${sub}</div>`:''}</td>
+          <td style="padding:6px 8px;color:${color[r.status]||'var(--text2)'};white-space:nowrap">${esc(t(label[r.status]||'qbo.s.same'))}</td></tr>`;
+        // A total per employee, so a weekly limit (e.g. 40:00) can be checked before sending.
+        const next=rows[i+1];
+        if(!next||next.emp_id!==r.emp_id) h+=`<tr style="background:var(--surface2)"><td colspan="2" style="padding:5px 8px;color:var(--text2);font-size:12px">${esc(t('qbo.total'))}</td><td class="qbo-total" data-emp="${esc(r.emp_id)}" style="padding:5px 8px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums">${esc(qboHours(qboEmpTotal(r.emp_id)))}</td><td></td></tr>`;
+      });
+      h+=`</tbody></table></div>`;
+    }
     const todo=cnt('new')+cnt('changed')+cnt('remove');
+    const nd=Object.keys(_qbo.dirty).length;
+    h+=`<div id="qboDirtyBar" style="display:${nd?'flex':'none'};gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="msg info" style="margin:0;flex:1;min-width:180px">${esc(t('qbo.dirtyNote'))}</span>
+      <button class="btn-primary" style="width:auto;padding:8px 14px;font-size:12.5px" onclick="qboSaveHours(this)">${esc(t('qbo.saveHours'))}</button>
+      <button class="btn-secondary" style="width:auto;padding:8px 14px;font-size:12.5px" onclick="qboCancelHours()">${esc(t('qbo.cancelHours'))}</button></div>`;
     h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span style="${small}">${esc(t('qbo.summary').replace('{n}',cnt('new')).replace('{c}',cnt('changed')).replace('{r}',cnt('remove')).replace('{s}',cnt('same')))}</span>
-      <button class="btn-primary" style="width:auto;padding:9px 16px" ${todo?'':'disabled'} onclick="qboSend(this)">${esc(t('qbo.send'))}</button></div>`;
+      <button id="qboSendBtn" class="btn-primary" style="width:auto;padding:9px 16px" data-todo="${todo}" ${todo&&!nd&&!_qbo.busy?'':'disabled'} onclick="qboSend(this)">${esc(t(_qbo.busy?'qbo.sending':'qbo.send'))}</button></div>`;
   }
   if(_qbo.result){
     const r=_qbo.result;
@@ -5832,23 +5859,99 @@ async function qboSaveMap(btn){
 async function qboPreview(btn){
   _qbo.start=document.getElementById('qboStart')?.value||''; _qbo.end=document.getElementById('qboEnd')?.value||'';
   if(btn) btn.disabled=true;
-  _qbo.result=null;
+  _qbo.result=null; _qbo.dirty={};
   try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); renderQbo(); }
   catch(e){ if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
 }
+// Hours typed by the owner: "10", "10:00", "9:55", "9.5" or "9,5". Anything else, or more than 24 h, is refused.
+function qboParseHours(v){
+  v=String(v==null?'':v).trim().replace(',','.');
+  let m;
+  if(/^\d{1,2}:\d{2}$/.test(v)){ const [a,b]=v.split(':').map(Number); if(b>59) return null; m=a*60+b; }
+  else if(/^\d{1,2}(\.\d{1,2})?$/.test(v)) m=Math.round(Number(v)*60);
+  else return null;
+  return m>=0&&m<=1440?m:null;
+}
+// A day's hours can be changed when it is matched, has no missing punch, and has punches (or an earlier edit to undo).
+function qboEditable(r){ return r.status!=='held'&&r.status!=='unmapped'&&(Number(r.actual_minutes)>0||r.edited); }
+function qboEmpTotal(empId){
+  let sum=0;
+  for(const r of (_qbo.prev&&_qbo.prev.rows)||[]){
+    if(r.emp_id!==empId||r.status==='held'||r.status==='remove') continue;
+    const d=_qbo.dirty[r.emp_id+'|'+r.date];
+    sum+=d&&d.minutes!=null?d.minutes:(Number(r.minutes)||0);
+  }
+  return sum;
+}
+function qboDirtyUi(){
+  const nd=Object.keys(_qbo.dirty).length;
+  const bar=document.getElementById('qboDirtyBar'); if(bar) bar.style.display=nd?'flex':'none';
+  const send=document.getElementById('qboSendBtn'); if(send) send.disabled=!!nd||_qbo.busy||!Number(send.dataset.todo);
+  document.querySelectorAll('#qboBody td.qbo-total').forEach(td=>{ td.textContent=qboHours(qboEmpTotal(td.dataset.emp)); });
+}
+function qboHourInput(el){
+  const key=el.dataset.emp+'|'+el.dataset.date;
+  const m=qboParseHours(el.value);
+  if(m!==null&&m===Number(el.dataset.cur)) delete _qbo.dirty[key];
+  else _qbo.dirty[key]={emp_id:el.dataset.emp,date:el.dataset.date,minutes:m,text:el.value};
+  el.style.borderColor=m===null?'var(--red)':'';
+  qboDirtyUi();
+}
+function qboApplyAll(){
+  const m=qboParseHours(document.getElementById('qboSetAll')?.value);
+  if(m===null){ showToast(t('qbo.badHours'),'error'); return; }
+  const rows=new Map(((_qbo.prev&&_qbo.prev.rows)||[]).map(r=>[r.emp_id+'|'+r.date,r]));
+  document.querySelectorAll('#qboBody input.qbo-h').forEach(el=>{
+    const r=rows.get(el.dataset.emp+'|'+el.dataset.date);
+    if(!r||!(Number(r.actual_minutes)>0)) return;   // days with punches only
+    el.value=qboHours(m); qboHourInput(el);
+  });
+}
+function qboCancelHours(){ _qbo.dirty={}; renderQbo(); }
+async function qboHoursSet(edits){
+  await qboCall('hours_set',{start:_qbo.start,end:_qbo.end,edits});
+  _qbo.result=null;
+  _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end});
+}
+async function qboSaveHours(btn){
+  const list=Object.values(_qbo.dirty);
+  if(!list.length) return;
+  if(list.some(d=>d.minutes===null)){ showToast(t('qbo.badHours'),'error'); return; }
+  if(btn) btn.disabled=true;
+  try{ await qboHoursSet(list.map(d=>({emp_id:d.emp_id,date:d.date,minutes:d.minutes}))); _qbo.dirty={}; showToast(t('qbo.hoursSaved'),'success'); renderQbo(); }
+  catch(e){ if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
+}
+async function qboUndo(btn){
+  const emp=btn.dataset.emp, date=btn.dataset.date;
+  if(!emp||!date) return;
+  btn.disabled=true;
+  try{ await qboHoursSet([{emp_id:emp,date,minutes:null}]); delete _qbo.dirty[emp+'|'+date]; renderQbo(); }
+  catch(e){ btn.disabled=false; showToast(qboErr(e.code),'error'); }
+}
 async function qboSend(btn){
   const p=_qbo.prev; if(!p||_qbo.busy) return;
+  if(Object.keys(_qbo.dirty).length){ showToast(t('qbo.dirtyNote'),'error'); return; }
   const ok=await uiConfirm(t('qbo.confirmMsg'),{title:t('qbo.confirmTitle'),confirmLabel:t('qbo.send'),danger:false});
   if(!ok) return;
-  _qbo.busy=true; if(btn) btn.disabled=true;
+  _qbo.busy=true;
+  if(btn){ btn.disabled=true; btn.textContent=t('qbo.sending'); }
+  const total={created:0,updated:0,removed:0,failed:0,stopped:null,more:false};
   try{
-    _qbo.result=await qboCall('send',{start:_qbo.start,end:_qbo.end,fingerprint:p.fingerprint});
-    try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){ _qbo.prev=null; }
-    renderQbo();
+    // The server sends a bounded slice per call; carry on by itself (fresh preview each time) while it says "more".
+    let fp=p.fingerprint;
+    for(let round=0;round<6;round++){
+      const r=await qboCall('send',{start:_qbo.start,end:_qbo.end,fingerprint:fp});
+      for(const k of ['created','updated','removed','failed']) total[k]+=Number(r[k])||0;
+      total.stopped=r.stopped||null; total.more=!!r.more;
+      _qbo.result=Object.assign({},total);
+      try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){ _qbo.prev=null; }
+      if(!r.more||r.stopped||!_qbo.prev) break;
+      fp=_qbo.prev.fingerprint;
+    }
   }catch(e){
-    if(e.code==='changed'){ showToast(t('qbo.e.changed'),'error'); try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){} renderQbo(); }
-    else { if(btn) btn.disabled=false; showToast(qboErr(e.code),'error'); }
-  }finally{ _qbo.busy=false; }
+    if(e.code==='changed'){ showToast(t('qbo.e.changed'),'error'); try{ _qbo.prev=await qboCall('preview',{start:_qbo.start,end:_qbo.end}); }catch(_){} }
+    else showToast(qboErr(e.code),'error');
+  }finally{ _qbo.busy=false; renderQbo(); }
 }
 async function qboDisconnect(){
   const ok=await uiConfirm(t('qbo.disconnectMsg'),{title:t('qbo.disconnectTitle'),confirmLabel:t('qbo.disconnect'),danger:true});
@@ -21618,6 +21721,7 @@ en:{
 'qbo.step2':'2. Send hours','qbo.from':'From','qbo.to':'To','qbo.preview':'Preview',
 'qbo.colEmp':'Employee','qbo.colDay':'Day','qbo.colHours':'Hours','qbo.colWhat':'On Send',
 'qbo.s.new':'Add','qbo.s.changed':'Update','qbo.s.same':'Already sent','qbo.s.remove':'Remove','qbo.s.held':'Missing punch','qbo.s.unmapped':'Not matched',
+'qbo.s.review':'Check: punches changed','qbo.reviewNote':'Punches changed after you edited some days. Check those hours, then save them again or undo.','qbo.editHelp':'You can change any day\'s hours before sending (for example 10:00 instead of 10:15). Your changes are kept for next time.','qbo.setAll':'Set every day with hours to','qbo.apply':'Apply','qbo.edited':'edited · punched {h}','qbo.sentWas':'was {h}','qbo.undo':'Undo','qbo.total':'Total','qbo.saveHours':'Save hours','qbo.cancelHours':'Cancel changes','qbo.dirtyNote':'Save your hour changes before sending.','qbo.hoursSaved':'Hours saved.','qbo.badHours':'Enter hours like 10:00 or 9.5 (24 hours at most).','qbo.sending':'Sending… keep this window open','qbo.e.bad_edits':'Those hours could not be saved. Check them and try again.','qbo.e.day_open':'That day has a missing punch. Correct the punch first.','qbo.e.no_hours':'Hours can only be changed on days that have punches.',
 'qbo.otNote':'This period has {h} h of overtime. QuickBooks receives total hours only: set the overtime pay in QuickBooks.',
 'qbo.heldNote':'Days with a missing punch are held back. Correct them, then preview again.',
 'qbo.unmappedNote':'Some employees are not matched yet: their hours are not sent.',
@@ -22912,6 +23016,7 @@ fr:{
 'qbo.step2':'2. Envoyer les heures','qbo.from':'Du','qbo.to':'Au','qbo.preview':'Aperçu',
 'qbo.colEmp':'Employé','qbo.colDay':'Jour','qbo.colHours':'Heures','qbo.colWhat':'À l\'envoi',
 'qbo.s.new':'Ajouter','qbo.s.changed':'Mettre à jour','qbo.s.same':'Déjà envoyé','qbo.s.remove':'Retirer','qbo.s.held':'Pointage manquant','qbo.s.unmapped':'Non associé',
+'qbo.s.review':'À vérifier : pointages modifiés','qbo.reviewNote':'Des pointages ont changé après la modification de certains jours. Vérifiez ces heures, puis enregistrez-les de nouveau ou annulez.','qbo.editHelp':'Vous pouvez changer les heures de chaque jour avant l\'envoi (par exemple 10:00 au lieu de 10:15). Vos changements sont conservés pour la prochaine fois.','qbo.setAll':'Mettre chaque jour travaillé à','qbo.apply':'Appliquer','qbo.edited':'modifié · pointé {h}','qbo.sentWas':'était {h}','qbo.undo':'Annuler','qbo.total':'Total','qbo.saveHours':'Enregistrer les heures','qbo.cancelHours':'Annuler les changements','qbo.dirtyNote':'Enregistrez vos changements d\'heures avant d\'envoyer.','qbo.hoursSaved':'Heures enregistrées.','qbo.badHours':'Entrez les heures comme 10:00 ou 9,5 (24 heures au plus).','qbo.sending':'Envoi en cours… gardez cette fenêtre ouverte','qbo.e.bad_edits':'Ces heures n\'ont pas pu être enregistrées. Vérifiez-les et réessayez.','qbo.e.day_open':'Ce jour a un pointage manquant. Corrigez d’abord le pointage.','qbo.e.no_hours':'Les heures ne peuvent être changées que les jours avec des pointages.',
 'qbo.otNote':'Cette période compte {h} h supplémentaires. QuickBooks reçoit le total seulement : réglez la paie des heures supplémentaires dans QuickBooks.',
 'qbo.heldNote':'Les jours avec un pointage manquant sont retenus. Corrigez-les, puis refaites l\'aperçu.',
 'qbo.unmappedNote':'Certains employés ne sont pas encore associés : leurs heures ne sont pas envoyées.',

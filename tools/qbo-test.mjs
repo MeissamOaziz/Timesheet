@@ -31,11 +31,12 @@ delete process.env.QBO_PILOT_ADMINS;
 process.env.QBO_OPEN_TO_ALL = '1';
 
 // ── fake database ────────────────────────────────────────────────────────────────────────────────────────────
-const T = { admins: [], companies: [], employees: [], audit_log: [], qbo_connections: [], qbo_oauth_states: [], qbo_employee_map: [], qbo_time_sends: [], qbo_send_batches: [] };
+const T = { admins: [], companies: [], employees: [], audit_log: [], qbo_connections: [], qbo_oauth_states: [], qbo_employee_map: [], qbo_time_sends: [], qbo_send_batches: [], qbo_hour_edits: [] };
 const UNIQUE = {
   qbo_connections: [['company_id']], qbo_oauth_states: [['state_hash']],
   qbo_employee_map: [['company_id', 'realm_hash', 'emp_id'], ['company_id', 'realm_hash', 'qbo_employee_id']],
   qbo_time_sends: [['company_id', 'realm_hash', 'emp_id', 'work_date']],
+  qbo_hour_edits: [['company_id', 'emp_id', 'work_date']],
 };
 let seq = 1;
 const sessions = new Map();   // token -> { admin_id, expires_at }
@@ -104,7 +105,7 @@ function rest(method, url, body, prefer) {
       if (table === 'qbo_send_batches') row.created_at = new Date().toISOString();
       if (u.searchParams.get('on_conflict') && (prefer || '').includes('merge-duplicates')) {
         const key = u.searchParams.get('on_conflict');
-        const ex = T[table].find((x) => x[key] === row[key]);
+        const ex = T[table].find((x) => key.split(',').every((c) => String(x[c]) === String(row[c])));
         if (ex) { Object.assign(ex, row); out.push(ex); continue; }
       }
       if (violates(table, row)) return [409, { code: '23505' }];
@@ -180,6 +181,7 @@ async function intuit(method, url, headers, body) {
     return [200, { QueryResponse: { Employee: (Q.employees[realm] || []).map((e) => ({ ...e, Active: true })) } }];
   }
   if (rest_ === 'timeactivity') {
+    if (Q.busyOnce) { Q.busyOnce = false; return [429, {}]; }
     const b = JSON.parse(body);
     const rid = u.searchParams.get('requestid');
     if (rid && rid.length > 50) return [400, { Fault: { Error: [{ code: '2020' }] } }];
@@ -676,6 +678,150 @@ const base = { sessionToken: A.token, companyId: coA, ...P };
   s = await call({ action: 'send', ...base, fingerprint: r.j.fingerprint });
   check('sends are capped per company per hour (429)', s.status === 429 && s.j.error === 'too_many', s.text);
   T.qbo_send_batches = T.qbo_send_batches.filter((b) => b.created_at !== now);
+}
+
+// ═══ 6b. edited hours (hours_set) and the parallel send ═══════════════════════════════════════════════════
+console.log('\n── edited hours');
+{
+  // A fresh owner, company and QuickBooks company, so earlier sections cannot change what is checked here.
+  const O = account(); const coO = company(O.id);
+  const o1 = employee(coO, 'Dana Fox'), o2 = employee(coO, 'Eli Park'), o3 = employee(coO, 'Fay Wong');
+  const realmO = '9130350000000009';
+  Q.employees[realmO] = [{ Id: '71', DisplayName: 'Dana Fox' }, { Id: '72', DisplayName: 'Eli Park' }, { Id: '73', DisplayName: 'Fay Wong' }];
+  const hoursO = {
+    [o1]: { days: { '2026-12-13': 10.25, '2026-12-14': 9.9167, '2026-12-15': 10 } },
+    [o2]: { days: { '2026-12-13': 10.5, '2026-12-16': 3 }, open: ['2026-12-16'] },
+    [o3]: { days: { '2026-12-13': 8 } },
+  };
+  const prev = dayTotalsFor;
+  dayTotalsFor = (b) => b.company_id === coO
+    ? { track_overtime: false, employees: Object.entries(hoursO).map(([emp_id, v]) => ({ emp_id, days: v.days || {}, open_dates: v.open || [], overtime: 0 })) }
+    : prev(b);
+  await connect(O, coO, realmO);
+  await call({ action: 'map_set', sessionToken: O.token, companyId: coO, mappings: [{ emp_id: o1, qbo_employee_id: '71' }, { emp_id: o2, qbo_employee_id: '72' }, { emp_id: o3, qbo_employee_id: '73' }] });
+  const PO = { start: '2026-12-13', end: '2026-12-19' };
+  const bo = { sessionToken: O.token, companyId: coO, ...PO };
+  const row = (j, e, d) => j.rows.find((x) => x.emp_id === e && x.date === d);
+  const set = (edits, extra = {}) => call({ action: 'hours_set', ...bo, edits, ...extra });
+
+  // who may edit
+  for (const [who, acc] of [['co-admin', coAdmin], ['manager', manager], ['super admin', superAdmin]]) {
+    const r = await call({ action: 'hours_set', sessionToken: acc.token, companyId: coO, ...PO, edits: [{ emp_id: o1, date: '2026-12-13', minutes: 600 }] });
+    check(`${who} cannot edit hours (owner only)`, r.status === 403, r.text);
+  }
+  let r = await call({ action: 'hours_set', sessionToken: B.token, companyId: coO, ...PO, edits: [{ emp_id: o1, date: '2026-12-13', minutes: 600 }] });
+  check("another owner cannot edit this company's hours", r.status === 403, r.text);
+  r = await set([{ emp_id: eB, date: '2026-12-13', minutes: 600 }]);
+  check("an employee of another company: refused", r.status === 403 && T.qbo_hour_edits.length === 0, r.text);
+  r = await call({ action: 'hours_set', sessionToken: starter.token, companyId: coStarter, ...PO, edits: [{ emp_id: o1, date: '2026-12-13', minutes: 600 }] });
+  check('a plan without QuickBooks: refused', r.status === 402 || r.status === 403, r.text);
+
+  // what is accepted
+  for (const [what, edits] of [
+    ['minutes over 24 h', [{ emp_id: o1, date: '2026-12-13', minutes: 1441 }]],
+    ['negative minutes', [{ emp_id: o1, date: '2026-12-13', minutes: -5 }]],
+    ['fractional minutes', [{ emp_id: o1, date: '2026-12-13', minutes: 600.5 }]],
+    ['minutes as text', [{ emp_id: o1, date: '2026-12-13', minutes: '600' }]],
+    ['a day outside the period', [{ emp_id: o1, date: '2026-12-20', minutes: 600 }]],
+    ['a date that does not exist', [{ emp_id: o1, date: '2026-02-30', minutes: 600 }]],
+    ['an employee id that is not a uuid', [{ emp_id: "x' or 1=1", date: '2026-12-13', minutes: 600 }]],
+    ['the same day twice', [{ emp_id: o1, date: '2026-12-13', minutes: 600 }, { emp_id: o1, date: '2026-12-13', minutes: 590 }]],
+    ['no edits', []],
+  ]) {
+    r = await set(edits);
+    check(`refused: ${what}`, r.status === 400 && r.j.error === 'bad_edits' && T.qbo_hour_edits.length === 0, r.text);
+  }
+  r = await set(Array.from({ length: 501 }, (_, i) => ({ emp_id: o1, date: '2026-12-13', minutes: i })));
+  check('refused: more than 500 edits in one call', r.status === 400, r.text);
+  r = await set([{ emp_id: o2, date: '2026-12-16', minutes: 180 }]);
+  check('a day with an unclosed punch cannot be edited', r.status === 409 && r.j.error === 'day_open', r.text);
+  r = await set([{ emp_id: o3, date: '2026-12-14', minutes: 480 }]);
+  check('hours cannot be added to a day without punches', r.status === 409 && r.j.error === 'no_hours', r.text);
+
+  // the owner rounds Dana's days to 10:00 and Eli's 13th to 10:00
+  r = await set([{ emp_id: o1, date: '2026-12-13', minutes: 600 }, { emp_id: o1, date: '2026-12-14', minutes: 600 }, { emp_id: o1, date: '2026-12-15', minutes: 600 }, { emp_id: o2, date: '2026-12-13', minutes: 600 }]);
+  check('owner saves edits (a day already at 10:00 keeps no edit)', r.status === 200 && r.j.saved === 3 && r.j.undone === 1 && T.qbo_hour_edits.filter((x) => x.company_id === coO).length === 3, r.text);
+  const ed = T.qbo_hour_edits.find((x) => x.emp_id === o1 && x.work_date === '2026-12-13');
+  check('the edit keeps the punched minutes from the server, and who saved it', ed.actual_minutes === 615 && ed.minutes === 600 && ed.admin_id === O.id);
+  check('the audit log has counts only', T.audit_log.some((a) => a.event === 'qbo_hours_edited' && a.filter === 's=3 u=1') && !JSON.stringify(T.audit_log.filter((a) => a.event === 'qbo_hours_edited')).includes('600'));
+
+  r = await call({ action: 'preview', ...bo });
+  check('preview shows the edited hours, marked, with the punched hours beside', row(r.j, o1, '2026-12-13').minutes === 600 && row(r.j, o1, '2026-12-13').edited === true && row(r.j, o1, '2026-12-13').actual_minutes === 615 && row(r.j, o1, '2026-12-13').status === 'new', r.text);
+  check('an unedited day is shown as punched', row(r.j, o3, '2026-12-13').minutes === 480 && row(r.j, o3, '2026-12-13').edited === false);
+
+  // parallel send: everything goes, once, with the edited hours
+  const c0 = Q.creates;
+  let s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  const actsO = [...Q.activities.values()].filter((a) => a.realm === realmO);
+  check('send (a few at a time): every day created once', s.status === 200 && s.j.created === 5 && Q.creates - c0 === 5 && actsO.length === 5, s.text);
+  check('QuickBooks got the edited hours (10:00), not the punched 10:15 or 10:30', actsO.filter((a) => ['71', '72'].includes(a.body.EmployeeRef.value) && a.body.TxnDate !== '2026-12-16').every((a) => a.body.Hours === 10 && a.body.Minutes === 0));
+  check('the held day was not sent', !actsO.some((a) => a.body.TxnDate === '2026-12-16'));
+  check('the lock was released after the parallel send', !T.qbo_connections.find((c) => c.company_id === coO).send_lock_until);
+  r = await call({ action: 'preview', ...bo });
+  check('after sending, edited days read "already sent" (a resend does not bring back 10:15)', row(r.j, o1, '2026-12-13').status === 'same' && row(r.j, o2, '2026-12-13').status === 'same', r.text);
+
+  // punches change after the edit: the day is held for review, nothing is sent for it
+  hoursO[o1].days['2026-12-13'] = 11;
+  r = await call({ action: 'preview', ...bo });
+  check('punches changed since the edit: the day waits for review', row(r.j, o1, '2026-12-13').status === 'review' && row(r.j, o1, '2026-12-13').actual_minutes === 660, r.text);
+  const c1 = Q.creates, upd0 = JSON.stringify([...Q.activities.values()]);
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('...and Send leaves it alone', s.status === 200 && s.j.updated === 0 && Q.creates === c1 && JSON.stringify([...Q.activities.values()]) === upd0 && s.j.held >= 1, s.text);
+  r = await set([{ emp_id: o1, date: '2026-12-13', minutes: 600 }]);
+  check('saving the edit again settles it', r.status === 200 && T.qbo_hour_edits.find((x) => x.emp_id === o1 && x.work_date === '2026-12-13').actual_minutes === 660, r.text);
+  r = await call({ action: 'preview', ...bo });
+  check('...the day reads "already sent" again', row(r.j, o1, '2026-12-13').status === 'same', r.text);
+
+  // undo: the punched hours go back
+  r = await set([{ emp_id: o1, date: '2026-12-14', minutes: null }]);
+  check('undo removes the edit', r.status === 200 && r.j.undone === 1 && !T.qbo_hour_edits.some((x) => x.emp_id === o1 && x.work_date === '2026-12-14'), r.text);
+  r = await call({ action: 'preview', ...bo });
+  check('...and the day shows the punched hours as changed', row(r.j, o1, '2026-12-14').minutes === 595 && row(r.j, o1, '2026-12-14').status === 'changed', r.text);
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('...sending updates the same QuickBooks entry', s.j.updated === 1 && s.j.created === 0, s.text);
+
+  // an edit to 0 removes the day from QuickBooks
+  r = await set([{ emp_id: o3, date: '2026-12-13', minutes: 0 }]);
+  r = await call({ action: 'preview', ...bo });
+  check('an edit to 0:00 reads "remove"', row(r.j, o3, '2026-12-13').status === 'remove', r.text);
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('...and removes the QuickBooks entry', s.j.removed === 1 && ![...Q.activities.values()].some((a) => a.realm === realmO && a.body.EmployeeRef.value === '73'), s.text);
+
+  // an edit saved between preview and send changes the fingerprint
+  hoursO[o2].days['2026-12-17'] = 9;
+  r = await call({ action: 'preview', ...bo });
+  await set([{ emp_id: o2, date: '2026-12-17', minutes: 600 }]);
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('an edit after the preview: send refused as changed', s.status === 409 && s.j.error === 'changed', s.text);
+
+  // no edit while a send is running
+  const cO = T.qbo_connections.find((c) => c.company_id === coO);
+  cO.send_lock_until = new Date(Date.now() + 60000).toISOString();
+  r = await set([{ emp_id: o2, date: '2026-12-17', minutes: 540 }]);
+  check('no edit while a send is running', r.status === 409 && r.j.error === 'busy', r.text);
+  cO.send_lock_until = null;
+
+  // a stop halts every worker
+  hoursO[o3].days['2026-12-18'] = 1; hoursO[o3].days['2026-12-19'] = 1; hoursO[o1].days['2026-12-18'] = 1; hoursO[o1].days['2026-12-19'] = 1; hoursO[o2].days['2026-12-18'] = 1;
+  for (const d of ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']) hoursO[o3].days[d] = 2;   // more days than workers
+  r = await call({ action: 'preview', ...bo });
+  Q.busyOnce = true; const cB = Q.creates;
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('QuickBooks says slow down: every worker stops (at most the ones already running finish)', s.status === 200 && s.j.stopped === 'qbo_busy' && Q.creates - cB <= 3 && s.j.more === false, s.text);
+  r = await call({ action: 'preview', ...bo });
+  Q.access.forEach((v, k) => { if (v.realm === realmO) Q.access.delete(k); });
+  Q.refresh.forEach((v) => { if (v.realm === realmO) v.live = false; });   // Intuit refuses the key: every worker must stop
+  const cS = Q.creates;
+  s = await call({ action: 'send', ...bo, fingerprint: r.j.fingerprint });
+  check('a refused connection stops the whole parallel send', s.status === 200 && s.j.stopped === 'reconnect' && Q.creates === cS && s.j.failed <= 4 && s.j.unchanged + s.j.failed < r.j.rows.length, s.text);
+
+  // rate limit
+  const at = new Date().toISOString();
+  for (let i = 0; i < 125; i++) T.audit_log.push({ id: seq++, admin_id: O.id, event: 'qbo_hours', at, detail: '' });
+  r = await set([{ emp_id: o2, date: '2026-12-17', minutes: 540 }]);
+  check('hour edits are capped per owner per hour (429)', r.status === 429, r.text);
+  T.audit_log = T.audit_log.filter((a) => !(a.event === 'qbo_hours' && a.admin_id === O.id));
+  dayTotalsFor = prev;
 }
 
 // ═══ 7. tokens: expiry, refresh, one refresh at a time, refused refresh ═════════════════════════════════════

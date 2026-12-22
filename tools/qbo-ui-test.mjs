@@ -67,12 +67,14 @@ async function openApp(sess, opts = {}) {
         employees: [{ id: E1, name: 'Ana Lopez' }, { id: E2, name: 'Benoit Roy' }, { id: E3, name: HOSTILE }], mappings: [{ emp_id: E1, qbo_employee_id: '55' }] });
       if (b.action === 'map_set') return json(route, { ok: true, saved: b.mappings.length });
       if (b.action === 'preview') return json(route, { ok: true, fingerprint: 'f'.repeat(64), track_overtime: true, overtime_hours: 2.5, rows: [
-        { emp_id: E1, name: 'Ana Lopez', date: '2026-12-07', minutes: 480, sent_minutes: null, status: 'new' },
-        { emp_id: E1, name: 'Ana Lopez', date: '2026-12-08', minutes: 510, sent_minutes: 480, status: 'changed' },
-        { emp_id: E2, name: 'Benoit Roy', date: '2026-12-07', minutes: 375, sent_minutes: 375, status: 'same' },
-        { emp_id: E2, name: 'Benoit Roy', date: '2026-12-09', minutes: 0, sent_minutes: null, status: 'held' },
-        { emp_id: E3, name: HOSTILE, date: '2026-12-07', minutes: 300, sent_minutes: null, status: 'unmapped' },
+        { emp_id: E1, name: 'Ana Lopez', date: '2026-12-07', minutes: 480, actual_minutes: 480, edited: false, sent_minutes: null, status: 'new' },
+        { emp_id: E1, name: 'Ana Lopez', date: '2026-12-08', minutes: 510, actual_minutes: 510, edited: false, sent_minutes: 480, status: 'changed' },
+        { emp_id: E2, name: 'Benoit Roy', date: '2026-12-07', minutes: 375, actual_minutes: 375, edited: false, sent_minutes: 375, status: 'same' },
+        { emp_id: E2, name: 'Benoit Roy', date: '2026-12-08', minutes: 600, actual_minutes: 615, edited: true, sent_minutes: 600, status: 'same' },
+        { emp_id: E2, name: 'Benoit Roy', date: '2026-12-09', minutes: 0, actual_minutes: 0, edited: false, sent_minutes: null, status: 'held' },
+        { emp_id: E3, name: HOSTILE, date: '2026-12-07', minutes: 300, actual_minutes: 300, edited: false, sent_minutes: null, status: 'unmapped' },
       ] });
+      if (b.action === 'hours_set') return json(route, { ok: true, saved: (b.edits || []).filter((x) => x.minutes !== null).length, undone: (b.edits || []).filter((x) => x.minutes === null).length });
       if (b.action === 'send') return json(route, opts.sendReply || { ok: true, created: 1, updated: 1, removed: 0, failed: 0, held: 1, unchanged: 1, unmapped: 1, more: false, stopped: null, failures: [] });
       if (b.action === 'disconnect') return json(route, { ok: true, revoked: true });
       return json(route, { ok: false, error: 'bad_action' }, 400);
@@ -166,8 +168,10 @@ console.log('\n── connected: match, preview, send ──');
   await page.click('#qboBody button:has-text("Preview")'); await page.waitForSelector('#qboBody table');
   const txt = await body(page);
   ok('preview: overtime warning, held note, unmatched note', /2.5 h of overtime/.test(txt) && /missing punch are held back/.test(txt) && /not matched yet/.test(txt), txt);
-  ok('preview: hours as h:mm, old value beside an update', /8:00/.test(txt) && /8:30 \(8:00\)/.test(txt) && /6:15/.test(txt));
-  ok('preview: summary counts', /1 to add, 1 to update, 0 to remove, 1 already sent/.test(txt), txt);
+  const boxes = await page.$$eval('#qboBody input.qbo-h', (els) => els.map((e) => e.value));
+  ok('preview: hours as h:mm in boxes, old value beside an update', boxes.includes('8:00') && boxes.includes('8:30') && boxes.includes('6:15') && /was 8:00/.test(txt), boxes.join() + ' | ' + txt);
+  ok('a held or unmatched day has no box', boxes.length === 4, boxes.join());
+  ok('preview: summary counts', /1 to add, 1 to update, 0 to remove, 2 already sent/.test(txt), txt);
   ok('preview sends only the period (no hours, no names)', (() => { const p = st.calls.find((c) => c.action === 'preview'); return p && Object.keys(p).sort().join() === 'action,companyId,end,sessionToken,start'; })());
   await shot(page, 'en-3-preview');
   await page.click('#qboBody button:has-text("Send to QuickBooks")');
@@ -187,6 +191,49 @@ console.log('\n── connected: match, preview, send ──');
   for (const [k, re] of [['connected', /Connecté à QuickBooks/], ['step 1', /Associez vos employés/i], ['held', /Pointage manquant/], ['overtime', /2,5 h supplémentaires/], ['summary', /à ajouter/]]) ok('French: ' + k, re.test(fr));
   ok('French: no English left', !/Send hours|Preview|Missing punch|Not matched|Already sent/.test(fr), (fr.match(/Send hours|Preview|Missing punch|Not matched|Already sent/) || [])[0]);
   await shot(page, 'fr-3-preview');
+  ok('no page error', st.errs.length === 0, st.errs.join(' | '));
+  await ctx.close();
+}
+console.log('\n── editing hours ──');
+{
+  const status = { ok: true, available: true, plan_ok: true, connected: true, environment: 'production', connected_at: '2026-12-19T15:00:00Z' };
+  const { page, st, ctx } = await openApp(OWNER, { query: '?qbo=1', status });
+  await page.evaluate(() => openQbo()); await page.waitForSelector('#qboBody button:has-text("Preview")');
+  await page.click('#qboBody button:has-text("Preview")'); await page.waitForSelector('#qboBody table');
+  let txt = await body(page);
+  ok('an edited day shows the punched hours and an Undo button', /edited · punched 10:15/.test(txt) && !!(await page.$('#qboBody button:has-text("Undo")')), txt);
+  const totals = async () => page.$$eval('#qboBody td.qbo-total', (els) => els.map((e) => e.textContent));
+  ok('a total per employee (a held day is not counted)', (await totals()).join() === '16:30,16:15,5:00', (await totals()).join());
+  ok('Send is on with nothing edited', !(await page.isDisabled('#qboSendBtn')));
+  const box = (e, d) => `#qboBody input.qbo-h[data-emp="${e}"][data-date="${d}"]`;
+  await page.fill(box(E1, '2026-12-07'), 'abc');
+  ok('a value that is not hours is marked, and Send is blocked while hours are unsaved', await page.isDisabled('#qboSendBtn') && await page.isVisible('#qboDirtyBar'));
+  await page.click('#qboBody button:has-text("Save hours")'); await page.waitForTimeout(200);
+  ok('...and cannot be saved', !st.calls.some((c) => c.action === 'hours_set'));
+  await page.fill(box(E1, '2026-12-07'), '25:00');
+  await page.click('#qboBody button:has-text("Save hours")'); await page.waitForTimeout(200);
+  ok('more than 24 hours cannot be saved', !st.calls.some((c) => c.action === 'hours_set'));
+  await page.fill('#qboSetAll', '10:00');
+  await page.click('#qboBody button:has-text("Apply")');
+  const vals = await page.$$eval('#qboBody input.qbo-h', (els) => els.map((e) => e.value));
+  ok('Apply sets every day that has punches to 10:00', vals.every((v) => v === '10:00'), vals.join());
+  ok('totals follow the boxes', (await totals()).slice(0, 2).join() === '20:00,20:00', (await totals()).join());
+  await page.fill(box(E1, '2026-12-08'), '9,5');
+  await page.click('#qboBody button:has-text("Save hours")'); await page.waitForTimeout(300);
+  const hs = st.calls.find((c) => c.action === 'hours_set');
+  ok('Save sends the period, employee ids, days and whole minutes only (no names)', hs && Object.keys(hs).sort().join() === 'action,companyId,edits,end,sessionToken,start'
+    && hs.edits.length === 3 && hs.edits.every((x) => Object.keys(x).sort().join() === 'date,emp_id,minutes' && Number.isInteger(x.minutes))
+    && hs.edits.find((x) => x.emp_id === E1 && x.date === '2026-12-08').minutes === 570 && !JSON.stringify(hs).includes('Ana'), JSON.stringify(hs));
+  ok('after saving: the preview is read again and Send is back on', st.calls.filter((c) => c.action === 'preview').length === 2 && !(await page.isDisabled('#qboSendBtn')) && !(await page.isVisible('#qboDirtyBar')));
+  await page.click('#qboBody button:has-text("Undo")'); await page.waitForTimeout(300);
+  const un = st.calls.filter((c) => c.action === 'hours_set')[1];
+  ok('Undo asks to drop that one day\'s edit', un && un.edits.length === 1 && un.edits[0].emp_id === E2 && un.edits[0].date === '2026-12-08' && un.edits[0].minutes === null, JSON.stringify(un));
+  await page.fill(box(E1, '2026-12-07'), '7:00');
+  await page.click('#qboBody button:has-text("Cancel changes")');
+  ok('Cancel changes puts the boxes back', (await page.inputValue(box(E1, '2026-12-07'))) === '8:00' && !(await page.isDisabled('#qboSendBtn')));
+  await page.evaluate(() => { _appLang = 'fr'; applyAllTranslations(); renderQbo(); });
+  txt = await body(page);
+  ok('French: editing texts', /modifié · pointé 10:15/.test(txt) && /Mettre chaque jour travaillé à/.test(txt) && /Annuler/.test(txt), txt);
   ok('no page error', st.errs.length === 0, st.errs.join(' | '));
   await ctx.close();
 }
