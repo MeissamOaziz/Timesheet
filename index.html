@@ -4792,6 +4792,15 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <div id="mgrEditThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
       </div>
     </div>
+    <div id="mgrStaffToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-top:8px" onclick="toggleMgrPerm('Staff')">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-users"/></svg><span data-i18n="modal.mgrStaff">Managers can add or deactivate employees</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="modal.mgrStaffDesc">Off: managers still see and edit the employees at their sites, but cannot add, deactivate or reactivate one. Managers can never delete an employee.</div>
+      </div>
+      <div id="mgrStaffToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
+        <div id="mgrStaffThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+      </div>
+    </div>
     <hr class="divider" style="margin:14px 0">
     <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" data-i18n="modal.alertSettings">Manager Alerts</p>
     <p style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="modal.alertSettingsHint">Email the account owner when something needs attention. Turn any of these off anytime.</p>
@@ -8464,8 +8473,8 @@ const HELP_ARTICLES=[
   {id:'coadmins', tk:'help.s11title', dk:'help.s11desc', cat:'team', icon:'i-nav-admins', pages:['admin'],
    kw:{en:'co-admin manager invite team access permission role',fr:'co-admin gestionnaire inviter équipe accès permission rôle'}},
   {id:'mgrperms', go:'mgrclock', tk:'help.mgrPermsTitle', dk:'help.mgrPermsDesc', cat:'team', icon:'i-users', pages:['admin','activity','punch'],
-   kw:{en:'manager permission limit restrict stop turn off clock in out add punch edit delete punches approve missed what managers can do access rights',
-       fr:'gestionnaire permission limiter restreindre empecher desactiver entree sortie ajouter pointage modifier supprimer pointages approuver oublie ce que les gestionnaires peuvent faire droits acces'}},
+   kw:{en:'manager permission limit restrict stop turn off clock in out add punch edit delete punches approve missed what managers can do access rights add deactivate reactivate delete employee staff kiosk mode',
+       fr:'gestionnaire permission limiter restreindre empecher desactiver entree sortie ajouter pointage modifier supprimer pointages approuver oublie ce que les gestionnaires peuvent faire droits acces ajouter desactiver reactiver employe personnel mode kiosque'}},
   {id:'portal', tk:'help.portalTitle', dk:'help.portalDesc', cat:'team', icon:'i-link', pages:['admin'],
    kw:{en:'employee portal invite login self serve schedule own hours',fr:'portail employé invitation connexion horaire propres heures'}},
   {id:'review', tk:'help.reviewTitle', dk:'help.reviewDesc', cat:'team', icon:'i-mail', pages:['dashboard'],
@@ -8517,6 +8526,7 @@ const FEATURE_SWITCHES=[
   {id:'mgrclock', tk:'modal.mgrClock', dk:'modal.mgrClockDesc', sec:'mgr', el:'#mgrClockToggleRow', on:co=>co.managers_can_clock!==false},
   {id:'mgradd', tk:'modal.mgrAdd', dk:'modal.mgrAddDesc', sec:'mgr', el:'#mgrAddToggleRow', on:co=>co.managers_can_add_punches!==false},
   {id:'mgredit', tk:'modal.mgrEdit', dk:'modal.mgrEditDesc', sec:'mgr', el:'#mgrEditToggleRow', on:co=>co.managers_can_edit_punches!==false},
+  {id:'mgrstaff', tk:'modal.mgrStaff', dk:'modal.mgrStaffDesc', sec:'mgr', el:'#mgrStaffToggleRow', on:co=>co.managers_can_manage_staff!==false},
   {id:'mgrsites', tk:'modal.mgrAllSites', dk:'modal.mgrAllSitesDesc', plan:'sched', sec:'mgr', el:'#mgrAllSitesToggleRow', on:co=>!!co.managers_see_all_sites},
   {id:'overtime', tk:'modal.trackOvertime', dk:'help.sw.otDesc', plan:'paid', sec:'pay', el:'#otToggleRow', on:co=>!!co.track_overtime},
   {id:'evening', tk:'modal.eveningTrack', dk:'help.sw.evDesc', plan:'paid', sec:'pay', el:'#eveningToggleRow', on:co=>!!co.evening_start},
@@ -12890,7 +12900,7 @@ function _syncAdminHeaderBtn(){
                           : {k:'admin.addEmployee',f:'+ Add Employee'};
   btn.textContent=t(spec.k)||spec.f;
   // Managers may not create sites or admins, so don't offer a button that would be refused.
-  btn.style.display=(_adminTab!=='employees'&&isManager())?'none':'';
+  btn.style.display=(isManager()&&(_adminTab!=='employees'||!mgrCan('staff')))?'none':'';
 }
 
 function adminHeaderAction(){
@@ -12988,9 +12998,10 @@ function updateBulkBar(){
   if(_selectedEmps.size > 0){
     bar.style.display = 'flex';
     cnt.textContent = (t('bulk.selected')||'{n} selected').replace('{n}', _selectedEmps.size);
-    // Hide bulk-delete for managers; keep activate/deactivate
+    // Hide bulk-delete for managers; activate/deactivate follow the owner's switch
     const bulkDelBtn = bar.querySelector('[onclick="bulkDelete()"]');
     if(bulkDelBtn) bulkDelBtn.style.display = isManager() ? 'none' : '';
+    bar.querySelectorAll('[onclick^="bulkToggleActive"]').forEach(b=>b.style.display=mgrCan('staff')?'':'none');
   } else {
     bar.style.display = 'none';
   }
@@ -13026,6 +13037,7 @@ function clearEmpSelection(){
 }
 
 async function bulkToggleActive(activate){
+  if(!mgrCan('staff')){showToast(t('mgr.staffOff'),'info');return;}
   if(!_selectedEmps.size) return;
   const word = activate ? 'activate' : 'deactivate';
   if(!(await uiConfirm(`${word.charAt(0).toUpperCase()+word.slice(1)} ${_selectedEmps.size} employee(s)?`))) return;
@@ -13500,7 +13512,7 @@ function renderEmployees(){
       <td><span class="pill ${e.active?'in':'out'}" style="font-size:10px">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span></td>
       <td><div style="display:${canEdit?'flex':'none'};gap:4px;flex-wrap:nowrap">
         <button class="icon-btn" title="${t('common.edit')||'Edit'}" onclick="editEmployee('${e.id}')"><svg class="ic"><use href="#i-edit"/></svg></button>
-        <button class="icon-btn" title="${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}" onclick="toggleEmp('${e.id}')" style="${e.active?'color:var(--amber)':'color:var(--green)'}"><svg class="ic"><use href="#${e.active?'i-pause':'i-play'}"/></svg></button>
+        ${mgrCan('staff',e.company_id)?`<button class="icon-btn" title="${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}" onclick="toggleEmp('${e.id}')" style="${e.active?'color:var(--amber)':'color:var(--green)'}"><svg class="ic"><use href="#${e.active?'i-pause':'i-play'}"/></svg></button>`:''}
         <button class="icon-btn" title="${t('admin.sendReport')||'Send Report'}" onclick="openSendReportModal('${e.id}')" style="color:var(--amber)"><svg class="ic"><use href="#i-mail"/></svg></button>
         ${_isMgr?'':'<button class="icon-btn danger" title="'+( t('common.delete')||'Delete')+'" onclick="confirmDelete(\'emp\',\''+e.id+'\',\''+jsq(e.name)+'\')"><svg class="ic"><use href="#i-trash"/></svg></button>'}
       </div></td>
@@ -13530,7 +13542,7 @@ function renderEmployees(){
       <div class="ph-card" style="margin-bottom:10px"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">${esc(t('ph.col')||'Phone')}</div>${emailStatus}</div>
       <div class="mc-actions"${canEdit?'':' style="display:none"'}>
         <button class="btn-secondary" style="font-size:12px" onclick="editEmployee('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-edit"/></svg>${t('common.edit')||'Edit'}</button>
-        <button class="btn-secondary" style="font-size:12px;color:${e.active?'var(--amber)':'var(--green)'}" onclick="toggleEmp('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#${e.active?'i-pause':'i-play'}"/></svg>${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}</button>
+        ${mgrCan('staff',e.company_id)?`<button class="btn-secondary" style="font-size:12px;color:${e.active?'var(--amber)':'var(--green)'}" onclick="toggleEmp('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#${e.active?'i-pause':'i-play'}"/></svg>${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}</button>`:''}
         <button class="btn-amber" style="font-size:12px" onclick="openSendReportModal('${e.id}')"><svg class="ic"><use href="#i-mail"/></svg></button>
         ${_isMgr?'':`<button class="btn-danger" style="font-size:12px" onclick="confirmDelete('emp','${e.id}','${jsq(e.name)}')"><svg class="ic"><use href="#i-trash"/></svg></button>`}
       </div>
@@ -14925,6 +14937,7 @@ async function toggleEmpRemotePunchOpt(){
 }
 
 function openAddEmpModal(){
+  if(!mgrCan('staff')){showToast(t('mgr.staffOff'),'info');return;}
   const ctx=Ctx.get();if(!ctx){if(needsOnboarding()){showOnboardStep1();return;}else{showCompanyPicker();}return;}
 
   // ── HARD BLOCK: must have at least one site first ──
@@ -15407,6 +15420,7 @@ async function saveEmployee(opts){
 
 async function toggleEmp(id){
   const e=C.employees.find(e=>e.id===id);if(!e)return;
+  if(!mgrCan('staff',e.company_id)){showToast(t('mgr.staffOff'),'info');return;}
   await DB.update('employees',`id=eq.${id}`,{active:!e.active});
   e.active=!e.active;renderEmployees();
 }
@@ -15742,7 +15756,7 @@ function _coShowMsg(msg,type,sec){
 function _settingsSnap(){
   const f=document.getElementById('companyFormBody'); if(!f) return '';
   const v=[...f.querySelectorAll('input,select,textarea')].filter(e=>e.type!=='file').map(e=>(e.id||(e.className+e.value))+'='+(e.type==='checkbox'?(e.checked?1:0):e.value));
-  const tg=['overtimeThumb','lunchThumb','visitorCheckinThumb','remotePunchThumb','arrivalPromptsThumb','mgrAllSitesThumb','empAvailThumb','mgrClockThumb','mgrAddThumb','mgrEditThumb'].map(id=>{const e=document.getElementById(id);return e?e.style.left:'';});
+  const tg=['overtimeThumb','lunchThumb','visitorCheckinThumb','remotePunchThumb','arrivalPromptsThumb','mgrAllSitesThumb','empAvailThumb','mgrClockThumb','mgrAddThumb','mgrEditThumb','mgrStaffThumb'].map(id=>{const e=document.getElementById(id);return e?e.style.left:'';});
   const lf=document.getElementById('logoFileInput');
   return v.join('|')+'#'+tg.join(',')+(lf&&lf.files&&lf.files.length?'#file':'');
 }
@@ -15945,8 +15959,9 @@ function setEmpAvailToggle(on){
   document.getElementById('empAvailToggle').style.background=on?'var(--accent)':'var(--border)';
   document.getElementById('empAvailThumb').style.left=on?'20px':'2px';
 }
-// What managers may do with punches: Clock, Add, Edit (companies.managers_can_clock / _add_punches / _edit_punches).
-const MGR_PERM_COL={Clock:'managers_can_clock',Add:'managers_can_add_punches',Edit:'managers_can_edit_punches'};
+// What managers may do: punches (Clock, Add, Edit: companies.managers_can_clock / _add_punches / _edit_punches) and
+// Staff, adding, deactivating and reactivating employees (managers_can_manage_staff).
+const MGR_PERM_COL={Clock:'managers_can_clock',Add:'managers_can_add_punches',Edit:'managers_can_edit_punches',Staff:'managers_can_manage_staff'};
 function toggleMgrPerm(k){ setMgrPerm(k,document.getElementById('mgr'+k+'Thumb').style.left!=='20px'); }
 function setMgrPerm(k,on){
   const tg=document.getElementById('mgr'+k+'Toggle'), th=document.getElementById('mgr'+k+'Thumb');
@@ -15964,11 +15979,11 @@ function mgrPermChanges(stored){
   });
   return out;
 }
-// Can the signed-in person do this with punches? Owners and co-admins always can. For a manager, the account
+// Can the signed-in person do this (clock, add, edit: punches; staff: add or deactivate employees)? Owners and co-admins always can. For a manager, the account
 // owner's switches decide (Settings > Managers and alerts). Hiding is a courtesy: secure-db refuses what is off.
 function mgrCan(what,coId){
   if(!isManager()) return true;
-  const col=MGR_PERM_COL[{clock:'Clock',add:'Add',edit:'Edit'}[what]];
+  const col=MGR_PERM_COL[{clock:'Clock',add:'Add',edit:'Edit',staff:'Staff'}[what]];
   const id=coId||((Ctx.get()||{}).co||{}).id;
   const co=(C.companies||[]).find(c=>c.id===id)||(C.companies||[])[0];
   return !co||!col||co[col]!==false;
@@ -22607,7 +22622,7 @@ en:{
 'modal.lunchDesc':'Adds a dedicated Break button on the clock-in screen, separate from clocking out',
 'modal.paidBreak':'Paid Break Minutes','modal.paidBreakDesc':'Minutes of each break counted as worked hours (0 = fully unpaid). A shorter break only pays for its actual length.','modal.minutesAbbrev':'min',
 'announce.title':"What's New",'announce.titlePh':'Title','announce.bodyPh':"What's new…",'announce.post':'Post','announce.empty':'No announcements yet.','announce.new':'New','announce.confirmDelete':'Delete this announcement?',
-'modal.visitorSettings':'Visitor Check-In','modal.mgrPerms':'What managers can do','modal.mgrPermsHint':'For managers only. You and your co-admins can always do all of this.','modal.mgrClock':'Managers can use Clock In/Out','modal.mgrClockDesc':'Off: managers do not see the Clock In/Out page, on the website or in the Admin app. Tablets set up with the kiosk link or the app\'s kiosk mode keep working, and employees still clock in with their own PIN or phone.','modal.mgrAdd':'Managers can add punches','modal.mgrAddDesc':'Off: managers do not see + Add Punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.','modal.mgrEdit':'Managers can edit or delete punches','modal.mgrEditDesc':'Off: managers still see every punch at their sites, but cannot change, move or delete one.','mgr.clockOff':'The account owner has turned off Clock In/Out for managers.','mgr.addOff':'The account owner has turned off adding punches for managers.','mgr.editOff':'The account owner has turned off editing punches for managers.','help.mgrPermsTitle':'Limit what managers can do with punches','help.mgrPermsDesc':'Open <strong>Settings → Managers and alerts</strong> and find <strong>What managers can do</strong>. Three switches, all on until you change them: <strong>Managers can use Clock In/Out</strong> (off: managers do not see the Clock In/Out page or the Admin app\'s kiosk mode), <strong>Managers can add punches</strong> (off: no + Add Punch, and managers cannot approve missed punch requests, but they can still deny them) and <strong>Managers can edit or delete punches</strong>. Press <strong>Save</strong>. Only the owner and co-admins can change them, and they always keep full access. Tablets set up with the kiosk link keep working for your employees.','faq.q37':'Can I limit what my managers can do?','faq.a37':'Yes. A manager only sees the sites you assign them. In <strong>Settings → Managers and alerts</strong>, you can also stop managers from using the Clock In/Out page, from adding punches (including approving missed punch requests) and from editing or deleting punches. Each switch is separate, and you and your co-admins always keep full access.','modal.scheduleSettings':'Schedule','modal.mgrAllSites':'Managers can schedule staff from all sites','modal.mgrAllSitesDesc':'Off: a site manager only sees and schedules the staff at the sites they manage. On: they see everyone in the company, for locations that share staff.','modal.empAvail':'Employees can set their availability','modal.empAvailDesc':'Off: employees do not see the Availability section. For time off, they send a request that you approve. On: they can mark days they cannot work, without approval, in the employee portal and app.','modal.enableVisitorCheckin':'Enable Visitor Check-In',
+'modal.visitorSettings':'Visitor Check-In','modal.mgrPerms':'What managers can do','modal.mgrPermsHint':'For managers only. You and your co-admins can always do all of this.','modal.mgrClock':'Managers can use Clock In/Out','modal.mgrClockDesc':'Off: managers do not see the Clock In/Out page, on the website or in the Admin app. Tablets set up with the kiosk link or the app\'s kiosk mode keep working, and employees still clock in with their own PIN or phone.','modal.mgrAdd':'Managers can add punches','modal.mgrAddDesc':'Off: managers do not see + Add Punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.','modal.mgrEdit':'Managers can edit or delete punches','modal.mgrEditDesc':'Off: managers still see every punch at their sites, but cannot change, move or delete one.','mgr.clockOff':'The account owner has turned off Clock In/Out for managers.','mgr.addOff':'The account owner has turned off adding punches for managers.','modal.mgrStaff':'Managers can add or deactivate employees','modal.mgrStaffDesc':'Off: managers still see and edit the employees at their sites, but cannot add, deactivate or reactivate one. Managers can never delete an employee.','mgr.staffOff':'The account owner has turned off adding and deactivating employees for managers.','mgr.editOff':'The account owner has turned off editing punches for managers.','help.mgrPermsTitle':'Limit what managers can do','help.mgrPermsDesc':'Open <strong>Settings → Managers and alerts</strong> and find <strong>What managers can do</strong>. Four switches, all on until you change them: <strong>Managers can use Clock In/Out</strong> (off: managers do not see the Clock In/Out page or the Admin app\'s kiosk mode), <strong>Managers can add punches</strong> (off: no + Add Punch, and managers cannot approve missed punch requests, but they can still deny them), <strong>Managers can edit or delete punches</strong> and <strong>Managers can add or deactivate employees</strong> (off: they still see and edit the employees at their sites; deleting an employee is never open to managers). Press <strong>Save</strong>. Only the owner and co-admins can change them, and they always keep full access. Tablets set up with the kiosk link keep working for your employees.','faq.q37':'Can I limit what my managers can do?','faq.a37':'Yes. A manager only sees the sites you assign them. In <strong>Settings → Managers and alerts</strong>, you can also stop managers from using the Clock In/Out page, from adding punches (including approving missed punch requests), from editing or deleting punches, and from adding or deactivating employees. Each switch is separate, and you and your co-admins always keep full access.','modal.scheduleSettings':'Schedule','modal.mgrAllSites':'Managers can schedule staff from all sites','modal.mgrAllSitesDesc':'Off: a site manager only sees and schedules the staff at the sites they manage. On: they see everyone in the company, for locations that share staff.','modal.empAvail':'Employees can set their availability','modal.empAvailDesc':'Off: employees do not see the Availability section. For time off, they send a request that you approve. On: they can mark days they cannot work, without approval, in the employee portal and app.','modal.enableVisitorCheckin':'Enable Visitor Check-In',
 'modal.visitorCheckinDesc':'Adds a Visitor Check In button on the clock-in screen for guests to sign themselves in and out',
 'modal.growthPlanBadge':'GROWTH+',
 'modal.growthAddonLock':'Lunch break tracking, visitor check-in and arrival reminders are included on the Growth plan and above.',
@@ -23902,7 +23917,7 @@ fr:{
 'modal.lunchDesc':'Ajoute un bouton Pause dédié sur l\'écran de pointage, distinct de la sortie',
 'modal.paidBreak':'Minutes de pause payées','modal.paidBreakDesc':'Minutes de chaque pause comptées comme temps travaillé (0 = non payée). Une pause plus courte ne paie que sa durée réelle.','modal.minutesAbbrev':'min',
 'announce.title':'Nouveautés','announce.titlePh':'Titre','announce.bodyPh':'Quoi de neuf…','announce.post':'Publier','announce.empty':'Aucune annonce pour le moment.','announce.new':'Nouveau','announce.confirmDelete':'Supprimer cette annonce ?',
-'modal.visitorSettings':'Pointage visiteur','modal.mgrPerms':'Ce que les gestionnaires peuvent faire','modal.mgrPermsHint':'Pour les gestionnaires seulement. Vous et vos coadministrateurs pouvez toujours tout faire.','modal.mgrClock':'Les gestionnaires peuvent utiliser Entrée/Sortie','modal.mgrClockDesc':'Désactivé : les gestionnaires ne voient pas la page Entrée/Sortie, ni sur le site ni dans l\'application Admin. Les tablettes configurées avec le lien kiosque ou le mode kiosque de l\'application continuent de fonctionner, et les employés pointent toujours avec leur NIP ou leur téléphone.','modal.mgrAdd':'Les gestionnaires peuvent ajouter des pointages','modal.mgrAddDesc':'Désactivé : les gestionnaires ne voient pas + Ajouter pointage et ne peuvent pas approuver les demandes de pointage oublié (approuver une demande ajoute un pointage). Ils peuvent toujours refuser une demande.','modal.mgrEdit':'Les gestionnaires peuvent modifier ou supprimer des pointages','modal.mgrEditDesc':'Désactivé : les gestionnaires voient toujours les pointages de leurs sites, mais ne peuvent ni les modifier, ni les déplacer, ni les supprimer.','mgr.clockOff':'Le propriétaire du compte a désactivé Entrée/Sortie pour les gestionnaires.','mgr.addOff':'Le propriétaire du compte a désactivé l\'ajout de pointages pour les gestionnaires.','mgr.editOff':'Le propriétaire du compte a désactivé la modification des pointages pour les gestionnaires.','help.mgrPermsTitle':'Limiter ce que les gestionnaires peuvent faire avec les pointages','help.mgrPermsDesc':'Ouvrez <strong>Paramètres → Gestionnaires et alertes</strong>, section <strong>Ce que les gestionnaires peuvent faire</strong>. Trois interrupteurs, tous activés tant que vous ne les changez pas : <strong>Les gestionnaires peuvent utiliser Entrée/Sortie</strong> (désactivé : ils ne voient ni la page Entrée/Sortie ni le mode kiosque de l\'application Admin), <strong>Les gestionnaires peuvent ajouter des pointages</strong> (désactivé : pas de + Ajouter pointage, et ils ne peuvent pas approuver les demandes de pointage oublié, mais peuvent toujours les refuser) et <strong>Les gestionnaires peuvent modifier ou supprimer des pointages</strong>. Appuyez sur <strong>Enregistrer</strong>. Seuls le propriétaire et les coadministrateurs peuvent les changer, et ils gardent toujours un accès complet. Les tablettes configurées avec le lien kiosque continuent de fonctionner pour vos employés.','faq.q37':'Puis-je limiter ce que mes gestionnaires peuvent faire?','faq.a37':'Oui. Un gestionnaire voit seulement les sites que vous lui assignez. Dans <strong>Paramètres → Gestionnaires et alertes</strong>, vous pouvez aussi l\'empêcher d\'utiliser la page Entrée/Sortie, d\'ajouter des pointages (y compris approuver les demandes de pointage oublié) et de modifier ou supprimer des pointages. Chaque interrupteur est séparé, et vous et vos coadministrateurs gardez toujours un accès complet.','modal.scheduleSettings':'Horaire','modal.mgrAllSites':'Les gestionnaires peuvent planifier le personnel de tous les sites','modal.mgrAllSitesDesc':'Désactivé : un gestionnaire de site ne voit et ne planifie que le personnel des sites qu\'il gère. Activé : il voit tout le monde dans l\'entreprise, pour les emplacements qui partagent leur personnel.','modal.empAvail':'Les employés peuvent indiquer leurs disponibilités','modal.empAvailDesc':'Désactivé : les employés ne voient pas la section Disponibilités. Pour un congé, ils envoient une demande que vous approuvez. Activé : ils peuvent indiquer les jours où ils ne peuvent pas travailler, sans approbation, dans le portail et l\'application.','modal.enableVisitorCheckin':'Activer le pointage visiteur',
+'modal.visitorSettings':'Pointage visiteur','modal.mgrPerms':'Ce que les gestionnaires peuvent faire','modal.mgrPermsHint':'Pour les gestionnaires seulement. Vous et vos coadministrateurs pouvez toujours tout faire.','modal.mgrClock':'Les gestionnaires peuvent utiliser Entrée/Sortie','modal.mgrClockDesc':'Désactivé : les gestionnaires ne voient pas la page Entrée/Sortie, ni sur le site ni dans l\'application Admin. Les tablettes configurées avec le lien kiosque ou le mode kiosque de l\'application continuent de fonctionner, et les employés pointent toujours avec leur NIP ou leur téléphone.','modal.mgrAdd':'Les gestionnaires peuvent ajouter des pointages','modal.mgrAddDesc':'Désactivé : les gestionnaires ne voient pas + Ajouter pointage et ne peuvent pas approuver les demandes de pointage oublié (approuver une demande ajoute un pointage). Ils peuvent toujours refuser une demande.','modal.mgrEdit':'Les gestionnaires peuvent modifier ou supprimer des pointages','modal.mgrEditDesc':'Désactivé : les gestionnaires voient toujours les pointages de leurs sites, mais ne peuvent ni les modifier, ni les déplacer, ni les supprimer.','mgr.clockOff':'Le propriétaire du compte a désactivé Entrée/Sortie pour les gestionnaires.','mgr.addOff':'Le propriétaire du compte a désactivé l\'ajout de pointages pour les gestionnaires.','modal.mgrStaff':'Les gestionnaires peuvent ajouter ou désactiver des employés','modal.mgrStaffDesc':'Désactivé : les gestionnaires voient et modifient toujours les employés de leurs sites, mais ne peuvent ni en ajouter, ni en désactiver, ni en réactiver. Un gestionnaire ne peut jamais supprimer un employé.','mgr.staffOff':'Le propriétaire du compte a désactivé l\'ajout et la désactivation d\'employés pour les gestionnaires.','mgr.editOff':'Le propriétaire du compte a désactivé la modification des pointages pour les gestionnaires.','help.mgrPermsTitle':'Limiter ce que les gestionnaires peuvent faire','help.mgrPermsDesc':'Ouvrez <strong>Paramètres → Gestionnaires et alertes</strong>, section <strong>Ce que les gestionnaires peuvent faire</strong>. Quatre interrupteurs, tous activés tant que vous ne les changez pas : <strong>Les gestionnaires peuvent utiliser Entrée/Sortie</strong> (désactivé : ils ne voient ni la page Entrée/Sortie ni le mode kiosque de l\'application Admin), <strong>Les gestionnaires peuvent ajouter des pointages</strong> (désactivé : pas de + Ajouter pointage, et ils ne peuvent pas approuver les demandes de pointage oublié, mais peuvent toujours les refuser), <strong>Les gestionnaires peuvent modifier ou supprimer des pointages</strong> et <strong>Les gestionnaires peuvent ajouter ou désactiver des employés</strong> (désactivé : ils voient et modifient toujours les employés de leurs sites; un gestionnaire ne peut jamais supprimer un employé). Appuyez sur <strong>Enregistrer</strong>. Seuls le propriétaire et les coadministrateurs peuvent les changer, et ils gardent toujours un accès complet. Les tablettes configurées avec le lien kiosque continuent de fonctionner pour vos employés.','faq.q37':'Puis-je limiter ce que mes gestionnaires peuvent faire?','faq.a37':'Oui. Un gestionnaire voit seulement les sites que vous lui assignez. Dans <strong>Paramètres → Gestionnaires et alertes</strong>, vous pouvez aussi l\'empêcher d\'utiliser la page Entrée/Sortie, d\'ajouter des pointages (y compris approuver les demandes de pointage oublié), de modifier ou supprimer des pointages, et d\'ajouter ou désactiver des employés. Chaque interrupteur est séparé, et vous et vos coadministrateurs gardez toujours un accès complet.','modal.scheduleSettings':'Horaire','modal.mgrAllSites':'Les gestionnaires peuvent planifier le personnel de tous les sites','modal.mgrAllSitesDesc':'Désactivé : un gestionnaire de site ne voit et ne planifie que le personnel des sites qu\'il gère. Activé : il voit tout le monde dans l\'entreprise, pour les emplacements qui partagent leur personnel.','modal.empAvail':'Les employés peuvent indiquer leurs disponibilités','modal.empAvailDesc':'Désactivé : les employés ne voient pas la section Disponibilités. Pour un congé, ils envoient une demande que vous approuvez. Activé : ils peuvent indiquer les jours où ils ne peuvent pas travailler, sans approbation, dans le portail et l\'application.','modal.enableVisitorCheckin':'Activer le pointage visiteur',
 'modal.visitorCheckinDesc':'Ajoute un bouton Pointage visiteur sur l\'écran de pointage pour que les invités s\'inscrivent et se désinscrivent eux-mêmes',
 'modal.growthPlanBadge':'CROISSANCE+',
 'modal.growthAddonLock':'Le suivi des pauses repas, le pointage visiteur et les rappels d\'arrivée sont inclus à partir du plan Croissance.',

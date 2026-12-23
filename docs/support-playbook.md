@@ -554,16 +554,21 @@ Limits: 3 link requests an hour per address, and at most 5 billing emails a day 
 - Escalate to the owner of PunchClock if a payment went through but the account is still on hold after 15 minutes.
 - Help centre and FAQ entry: faq.q39 / faq.a39 (English and French).
 
-## What managers can do with punches (owner switches, since 2026-12-16)
+## What managers can do (owner switches, since 2026-12-16)
 
-Settings > **Managers and alerts** > "What managers can do" (owner and co-admins only), three switches, all on by
-default: **Managers can use Clock In/Out**, **Managers can add punches**, **Managers can edit or delete punches**.
+Settings > **Managers and alerts** > "What managers can do" (owner and co-admins only), four switches, all on by
+default: **Managers can use Clock In/Out**, **Managers can add punches**, **Managers can edit or delete punches**, and since
+2026-12-23 **Managers can add or deactivate employees**.
 
 - Clock In/Out off: managers do not see the Clock In/Out page on the website, nor kiosk mode in the Admin app.
   Tablets set up with the kiosk link or the app's kiosk mode keep working; employees clock in as usual.
 - Add punches off: no + Add Punch (website), no Add punch or "clock in/out now" (app), and no approving missed punch
   requests (approving adds a punch). Managers can still deny a request.
 - Edit off: managers see the punches at their sites but cannot change, move or delete one.
+- Add or deactivate employees off: no + Add Employee and no Deactivate or Activate for managers. They still see and edit the
+  employees at their own sites (name, PIN, email, phone access). Deleting an employee is never open to managers.
+- "Can managers be stopped from turning a device into a kiosk?": yes, that is the **Clock In/Out** switch. For the site's
+  kiosk link, also turn on "Only approved tablets can clock people in" (Sites, Kiosk Shortcut).
 - The server refuses a switched-off action, so an old page or an old app version only shows an error. Owners and
   co-admins are never limited. Managers cannot change these switches.
 - "Can I stop my managers from clocking people in / adding punches?": yes, send them that path. Before 2026-12-16

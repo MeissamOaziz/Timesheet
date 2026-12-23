@@ -14,7 +14,7 @@ const check = (name, ok, got) => { if (ok) passed++; else { failed++; console.lo
 // ── secure-db: the rule itself ───────────────────────────────────────────────────────────────────
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mgr-switch-')), out = path.join(dir, 'h.ts');
 globalThis.fetch = async () => new Response('[]', { status: 200 });
-fs.writeFileSync(out, "globalThis.Deno={env:{get:(k)=>({SUPABASE_URL:'https://fake.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'svc-key'}[k])},serve:(h)=>{globalThis.__H=h;}};\n" + ts.replace(/^import .*$/gm, ''));
+fs.writeFileSync(out, "globalThis.Deno={env:{get:(k)=>({SUPABASE_URL:'https://fake.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'svc-key'}[k])},serve:(h)=>{globalThis.__H=h;}};\n" + ts.replace(/^import .*$/gm, '') + '\nexport { roleViolation as __roleViolation };\n');
 const m = await import(pathToFileURL(out).href);
 const { isLivePunchRow, punchSwitchRefusal } = m;
 check('secure-db exports the rule', typeof isLivePunchRow === 'function' && typeof punchSwitchRefusal === 'function');
@@ -81,6 +81,60 @@ for (const k of ['modal.mgrClock', 'modal.mgrAdd', 'modal.mgrEdit', 'mgr.clockOf
   check(`website: ${k} in English and French`, (html.match(new RegExp(`'${k.replace('.', '\\.')}':'`, 'g')) || []).length === 2);
 check('website: Clock In/Out hidden from a manager whose owner turned it off', /body\.mgr-no-clock \[data-nav="punch"\]\{display:none !important;\}/.test(html)
   && /classList\.toggle\('mgr-no-clock'/.test(html) && /if\(page==='punch'&&isLoggedIn\(\)&&!mgrCan\('clock'\)\)/.test(html));
+
+// ── "Managers can add or deactivate employees" (managers_can_manage_staff, 2026-12-23) ────────────
+// The real request handler, against a fake database: every request is what a hand-made call could send.
+{
+  const U = n => `00000000-0000-4000-8000-0000000000${n}`;
+  const OWN = U('01'), MGR = U('02'), C1 = U('0c'), C2 = U('0d'), S1 = U('51'), S2 = U('52'), E1 = U('e1'), E2 = U('e2'), EX = U('e9');
+  let switchOff = true, broken = false, writes = [];
+  const emps = [{ id: E1, company_id: C1, site_id: S1, active: true }, { id: E2, company_id: C1, site_id: S1, active: false }, { id: EX, company_id: C2, site_id: S2, active: true }];
+  const inList = (q, k) => { const v = q.getAll(k).map(x => x.startsWith('eq.') ? [x.slice(3)] : x.startsWith('in.(') ? x.slice(4, -1).split(',') : null).filter(Boolean); return row => v.every(l => l.includes(String(row[k]))); };
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(String(url)), method = (init.method || 'GET').toUpperCase(), q = u.searchParams, tbl = u.pathname.split('/').pop();
+    const J = (x, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { 'Content-Type': 'application/json' } });
+    if (tbl === 'employees' && method !== 'GET') { writes.push([method, init.body && JSON.parse(init.body)]); return J([{ id: E1 }]); }
+    if (tbl === 'employees') return J(emps.filter(inList(q, 'id')).filter(inList(q, 'company_id')));
+    if (tbl === 'companies' && q.get('managers_can_manage_staff') === 'eq.false') return broken ? J({}, 500) : J(switchOff ? [{ id: C1 }] : []);
+    if (tbl === 'companies') return J([{ id: C1, admin_id: OWN }, { id: C2, admin_id: OWN }].filter(inList(q, 'id')));
+    if (tbl === 'sites') return J([{ id: S1, company_id: C1 }, { id: S2, company_id: C2 }].filter(inList(q, 'id')).filter(inList(q, 'company_id')));
+    if (tbl === 'manager_sites') return J([{ site_id: S1 }, { site_id: S2 }]);
+    return J([]);
+  };
+  const run = m.__roleViolation, who = role => ({ adminId: role === 'manager' ? MGR : OWN, primaryAdminId: OWN, role });
+  check('secure-db: roleViolation reachable from the test', typeof run === 'function');
+  if (run) {
+    const mgr = (method, body, filter = '') => run('employees', method, body, filter, who('manager'));
+    const NEW = { name: 'N', company_id: C1, site_id: S1, active: true };
+    const isOff = r => /adding and deactivating/.test(r || '');
+    check('staff off: a manager cannot add an employee', isOff(await mgr('POST', NEW)));
+    check('staff off: nor an inactive one', isOff(await mgr('POST', { ...NEW, active: false })));
+    check('staff off: nor inside a list of rows', isOff(await mgr('POST', [{ ...NEW, company_id: C2, site_id: S2 }, NEW])));
+    check('staff off: nor with no company named', isOff(await mgr('POST', { name: 'N', site_id: S1 })));
+    check('staff off: nor by naming the other company with this site', isOff(await mgr('POST', { ...NEW, company_id: C2 })));
+    check('staff off: nor deactivate one', isOff(await mgr('PATCH', { active: false }, `id=eq.${E1}`)));
+    check('staff off: nor reactivate one', isOff(await mgr('PATCH', { active: true }, `id=eq.${E2}`)));
+    check('staff off: nor hide it in an ordinary edit', isOff(await mgr('PATCH', { name: 'X', active: null }, `id=eq.${E1}`)));
+    check('staff off: nor several at once', isOff(await mgr('PATCH', { active: false }, `id=in.(${E1},${E2})`)));
+    check('staff off: an ordinary edit still passes', await mgr('PATCH', { name: 'X' }, `id=eq.${E1}`) === null);
+    check('staff off: an edit that repeats the same active value passes', await mgr('PATCH', { name: 'X', active: true }, `id=eq.${E1}`) === null);
+    check('staff off in one company: the other company is not affected', await mgr('POST', { ...NEW, company_id: C2, site_id: S2 }) === null && await mgr('PATCH', { active: false }, `id=eq.${EX}`) === null);
+    check('staff off: owner and co-admin are not affected', await run('employees', 'POST', NEW, '', who('admin')) === null && await run('employees', 'PATCH', { active: false }, `id=eq.${E1}`, who('admin')) === null);
+    check('a manager can never delete an employee', /cannot delete/.test(await mgr('DELETE', null, `id=eq.${E1}`) || ''));
+    check('a manager cannot flip the switch', /Forbidden/.test(await run('companies', 'PATCH', { managers_can_manage_staff: true }, `id=eq.${C1}`, who('manager')) || ''));
+    broken = true;
+    check('switch cannot be read: refused, not allowed', /could not check/.test(await mgr('POST', NEW) || '') && /could not check/.test(await mgr('PATCH', { active: false }, `id=eq.${E1}`) || ''));
+    broken = false; switchOff = false;
+    check('staff on: adding, deactivating and reactivating pass', await mgr('POST', NEW) === null && await mgr('PATCH', { active: false }, `id=eq.${E1}`) === null && await mgr('PATCH', { active: true }, `id=eq.${E2}`) === null);
+    check('staff on: another site is still refused', /site/.test(await mgr('POST', { ...NEW, site_id: U('99') }) || ''));
+  }
+  const mig2 = fs.readFileSync(path.join(here, '../supabase/migrations/20261226_manager_staff_switch.sql'), 'utf8');
+  check('migration adds managers_can_manage_staff, on by default', /add column if not exists managers_can_manage_staff boolean not null default true/.test(mig2));
+  check('website: staff off for a manager only', mk('manager', { id: CO, managers_can_manage_staff: false }).mgrCan('staff') === false
+    && mk('manager', { id: CO }).mgrCan('staff') === true && mk('admin', { id: CO, managers_can_manage_staff: false }).mgrCan('staff') === true);
+  for (const k of ['modal.mgrStaff', 'modal.mgrStaffDesc', 'mgr.staffOff'])
+    check(`website: ${k} in English and French`, (html.match(new RegExp(`'${k.replace('.', '\\.')}':'`, 'g')) || []).length === 2);
+}
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1741,6 +1741,36 @@ async function managerPunchSwitchViolation(
   return punchSwitchRefusal(method, rows, cos, uniq);
 }
 
+// "Managers can add or deactivate employees" (companies.managers_can_manage_staff, on by default). Off: a manager's sign-in
+// may not create an employee, nor switch one off or back on. Editing the rest of the record stays allowed, and an edit that
+// sends the same `active` value back is not a change. Deleting is refused to managers whatever the switch says.
+const MGR_STAFF_OFF = 'Forbidden: the account owner has turned off adding and deactivating employees for managers';
+const MGR_STAFF_UNKNOWN = 'Forbidden: could not check what managers may do, please try again';
+async function managerStaffSwitchViolation(
+  method: string, rows: Record<string, unknown>[], filter: string, caller: Caller,
+): Promise<string | null> {
+  const activeSent = method === 'PATCH' && rows.some(r => 'active' in r);
+  if (method !== 'POST' && !activeSent) return null;
+  const cos = await restJson(`companies?admin_id=eq.${caller.primaryAdminId}&managers_can_manage_staff=eq.false&select=id&limit=500`);
+  if (cos === null) return MGR_STAFF_UNKNOWN;
+  const off = new Set<string>(cos.map((c: { id: string }) => c.id));
+  if (!off.size) return null;
+  if (method === 'POST') {
+    if (rows.some(r => typeof r.company_id !== 'string' || off.has(r.company_id))) return MGR_STAFF_OFF;
+    // The site decides too, so a row naming one company and another company's site does not get past the switch.
+    const siteIds = [...new Set(rows.map(r => r.site_id).filter((v): v is string => typeof v === 'string' && UUID_RE.test(v)))];
+    if (!siteIds.length) return null;
+    const hit = await restJson(`sites?id=in.(${siteIds.join(',')})&company_id=in.(${[...off].join(',')})&select=id&limit=1`);
+    if (hit === null) return MGR_STAFF_UNKNOWN;
+    return hit.length ? MGR_STAFF_OFF : null;
+  }
+  const targets = await restJson(`employees?${targetFilter(filter)}&company_id=in.(${[...off].join(',')})&select=id,active&limit=${MANAGER_ROW_CAP}`);
+  if (targets === null) return MGR_STAFF_UNKNOWN;
+  if (targets.length >= MANAGER_ROW_CAP) return 'Forbidden: too many records, narrow the request';
+  const changes = targets.some((t: { active: unknown }) => rows.some(r => 'active' in r && r.active !== t.active));
+  return changes ? MGR_STAFF_OFF : null;
+}
+
 // ── Manager read scope ────────────────────────────────────────────────────────────────────────
 // The write rules above keep a manager's changes on their own sites; this keeps their READS there too. Until now the
 // server handed a manager every row of the company and left the narrowing to the website and the phone app, so a
@@ -2043,7 +2073,7 @@ async function roleViolation(
         if (targets === null) return 'Forbidden';
         for (const t of targets) if (!(typeof t.site_id === 'string' && mine.has(t.site_id))) return 'Forbidden: that employee is not at one of your sites';
       }
-      return null;
+      return await managerStaffSwitchViolation(method, rows, filter, caller);
     }
     case 'punches': {
       if (!isMgr) return null;
