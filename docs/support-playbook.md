@@ -25,10 +25,25 @@ The product is **PunchClock Crew**. It was called PunchClock Pro until 2026-11-0
 - We sell software, never hardware (owner's rule, 2026-11-23). Never write a feature so that it reads as an
   object we hand over: not "clock-in tablet with PIN", "terminal included", "Tablette de pointage avec NIP" or
   "terminal de pointage inclus". Always say whose device it is: "PIN clock-in on your own tablet or computer",
-  "vous configurez votre propre tablette ou ordinateur comme kiosque de pointage avec NIP". In any price list or
-  quote, add one plain sentence: the customer uses a tablet, computer or phone they already have; we do not
+  "vous configurez votre propre tablette ou ordinateur comme kiosque de pointage avec NIP". Whenever you give
+  prices, add one plain sentence: the customer uses a tablet, computer or phone they already have; we do not
   sell, lend or supply devices. If someone asks us to send or include a tablet, say so kindly and tell them any
-  recent tablet or spare phone with a browser works.
+  old or used Android or Apple tablet or phone, or a computer, with a browser works. Never say we will supply
+  devices later.
+- Pricing, setup and support hours (owner's rules, 2026-12-23).
+  - No discounts, volume or annual. The prices are the ones on the website (the plan table below), the same for
+    every company size. Asked for a discount, a volume or annual price, a quote or a proposal, answer with the
+    public price of the plan that fits. Never promise a custom or written quote, a proposal or a follow-up on
+    pricing.
+  - No setup service and no setup, installation or onboarding fee: customers set PunchClock up themselves, on their
+    own devices.
+  - If a customer insists that a person help physically with the kiosk setup, first strongly suggest the self-serve
+    path with exact steps: Sites, Kiosk Shortcut, "Copy link" (or the QR code), open it on the device; or the Admin
+    app (www.punchclock.ca/app/admin), More, "Use this device as a kiosk"; and email support to walk them through
+    it. Only if they still insist, a person on site can be offered at $175/h (no date or person promised; the owner
+    arranges it).
+  - Support is always available by email and generally answers within 1 hour ("generally", never a guarantee). An
+    open question still gets the "within 24 hours" acknowledgement.
 - Phone calls (owner's rule, 2026-11-16). Never refuse a call, and never write that we prefer email, that we
   reply by email only, or anything else about how we would rather be contacted. Still answer the question
   as fully as possible by email in the same reply: the call comes on top of the answer, never instead of it.
