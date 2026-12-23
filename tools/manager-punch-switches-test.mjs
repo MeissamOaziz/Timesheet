@@ -14,7 +14,7 @@ const check = (name, ok, got) => { if (ok) passed++; else { failed++; console.lo
 // ── secure-db: the rule itself ───────────────────────────────────────────────────────────────────
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mgr-switch-')), out = path.join(dir, 'h.ts');
 globalThis.fetch = async () => new Response('[]', { status: 200 });
-fs.writeFileSync(out, "globalThis.Deno={env:{get:(k)=>({SUPABASE_URL:'https://fake.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'svc-key'}[k])},serve:(h)=>{globalThis.__H=h;}};\n" + ts.replace(/^import .*$/gm, '') + '\nexport { roleViolation as __roleViolation };\n');
+fs.writeFileSync(out, "globalThis.Deno={env:{get:(k)=>({SUPABASE_URL:'https://fake.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'svc-key'}[k])},serve:(h)=>{globalThis.__H=h;}};\n" + ts.replace(/^import .*$/gm, '') + '\nexport { roleViolation as __roleViolation, hasWriteOption as __hasWriteOption };\n');
 const m = await import(pathToFileURL(out).href);
 const { isLivePunchRow, punchSwitchRefusal } = m;
 check('secure-db exports the rule', typeof isLivePunchRow === 'function' && typeof punchSwitchRefusal === 'function');
@@ -110,8 +110,8 @@ check('website: Clock In/Out hidden from a manager whose owner turned it off', /
     check('staff off: a manager cannot add an employee', isOff(await mgr('POST', NEW)));
     check('staff off: nor an inactive one', isOff(await mgr('POST', { ...NEW, active: false })));
     check('staff off: nor inside a list of rows', isOff(await mgr('POST', [{ ...NEW, company_id: C2, site_id: S2 }, NEW])));
-    check('staff off: nor with no company named', isOff(await mgr('POST', { name: 'N', site_id: S1 })));
-    check('staff off: nor by naming the other company with this site', isOff(await mgr('POST', { ...NEW, company_id: C2 })));
+    check('staff off: nor with no company named', /another company/.test(await mgr('POST', { name: 'N', site_id: S1 })));
+    check('staff off: nor by naming the other company with this site', /another company/.test(await mgr('POST', { ...NEW, company_id: C2 })));
     check('staff off: nor deactivate one', isOff(await mgr('PATCH', { active: false }, `id=eq.${E1}`)));
     check('staff off: nor reactivate one', isOff(await mgr('PATCH', { active: true }, `id=eq.${E2}`)));
     check('staff off: nor hide it in an ordinary edit', isOff(await mgr('PATCH', { name: 'X', active: null }, `id=eq.${E1}`)));
@@ -122,6 +122,16 @@ check('website: Clock In/Out hidden from a manager whose owner turned it off', /
     check('staff off: owner and co-admin are not affected', await run('employees', 'POST', NEW, '', who('admin')) === null && await run('employees', 'PATCH', { active: false }, `id=eq.${E1}`, who('admin')) === null);
     check('a manager can never delete an employee', /cannot delete/.test(await mgr('DELETE', null, `id=eq.${E1}`) || ''));
     check('a manager cannot flip the switch', /Forbidden/.test(await run('companies', 'PATCH', { managers_can_manage_staff: true }, `id=eq.${C1}`, who('manager')) || ''));
+    // Ways round it found by the security review
+    const moved = r => /another company/.test(r || '');
+    check('a manager cannot detach an employee from the company', moved(await mgr('PATCH', { company_id: null }, `id=eq.${E1}`)));
+    check('nor move one to another company, where the switch is on', moved(await mgr('PATCH', { company_id: C2 }, `id=eq.${E1}`)));
+    check("nor add one in a company with another company's site", moved(await mgr('POST', { ...NEW, company_id: C2, site_id: S1 })));
+    check("nor move one to another company's site", moved(await mgr('PATCH', { site_id: S1 }, `id=eq.${EX}`)));
+    check('an edit that repeats the same site passes', await mgr('PATCH', { name: 'X', site_id: S1 }, `id=eq.${E1}`) === null);
+    const opt = m.__hasWriteOption;
+    check('write options are recognised, encoded too', ['id=eq.1&columns=active', 'id=eq.1&%63olumns=active', 'columns=site_id&id=eq.1', 'on_conflict=id', '%6Fn_conflict=id'].every(opt));
+    check('ordinary filters are not', ['', 'id=eq.1', 'name=eq.columns', 'id=eq.1&select=id,name&order=name.asc'].every(f => !opt(f)));
     broken = true;
     check('switch cannot be read: refused, not allowed', /could not check/.test(await mgr('POST', NEW) || '') && /could not check/.test(await mgr('PATCH', { active: false }, `id=eq.${E1}`) || ''));
     broken = false; switchOff = false;

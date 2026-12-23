@@ -306,6 +306,7 @@ function makeFetch() {
       const ids = (p.q.get('id') || '').replace(/^eq\./, '').replace(/^in\.\(|\)$/g, '').split(','); // id=eq.x (one row) or id=in.(x,y)
       return j(ids.filter(id => siteCompanyOf[id]).map(id => ({ id, company_id: siteCompanyOf[id] })));
     }
+    if (t === 'companies' && method === 'GET' && p.q.has('managers_can_manage_staff')) return j([]);   // on everywhere: today's behaviour (the switch itself: tools/manager-punch-switches-test.mjs)
     if (t === 'companies' && method === 'GET' && p.q.has('managers_see_all_sites')) return j(eq('admin_id') === 'f1' ? [{ id: 'cF' }] : []);
     // ---- plan limits (added 2026-11-05): the owner's plan, company names, and how many are already there ----
     if (t === 'admins' && method === 'GET' && p.q.get('select') === 'plan,extra_seats') return j([{ plan: planOf[eq('id')] || 'free', extra_seats: eq('id') === 'l2' ? 2 : 0 }]);
@@ -1160,6 +1161,12 @@ const cases = [
   R('roles', 'manager edits an employee at their site', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { name: 'A', active: false }, ...mgr }, r => r.status === 200),
   R('roles', 'manager cannot edit an employee at another site', { table: 'employees', method: 'PATCH', filter: 'id=eq.e2', body: { name: 'B' }, ...mgr }, r => r.status === 403),
   R('roles', 'manager cannot move an employee to another site', { table: 'employees', method: 'PATCH', filter: 'id=eq.e1', body: { site_id: 's2' }, ...mgr }, r => r.status === 403),
+  // Security review 2026-12-23: ways to make an employee vanish, or to write a column the body does not show.
+  ...[['detached from the company', 'id=eq.e1', { company_id: null }], ['moved to another company', 'id=eq.e1', { company_id: 'c9' }]].map(([n, filter, body]) =>
+    R('emp-detach', `manager: an employee ${n} is refused`, { table: 'employees', method: 'PATCH', filter, body, ...mgr }, r => r.status === 403 && !r.calls.some(c => /^PATCH \/rest\/v1\/employees/.test(c)))),
+  ...['id=eq.e1&columns=active', 'id=eq.e1&%63olumns=active', 'columns=company_id&id=eq.e1'].map(filter =>
+    R('write-options', `manager: ${filter} is refused`, { table: 'employees', method: 'PATCH', filter, body: { name: 'A' }, ...mgr }, r => r.status === 400 && !r.calls.some(c => /^PATCH \/rest\/v1\/employees/.test(c)))),
+  R('write-options', 'owner: columns= cannot clear their own trial date', { table: 'admins', method: 'PATCH', filter: 'id=eq.a1&columns=scheduling_trial_ends_at', body: { name: 'A' }, ...own }, r => r.status === 400 && !r.calls.some(c => /^PATCH \/rest\/v1\/admins/.test(c))),
   R('roles', 'manager adds an employee at their site', { table: 'employees', method: 'POST', body: { name: 'N', company_id: 'c1', site_id: 's1' }, ...mgr }, r => r.status === 201),
   R('roles', 'manager cannot add an employee at another site', { table: 'employees', method: 'POST', body: { name: 'N', company_id: 'c1', site_id: 's2' }, ...mgr }, r => r.status === 403),
   R('roles', 'manager cannot add an employee with no site', { table: 'employees', method: 'POST', body: { name: 'N', company_id: 'c1' }, ...mgr }, r => r.status === 403),

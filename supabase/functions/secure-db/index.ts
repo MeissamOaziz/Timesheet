@@ -1973,6 +1973,21 @@ async function planLimitViolation(
   return null;
 }
 
+// Is each site a site of the company beside it? An unanswered lookup reads as "no".
+async function sitesMatchCompanies(pairs: { site: string; co: unknown }[]): Promise<boolean> {
+  if (!pairs.length) return true;
+  const ids = [...new Set(pairs.map(p => p.site))];
+  const found = await restJson(`sites?id=in.(${ids.join(',')})&select=id,company_id&limit=${ids.length}`);
+  if (found === null) return false;
+  const coOf = new Map(found.map((s: { id: string; company_id: string }) => [s.id, s.company_id]));
+  return pairs.every(p => typeof p.co === 'string' && coOf.get(p.site) === p.co);
+}
+// PostgREST's `columns=` picks which columns a write touches and empties the ones the body leaves out, so every rule that
+// reads the body's keys could be passed by. Neither it nor `on_conflict=` is sent by any page or app.
+function hasWriteOption(filter: string): boolean {
+  return filter.split('&').some(p => /^(columns|on_conflict)$/i.test(safeDecode(p.split('=')[0].replace(/\+/g, ' ')).trim()));
+}
+
 // Returns a refusal message, or null when the caller's role may make this write.
 async function roleViolation(
   table: string, method: string, body: unknown, filter: string, caller: Caller,
@@ -2063,15 +2078,24 @@ async function roleViolation(
       // Pay rules (fixed paid time per shift) are set by the owner or a co-admin only.
       if (rows.some(r => 'fixed_paid_minutes' in r || 'fixed_paid_from' in r)) return 'Forbidden: managers cannot change pay rules';
       if (rows.some(r => 'main_site_phone_ok' in r)) return 'Forbidden: only the owner or a co-admin can change where someone works';
+      // An employee without a company, or moved to another one, leaves everyone's lists: that is a delete, or a way round
+      // the staff switch of one company through another. No page or app sends it for a manager (security review, 2026-12-23).
+      if (method === 'PATCH' && rows.some(r => 'company_id' in r)) return 'Forbidden: managers cannot move an employee to another company';
       const mine = await managerSiteSet(caller.adminId);
       for (const r of rows) {
         if (method === 'POST' && r.site_id === undefined) return 'Forbidden: choose one of your sites';
         if (r.site_id !== undefined && !(typeof r.site_id === 'string' && mine.has(r.site_id))) return 'Forbidden: that site is not assigned to you';
       }
       if (method === 'PATCH') {
-        const targets = await restJson(`employees?${targetFilter(filter)}&select=id,site_id&limit=1000`);
+        const targets = await restJson(`employees?${targetFilter(filter)}&select=id,site_id,company_id&limit=${MANAGER_ROW_CAP}`);
         if (targets === null) return 'Forbidden';
+        if (targets.length >= MANAGER_ROW_CAP) return 'Forbidden: too many records, narrow the request';
         for (const t of targets) if (!(typeof t.site_id === 'string' && mine.has(t.site_id))) return 'Forbidden: that employee is not at one of your sites';
+        const moves = rows.filter(r => typeof r.site_id === 'string')
+          .flatMap(r => targets.filter((t: { site_id: unknown }) => t.site_id !== r.site_id).map((t: { company_id: unknown }) => ({ site: r.site_id as string, co: t.company_id })));
+        if (!(await sitesMatchCompanies(moves))) return 'Forbidden: that site belongs to another company';
+      } else if (!(await sitesMatchCompanies(rows.map(r => ({ site: r.site_id as string, co: r.company_id }))))) {
+        return 'Forbidden: that site belongs to another company';
       }
       return await managerStaffSwitchViolation(method, rows, filter, caller);
     }
@@ -3746,6 +3770,10 @@ Deno.serve(async (req: Request) => {
 
   // ── Role rules and shape checks for writes (see roleViolation) ───────────────
   if (authedAdminId && (method === 'POST' || method === 'PATCH' || method === 'DELETE')) {
+    if (hasWriteOption(filter)) {
+      logAudit(authedAdminId, 'role_write_blocked', table, method, 'write option in the filter');
+      return errResp('Invalid filter', 400);
+    }
     if (caller && caller.role !== 'super_admin') {
       const denied = await roleViolation(table, method, body, filter, caller);
       if (denied) {
