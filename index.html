@@ -132,7 +132,8 @@ if (window.top !== window.self) {
     "Jeton d'appareil / Device token security",
     "Suivi des pauses repas / Lunch break tracking (plan Croissance et plus / Growth plan and above)",
     "Pointage visiteur / Visitor check-in (plan Croissance et plus / Growth plan and above)",
-    "Temps payé fixe par quart (p. ex. tournées de livraison) / Fixed paid time per shift, e.g. delivery runs (plan Croissance et plus / Growth plan and above)"
+    "Temps payé fixe par quart (p. ex. tournées de livraison) / Fixed paid time per shift, e.g. delivery runs (plan Croissance et plus / Growth plan and above)",
+    "Employés qui travaillent à plus d'un site / Employees who work at more than one site (plan Croissance et plus / Growth plan and above)"
   ]
 }
 </script>
@@ -1960,6 +1961,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li class="dim" data-i18n="land.f.free10">Lunch break tracking (Growth+)</li>
           <li class="dim" data-i18n="land.f.free11">Visitor check-in (Growth+)</li>
           <li class="dim" data-i18n="land.f.free18">Fixed paid time per shift (Growth+)</li>
+          <li class="dim" data-i18n="land.f.free19">Employees who work at more than one site (Growth+)</li>
         </ul>
         <button class="price-cta ghost" onclick="hideLanding();navigate('register')" data-i18n="land.getStartedFree">Get started free</button>
       </div>
@@ -1988,6 +1990,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li class="dim" data-i18n="land.f.start9">Lunch break tracking (Growth+)</li>
           <li class="dim" data-i18n="land.f.start10">Visitor check-in (Growth+)</li>
           <li class="dim" data-i18n="land.f.start17">Fixed paid time per shift (Growth+)</li>
+          <li class="dim" data-i18n="land.f.free19">Employees who work at more than one site (Growth+)</li>
         </ul>
         <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
       </div>
@@ -2008,6 +2011,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
           <li data-i18n="land.f.grow7">Lunch break tracking</li>
           <li data-i18n="land.f.grow8">Visitor check-in</li>
           <li data-i18n="land.f.grow9">Fixed paid time per shift (e.g. 1:00 per delivery run)</li>
+          <li data-i18n="land.f.grow10">Employees who work at more than one site: one PIN, one timesheet</li>
         </ul>
         <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
       </div>
@@ -4282,7 +4286,9 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     <div class="form-group" id="empExtraSitesRow" style="display:none">
       <label><span data-i18n="emp.alsoWorks">Also works at</span> <span style="color:var(--text3);font-weight:400" data-i18n="labels.optional">(optional)</span></label>
       <div id="empExtraSites" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div style="font-size:11px;color:var(--text3);margin-top:5px" data-i18n="emp.alsoWorksHint">The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.</div>
+      <div id="empSitesHint" style="font-size:11px;color:var(--text3);margin-top:5px" data-i18n="emp.alsoWorksHint">The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.</div>
+      <div id="empSitesPreview" style="display:none;font-size:11px;color:var(--text3);margin-top:5px"></div>
+      <div id="empSitesLock" style="display:none;font-size:11.5px;color:var(--text3)"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span id="empSitesLockText"></span></div>
     </div>
     <div class="form-group">
       <label><span data-i18n="emp.pin">4-Digit PIN</span> <span style="color:var(--text3);font-weight:400" data-i18n="emp.pinRequired">(required)</span></label>
@@ -6239,6 +6245,12 @@ function featureEntitled(kind, co) {
   if (rank >= 1) return true;
   return Date.now() < paidPreviewEndsAt();
 }
+// "Also works at": Growth and up, every new account's first 14 days (whatever its plan), or an exception the owner of
+// PunchClock Crew gave this account (then from Starter). public.company_has_multi_site is the same rule: change both together.
+function multiSiteEntitled() {
+  return featureEntitled('growth') || Date.now() < paidPreviewEndsAt()
+    || (featureEntitledByPlan() && C.companies.some(c => c.multi_site_included === true));
+}
 // Only a Free account that is inside its preview (the end date is known and still ahead).
 function inPaidPreview() {
   const end = paidPreviewEndsAt();
@@ -6567,9 +6579,9 @@ async function _mintSessionToken(email,pass){
 // ═══════════════════════════════════════════════════
 let C={companies:[],sites:[],employees:[],punches:[]};
 // People who work at more than one site. e.site_id is the main site; C.empSites holds the others, by employee id
-// ([{site_id, phone_ok}]). Part of the paid features: without them the extra sites do not count (the server says the same).
+// ([{site_id, phone_ok}]). Growth and up (multiSiteEntitled): without it the extra sites do not count (the server says the same).
 // A clock-in tablet never fills this in: it receives everyone it should list with its own site as site_id.
-function extraSitesOf(e){ const x=(e&&C.empSites&&C.empSites[e.id])||[]; return x.length&&featureEntitled('paid')?x:[]; }
+function extraSitesOf(e){ const x=(e&&C.empSites&&C.empSites[e.id])||[]; return x.length&&multiSiteEntitled()?x:[]; }
 function worksAtSite(e,siteId){ return !!e&&!!siteId&&(e.site_id===siteId||extraSitesOf(e).some(x=>x.site_id===siteId)); }
 // A manager's people: main site or another site of theirs. Editing someone stays with the main site's manager.
 function empAtMySites(e){ return managerSiteIds===null||managerSiteIds.some(id=>worksAtSite(e,id)); }
@@ -14806,12 +14818,22 @@ function setEmpSites(e){
   _renderEmpSites();
 }
 function _empSitesCompany(){ return (C.employees.find(e=>e.id===document.getElementById('editEmpUid').value)||{}).company_id||Ctx.get()?.co?.id; }
-function _empSitesCanEdit(){ const s=Sess.get(); return !!s&&s.role!=='manager'&&featureEntitled('paid'); }
+function _empSitesOwner(){ const s=Sess.get(); return !!s&&s.role!=='manager'; }
+function _empSitesCanEdit(){ return _empSitesOwner()&&multiSiteEntitled(); }
 function _renderEmpSites(){
   const row=document.getElementById('empExtraSitesRow'); if(!row) return;
   const coId=_empSitesCompany(), main=document.getElementById('empSiteSelect').value;
   const others=C.sites.filter(s=>s.company_id===coId&&s.id!==main);
-  row.style.display=(_empSitesCanEdit()&&main&&others.length)?'':'none';
+  const can=_empSitesCanEdit();
+  row.style.display=(_empSitesOwner()&&main&&others.length)?'':'none';
+  // Without the plan the row stays, locked: the sites are not listed, only what would unlock them.
+  document.getElementById('empExtraSites').style.display=document.getElementById('empSitesHint').style.display=can?'':'none';
+  document.getElementById('empSitesLock').style.display=can?'none':'';
+  const given=C.companies.some(c=>c.multi_site_included===true), lasting=featureEntitled('growth')||(given&&featureEntitledByPlan()), until=paidPreviewEndText();
+  const plan=given?(t('emp.alsoFromStarter')||'For your account, it is included from the Starter plan.'):(t('emp.alsoFromGrowth')||'It is part of the Growth plan and above.');
+  const pv=document.getElementById('empSitesPreview'); pv.style.display=can&&!lasting&&until?'':'none';
+  pv.textContent=(t('emp.alsoPreview')||'Working at more than one site is included until {date} with your new account.').replace('{date}',until)+' '+plan;
+  document.getElementById('empSitesLockText').textContent=(t('emp.alsoLock')||'Your plan does not include working at more than one site.')+' '+plan;
   const box=(id,name,on,fn,sub)=>`<label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;margin:0">
       <input type="checkbox" value="${esc(id)}"${on?' checked':''} onchange="${fn}(this.value,this.checked)" style="width:auto;accent-color:var(--accent)">
       <span style="font-size:13px;color:var(--text);font-weight:400;text-transform:none;letter-spacing:0">${esc(name)}</span>${sub?`<span style="font-size:11px;color:var(--text3);margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0">${esc(sub)}</span>`:''}</label>`;
@@ -14819,7 +14841,7 @@ function _renderEmpSites(){
   const extras=others.filter(s=>_empSites.has(s.id));
   const prow=document.getElementById('empPhoneSitesRow');
   const remoteOn=document.getElementById('empRemotePunchThumb').style.left==='20px'&&document.getElementById('empRemotePunchRow').style.display!=='none';
-  prow.style.display=(row.style.display===''&&extras.length&&remoteOn)?'':'none';
+  prow.style.display=(can&&row.style.display===''&&extras.length&&remoteOn)?'':'none';
   const mainSite=C.sites.find(s=>s.id===main);
   document.getElementById('empPhoneSites').innerHTML=(mainSite?box(main,mainSite.name,_empMainPhone,'toggleEmpPhoneSite',t('emp.mainSite')):'')
     +extras.map(s=>box(s.id,s.name,_empSites.get(s.id),'toggleEmpPhoneSite')).join('');
@@ -22264,7 +22286,7 @@ en:{
 'emp.photo':'Photo','emp.fullName':'Full Name','emp.fullNamePlaceholder':'John Smith',
 'emp.department':'Department','emp.departmentPlaceholder':'Engineering...',
 'emp.employeeId':'Employee ID','emp.site':'Site',
-'emp.alsoWorks':'Also works at','emp.alsoWorksHint':'The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.','emp.alsoShort':'also at','emp.mainSite':'main site','emp.phoneSites':'Phone clock-in allowed at','emp.phoneSitesHint':'At a site that is not ticked, this employee clocks in on the tablet only.','emp.phoneNowhere':'Tick at least one site for phone clock-in, or turn off Remote Clock-In.','emp.sitesNotSaved':'The employee is saved, but not the sites they also work at:','reports.sharedHint':'People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift, and filter by site.','msg.deleteSiteShared':'{n} employee(s) who also work at another site are kept there; only their punches at this site are deleted.',
+'emp.alsoWorks':'Also works at','emp.alsoLock':'Your plan does not include working at more than one site.','emp.alsoPreview':'Working at more than one site is included until {date} with your new account.','emp.alsoFromGrowth':'It is part of the Growth plan and above.','emp.alsoFromStarter':'For your account, it is included from the Starter plan.','emp.alsoWorksHint':'The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.','emp.alsoShort':'also at','emp.mainSite':'main site','emp.phoneSites':'Phone clock-in allowed at','emp.phoneSitesHint':'At a site that is not ticked, this employee clocks in on the tablet only.','emp.phoneNowhere':'Tick at least one site for phone clock-in, or turn off Remote Clock-In.','emp.sitesNotSaved':'The employee is saved, but not the sites they also work at:','reports.sharedHint':'People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift, and filter by site.','msg.deleteSiteShared':'{n} employee(s) who also work at another site are kept there; only their punches at this site are deleted.',
 'emp.pin':'4-Digit PIN','emp.pinRequired':'(required)','emp.random':'Random',
 'emp.pinHint':'Exactly 4 digits. Share only with the employee.',
 'emp.emailToggleTitle':'Enable email (for automated reports)',
@@ -22510,7 +22532,7 @@ en:{
 'land.f.free6':'Automated email reports','land.f.free7':'Overtime tracking','land.f.free9':'Excel & CSV export',
 'land.f.free10':'Lunch break tracking (Growth+)','land.f.free11':'Visitor check-in (Growth+)',
 'land.f.start9':'Lunch break tracking (Growth+)','land.f.start10':'Visitor check-in (Growth+)',
-'land.f.grow7':'Lunch break tracking','land.f.grow8':'Visitor check-in','land.f.grow9':'Fixed paid time per shift (e.g. 1:00 per delivery run)','land.f.start17':'Fixed paid time per shift (Growth+)','land.f.free18':'Fixed paid time per shift (Growth+)',
+'land.f.grow7':'Lunch break tracking','land.f.grow8':'Visitor check-in','land.f.grow9':'Fixed paid time per shift (e.g. 1:00 per delivery run)','land.f.grow10':'Employees who work at more than one site: one PIN, one timesheet','land.f.free19':'Employees who work at more than one site (Growth+)','land.f.start17':'Fixed paid time per shift (Growth+)','land.f.free18':'Fixed paid time per shift (Growth+)',
 'land.f.start1':'1 company, 2 sites, 2 admins','land.f.start2':'Up to 25 employees','land.f.start3':'All Free features',
 'land.f.start4':'Automated email reports (employees + payroll summary)','land.f.start5':'Overtime tracking',
 'land.f.start6':'Excel, CSV & PDF export',
@@ -22730,7 +22752,7 @@ en:{
 'faq.q30':'Is there a referral offer?','faq.a30':'Yes, for new accounts created from 1 to 31 December 2026. Sign up with the referral code of a business that already uses PunchClock Crew and you get 10% off your first paid month. The business that referred you gets a $19.49 credit, the price of one month of Starter: $9.75 when you pay your first month and $9.74 when you pay your second. The credit comes off their next invoice automatically, for up to 10 referred businesses. Every account has its own code in the profile menu, under "Refer a business". Conditions are in the Terms of Service.',
 'faq.q1':'Do employees need smartphones or apps to clock in?',
 'faq.a1':'No. Employees clock in using a 4-digit PIN on any shared device — a tablet, desktop, or laptop. No app download or personal device required. PunchClock Crew is software: you use a tablet, computer or phone you already have. We do not sell or supply devices.',
-'faq.q40':'Can one employee work at two locations?','faq.a40':'Yes, on <strong>every paid plan</strong> (Starter and above; new accounts can try it with 2 sites during their 14-day preview). In <strong>Admin → Employees</strong>, open the employee and tick the other location under <strong>Also works at</strong>. The tablet at each location then lists them, with the same PIN, and their hours from both places are added together in one timesheet. If they may also clock in from their phone, you choose at which locations. They count as one employee in your plan.','help.twoTitle':'Let an employee work at two sites or more','help.twoDesc':'For people who work at more than one of your sites, with <strong>one PIN</strong> and one timesheet. Included on <strong>every paid plan</strong> (Starter and above) and during the 14-day preview of a new account.<ul><li><strong>Set it up:</strong> open <strong>Employees</strong>, press <em>Edit</em> on the person and keep their main site under <em>Site</em>. Under <strong>Also works at</strong>, tick the other site, then press Save.</li><li><strong>On the tablets:</strong> the tablet of each of those sites lists the person. They use the same PIN everywhere, and can clock in at one site and clock out at the other.</li><li><strong>On their phone:</strong> in the same window, turn on the email option, add their email and turn on <strong>Remote Clock-In</strong> (phone clock-in must be on for your company). A list called <strong>Phone clock-in allowed at</strong> then appears: tick the sites where they may use their phone. At a site you leave unticked, they clock in on the tablet only.</li><li><strong>Hours and reports:</strong> the person counts as one employee in your plan. Reports show them under their main site, with the hours of every site added together. To see one site only, open <strong>Activity</strong>, choose <em>By shift</em> and filter by site.</li><li><strong>Managers:</strong> the manager of the second site sees the person and their punches. Only the manager of the main site, you and your co-admins can edit the person.</li></ul>Only the owner and co-admins can choose the sites.',
+'faq.q40':'Can one employee work at two locations?','faq.a40':'Yes, on the <strong>Growth plan and above</strong>. New accounts can try it with 2 sites during their first 14 days. In <strong>Admin → Employees</strong>, open the employee and tick the other location under <strong>Also works at</strong>. The tablet at each location then lists them, with the same PIN, and their hours from both places are added together in one timesheet. If they may also clock in from their phone, you choose at which locations. They count as one employee in your plan.','help.twoTitle':'Let an employee work at two sites or more','help.twoDesc':'For people who work at more than one of your sites, with <strong>one PIN</strong> and one timesheet. Included on the <strong>Growth plan and above</strong>, and during the first 14 days of a new account.<ul><li><strong>Set it up:</strong> open <strong>Employees</strong>, press <em>Edit</em> on the person and keep their main site under <em>Site</em>. Under <strong>Also works at</strong>, tick the other site, then press Save.</li><li><strong>On the tablets:</strong> the tablet of each of those sites lists the person. They use the same PIN everywhere, and can clock in at one site and clock out at the other.</li><li><strong>On their phone:</strong> in the same window, turn on the email option, add their email and turn on <strong>Remote Clock-In</strong> (phone clock-in must be on for your company). A list called <strong>Phone clock-in allowed at</strong> then appears: tick the sites where they may use their phone. At a site you leave unticked, they clock in on the tablet only.</li><li><strong>Hours and reports:</strong> the person counts as one employee in your plan. Reports show them under their main site, with the hours of every site added together. To see one site only, open <strong>Activity</strong>, choose <em>By shift</em> and filter by site.</li><li><strong>Managers:</strong> the manager of the second site sees the person and their punches. Only the manager of the main site, you and your co-admins can edit the person.</li></ul>Only the owner and co-admins can choose the sites.',
 'faq.q2':'Can I manage multiple locations?',
 'faq.a2':'Yes. You can add as many sites (locations) as your plan allows under your single company account. Each site has its own employees, access code, and optional geofencing. Free: 1 site (2 during the 14-day preview of a new account), Starter: 2 sites, Growth: 6 sites, Business: unlimited.',
 'faq.q3':'How do automated email reports work?',
@@ -23561,7 +23583,7 @@ fr:{
 'emp.photo':'Photo','emp.fullName':'Nom complet','emp.fullNamePlaceholder':'Jean Dupont',
 'emp.department':'Département','emp.departmentPlaceholder':'Ingénierie...',
 'emp.employeeId':'ID employé','emp.site':'Site',
-'emp.alsoWorks':'Travaille aussi à','emp.alsoWorksHint':'La tablette de chaque site coché affiche aussi cet employé. Il reste un seul employé : ses heures de tous les sites s’additionnent sous le site ci-dessus.','emp.alsoShort':'aussi à','emp.mainSite':'site principal','emp.phoneSites':'Pointage par téléphone permis à','emp.phoneSitesHint':'À un site non coché, cet employé pointe seulement sur la tablette.','emp.phoneNowhere':'Cochez au moins un site pour le pointage par téléphone, ou désactivez le Pointage à distance.','emp.sitesNotSaved':'L’employé est enregistré, mais pas les sites où il travaille aussi :','reports.sharedHint':'Les personnes qui travaillent à plus d’un site sont sous leur site principal, avec leurs heures de tous les sites. Pour un seul site, utilisez Activité, Par quart, et filtrez par site.','msg.deleteSiteShared':'{n} employé(s) qui travaillent aussi à un autre site y sont conservés; seuls leurs pointages à ce site sont supprimés.',
+'emp.alsoWorks':'Travaille aussi à','emp.alsoLock':'Votre forfait n’inclut pas le travail à plus d’un site.','emp.alsoPreview':'Le travail à plus d’un site est inclus jusqu’au {date} avec votre nouveau compte.','emp.alsoFromGrowth':'Il fait partie du forfait Croissance et des forfaits supérieurs.','emp.alsoFromStarter':'Pour votre compte, il est inclus à partir du forfait Débutant.','emp.alsoWorksHint':'La tablette de chaque site coché affiche aussi cet employé. Il reste un seul employé : ses heures de tous les sites s’additionnent sous le site ci-dessus.','emp.alsoShort':'aussi à','emp.mainSite':'site principal','emp.phoneSites':'Pointage par téléphone permis à','emp.phoneSitesHint':'À un site non coché, cet employé pointe seulement sur la tablette.','emp.phoneNowhere':'Cochez au moins un site pour le pointage par téléphone, ou désactivez le Pointage à distance.','emp.sitesNotSaved':'L’employé est enregistré, mais pas les sites où il travaille aussi :','reports.sharedHint':'Les personnes qui travaillent à plus d’un site sont sous leur site principal, avec leurs heures de tous les sites. Pour un seul site, utilisez Activité, Par quart, et filtrez par site.','msg.deleteSiteShared':'{n} employé(s) qui travaillent aussi à un autre site y sont conservés; seuls leurs pointages à ce site sont supprimés.',
 'emp.pin':'NIP à 4 chiffres','emp.pinRequired':'(requis)','emp.random':'Aléatoire',
 'emp.pinHint':'Exactement 4 chiffres. Partagez uniquement avec l\'employé.',
 'emp.emailToggleTitle':'Activer le courriel (pour les rapports automatisés)',
@@ -23805,7 +23827,7 @@ fr:{
 'land.f.free6':'Rapports courriel automatisés','land.f.free7':'Suivi des heures supp.','land.f.free9':'Export Excel et CSV',
 'land.f.free10':'Suivi des pauses repas (Croissance+)','land.f.free11':'Pointage visiteur (Croissance+)',
 'land.f.start9':'Suivi des pauses repas (Croissance+)','land.f.start10':'Pointage visiteur (Croissance+)',
-'land.f.grow7':'Suivi des pauses repas','land.f.grow8':'Pointage visiteur','land.f.grow9':'Temps payé fixe par quart (p. ex. 1 h par tournée de livraison)','land.f.start17':'Temps payé fixe par quart (Croissance+)','land.f.free18':'Temps payé fixe par quart (Croissance+)',
+'land.f.grow7':'Suivi des pauses repas','land.f.grow8':'Pointage visiteur','land.f.grow9':'Temps payé fixe par quart (p. ex. 1 h par tournée de livraison)','land.f.grow10':'Employés qui travaillent à plus d’un site : un seul NIP, une seule feuille de temps','land.f.free19':'Employés qui travaillent à plus d’un site (Croissance+)','land.f.start17':'Temps payé fixe par quart (Croissance+)','land.f.free18':'Temps payé fixe par quart (Croissance+)',
 'land.f.start1':'1 compagnie, 2 sites, 2 admins','land.f.start2':'Jusqu\'à 25 employés','land.f.start3':'Toutes les fonctions Gratuit',
 'land.f.start4':'Rapports courriel automatisés (employés + sommaire de paie)','land.f.start5':'Suivi des heures supp.',
 'land.f.start6':'Export Excel, CSV et PDF',
@@ -24025,7 +24047,7 @@ fr:{
 'faq.q30':'Y a-t-il une offre de parrainage?','faq.a30':'Oui, pour les nouveaux comptes créés du 1er au 31 décembre 2026. Inscrivez-vous avec le code de parrainage d\'une entreprise qui utilise déjà PunchClock Crew et obtenez 10 % de rabais sur votre premier mois payé. L\'entreprise qui vous a recommandé reçoit un crédit de 19,49 $, soit le prix d\'un mois du forfait Débutant : 9,75 $ lorsque vous payez votre premier mois et 9,74 $ lorsque vous payez le deuxième. Le crédit se déduit automatiquement de sa prochaine facture, pour au plus 10 entreprises recommandées. Chaque compte a son propre code dans le menu du profil, sous « Recommander une entreprise ». Les conditions figurent dans les Conditions d\'utilisation.',
 'faq.q1':'Les employés ont-ils besoin d\'un téléphone ou d\'une application?',
 'faq.a1':'Non. Les employés pointent avec un NIP à 4 chiffres sur n\'importe quel appareil partagé — tablette, ordinateur de bureau ou portable. Aucune application ni appareil personnel requis. PunchClock Crew est un logiciel : vous utilisez une tablette, un ordinateur ou un téléphone que vous avez déjà. Nous ne vendons pas et ne fournissons pas les appareils.',
-'faq.q40':'Un employé peut-il travailler à deux emplacements?','faq.a40':'Oui, avec <strong>tous les forfaits payants</strong> (Débutant et plus; les nouveaux comptes peuvent l’essayer avec 2 sites pendant leur aperçu de 14 jours). Dans <strong>Admin → Employés</strong>, ouvrez l’employé et cochez l’autre emplacement sous <strong>Travaille aussi à</strong>. La tablette de chaque emplacement affiche alors l’employé, avec le même NIP, et ses heures des deux endroits s’additionnent dans une seule feuille de temps. S’il peut aussi pointer avec son téléphone, vous choisissez à quels emplacements. Il compte pour un seul employé dans votre forfait.','help.twoTitle':'Faire travailler un employé à deux sites ou plus','help.twoDesc':'Pour les personnes qui travaillent à plus d’un de vos sites, avec <strong>un seul NIP</strong> et une seule feuille de temps. Inclus dans <strong>tous les forfaits payants</strong> (Débutant et plus) et pendant l’aperçu de 14 jours d’un nouveau compte.<ul><li><strong>Pour le configurer :</strong> ouvrez <strong>Employés</strong>, appuyez sur <em>Modifier</em> à côté de la personne et gardez son site principal sous <em>Site</em>. Sous <strong>Travaille aussi à</strong>, cochez l’autre site, puis appuyez sur Enregistrer.</li><li><strong>Sur les tablettes :</strong> la tablette de chacun de ces sites affiche la personne. Elle utilise le même NIP partout et peut pointer son entrée à un site et sa sortie à l’autre.</li><li><strong>Sur son téléphone :</strong> dans la même fenêtre, activez l’option courriel, ajoutez son courriel et activez le <strong>Pointage à distance</strong> (le pointage par téléphone doit être activé pour votre entreprise). La liste <strong>Pointage par téléphone permis à</strong> apparaît alors : cochez les sites où elle peut utiliser son téléphone. À un site non coché, elle pointe seulement sur la tablette.</li><li><strong>Heures et rapports :</strong> la personne compte pour un seul employé dans votre forfait. Les rapports la montrent sous son site principal, avec les heures de tous les sites additionnées. Pour voir un seul site, ouvrez <strong>Activité</strong>, choisissez <em>Par quart</em> et filtrez par site.</li><li><strong>Gestionnaires :</strong> le gestionnaire du deuxième site voit la personne et ses pointages. Seuls le gestionnaire du site principal, vous et vos coadministrateurs pouvez modifier la personne.</li></ul>Seuls le propriétaire et les coadministrateurs peuvent choisir les sites.',
+'faq.q40':'Un employé peut-il travailler à deux emplacements?','faq.a40':'Oui, avec le <strong>forfait Croissance et les forfaits supérieurs</strong>. Les nouveaux comptes peuvent l’essayer avec 2 sites pendant leurs 14 premiers jours. Dans <strong>Admin → Employés</strong>, ouvrez l’employé et cochez l’autre emplacement sous <strong>Travaille aussi à</strong>. La tablette de chaque emplacement affiche alors l’employé, avec le même NIP, et ses heures des deux endroits s’additionnent dans une seule feuille de temps. S’il peut aussi pointer avec son téléphone, vous choisissez à quels emplacements. Il compte pour un seul employé dans votre forfait.','help.twoTitle':'Faire travailler un employé à deux sites ou plus','help.twoDesc':'Pour les personnes qui travaillent à plus d’un de vos sites, avec <strong>un seul NIP</strong> et une seule feuille de temps. Inclus dans le <strong>forfait Croissance et les forfaits supérieurs</strong>, et pendant les 14 premiers jours d’un nouveau compte.<ul><li><strong>Pour le configurer :</strong> ouvrez <strong>Employés</strong>, appuyez sur <em>Modifier</em> à côté de la personne et gardez son site principal sous <em>Site</em>. Sous <strong>Travaille aussi à</strong>, cochez l’autre site, puis appuyez sur Enregistrer.</li><li><strong>Sur les tablettes :</strong> la tablette de chacun de ces sites affiche la personne. Elle utilise le même NIP partout et peut pointer son entrée à un site et sa sortie à l’autre.</li><li><strong>Sur son téléphone :</strong> dans la même fenêtre, activez l’option courriel, ajoutez son courriel et activez le <strong>Pointage à distance</strong> (le pointage par téléphone doit être activé pour votre entreprise). La liste <strong>Pointage par téléphone permis à</strong> apparaît alors : cochez les sites où elle peut utiliser son téléphone. À un site non coché, elle pointe seulement sur la tablette.</li><li><strong>Heures et rapports :</strong> la personne compte pour un seul employé dans votre forfait. Les rapports la montrent sous son site principal, avec les heures de tous les sites additionnées. Pour voir un seul site, ouvrez <strong>Activité</strong>, choisissez <em>Par quart</em> et filtrez par site.</li><li><strong>Gestionnaires :</strong> le gestionnaire du deuxième site voit la personne et ses pointages. Seuls le gestionnaire du site principal, vous et vos coadministrateurs pouvez modifier la personne.</li></ul>Seuls le propriétaire et les coadministrateurs peuvent choisir les sites.',
 'faq.q2':'Puis-je gérer plusieurs emplacements?',
 'faq.a2':'Oui. Vous pouvez ajouter autant de sites (emplacements) que votre forfait le permet sous votre compte d\'entreprise. Chaque site a ses propres employés, code d\'accès et géolocalisation optionnelle. Gratuit : 1 site (2 pendant l’aperçu de 14 jours d’un nouveau compte), Débutant : 2 sites, Croissance : 6 sites, Entreprise : illimité.',
 'faq.q3':'Comment fonctionnent les rapports par courriel automatiques?',

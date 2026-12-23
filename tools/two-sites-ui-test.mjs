@@ -23,17 +23,17 @@ const browser = await chromium.launch();
 const A = 'aaaaaaaa-0000-4000-8000-00000000000a', B = 'bbbbbbbb-0000-4000-8000-00000000000b';
 
 // The admin page with a made-up company, two shops, and every server call recorded in window.__calls.
-async function admin(lang, { role = 'admin', plan = 'free', ageDays = 2 } = {}) {
+async function admin(lang, { role = 'admin', plan = 'free', ageDays = 2, given = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await page.route('**/functions/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route('**/rest/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
-  await page.evaluate(({ lang, role, plan, ageDays, A, B }) => {
+  await page.evaluate(({ lang, role, plan, ageDays, given, A, B }) => {
     setLang(lang); hideLanding(); document.getElementById('loadingOverlay').classList.add('hidden');
     Sess.set({ id: 'a1', email: 'o@t.ca', status: 'active', role, plan, token: 't', parent_admin_id: role === 'manager' ? 'a0' : null }, false);
-    if (role === 'manager') C.primaryAdmin = { id: 'a0', plan: 'starter' };
-    const co = { id: 'co1', name: 'Two Shops', remote_punch_enabled: true };
+    if (role === 'manager') C.primaryAdmin = { id: 'a0', plan: 'growth' };
+    const co = { id: 'co1', name: 'Two Shops', remote_punch_enabled: true, multi_site_included: given };
     C.companies = [co]; C.sites = [{ id: A, name: 'North Shop', company_id: 'co1' }, { id: B, name: 'South <b>Shop</b>', company_id: 'co1' }];
     C.employees = [{ id: 'e1', name: 'Tina Two', site_id: A, company_id: 'co1', active: true, pin: '4821', email: 't@t.ca', send_report: true, remote_punch_enabled: true, main_site_phone_ok: true },
       { id: 'e2', name: 'Nora North', site_id: A, company_id: 'co1', active: true, pin: '1357', remote_punch_enabled: false, main_site_phone_ok: true }];
@@ -43,7 +43,7 @@ async function admin(lang, { role = 'admin', plan = 'free', ageDays = 2 } = {}) 
     window.__calls = [];
     window.supaFetch = async (method, table, o = {}) => { window.__calls.push({ method, table, action: o.action || null, filter: o.filter || '', body: o.body || null }); return window.__answer ? window.__answer({ method, table, ...o }) : []; };
     window.refreshCache = async () => {}; window.uiConfirm = async () => true; window.renderSitesAdmin = () => {};
-  }, { lang, role, plan, ageDays, A, B });
+  }, { lang, role, plan, ageDays, given, A, B });
   return { page, errs };
 }
 const boxes = (page, id) => page.evaluate(i => [...document.querySelectorAll(`#${i} label`)].map(l => [l.querySelector('span').textContent, l.querySelector('input').checked]), id);
@@ -75,12 +75,24 @@ for (const lang of ['en', 'fr']) {
 }
 
 console.log('\n── plan ──');
-for (const [name, opt, second, third, row] of [['preview', {}, true, false, true], ['Free after the preview', { ageDays: 40 }, false, false, false], ['Starter', { plan: 'starter', ageDays: 40 }, true, false, true]]) {
-  const { page } = await admin('en', opt);
-  const r = await page.evaluate(() => { const all = C.sites; C.sites = all.slice(0, 1); const two = canAddSite(C.companies[0]).ok; C.sites = all; const three = canAddSite(C.companies[0]).ok; editEmployee('e1'); return [two, three, document.getElementById('empExtraSitesRow').style.display !== 'none']; });
-  ok(`${name}: second site ${second}, third ${third}, "Also works at" ${row}`, JSON.stringify(r) === JSON.stringify([second, third, row]), r);
+for (const [name, opt, second, third, has, hint] of [
+  ['preview', {}, true, false, true, true], ['Free after the preview', { ageDays: 40 }, false, false, false, false],
+  ['Starter', { plan: 'starter', ageDays: 40 }, true, false, false, false], ['Starter bought in the first 14 days', { plan: 'starter' }, true, false, true, true],
+  ['Starter with an exception', { plan: 'starter', ageDays: 40, given: true }, true, false, true, false], ['Preview, with an exception', { given: true }, true, false, true, true], ['Free after the preview, with an exception', { ageDays: 40, given: true }, false, false, false, false],
+  ['Growth', { plan: 'growth', ageDays: 40 }, true, true, true, false]]) {
+  const { page, errs } = await admin('en', opt);
+  const r = await page.evaluate(() => {
+    const all = C.sites; C.sites = all.slice(0, 1); const two = canAddSite(C.companies[0]).ok; C.sites = all; const three = canAddSite(C.companies[0]).ok; editEmployee('e1');
+    const seen = id => { const el = document.getElementById(id); return !!el && el.offsetParent !== null; };
+    return { two, three, row: seen('empExtraSitesRow'), list: seen('empExtraSites'), lock: seen('empSitesLock'), hint: seen('empSitesPreview'), hintText: document.getElementById(seen('empSitesLock') ? 'empSitesLock' : 'empSitesPreview').textContent.trim(), form: (toggleEmpSite(C.sites[1].id, true), _empSitesForm()) };
+  });
+  ok(`${name}: second site ${second}, third ${third}`, r.two === second && r.three === third, r);
+  ok(`${name}: "Also works at" ${has ? 'can be ticked' : 'is locked, with the plan it needs'}`, r.row && r.list === has && r.lock === !has && !!r.form === has, r);
+  ok(`${name}: ${hint ? 'says until when it is included' : 'no end date shown'}`, r.hint === hint && (!hint || /included until \w+ \d+, \d{4} /.test(r.hintText)), r);
+  if (hint || !has) ok(`${name}: names the plan it needs`, (opt.given ? /from the Starter plan/ : /Growth plan and above/).test(r.hintText) && !(opt.given && /Growth/.test(r.hintText)), r.hintText);
   const over = await page.evaluate(B => { C.empSites = { e1: [{ site_id: B, phone_ok: true }] }; return worksAtSite(C.employees[0], B); }, B);
-  ok(`${name}: the second site counts: ${row}`, over === row);
+  ok(`${name}: the second site counts: ${has}`, over === has);
+  ok(`${name}: no script errors`, errs.length === 0, errs);
   await page.close();
 }
 

@@ -18,7 +18,7 @@ const id = (s) => `00000000-0000-0000-0000-0000000000${s}`;
 const [CO, CO2, A, B, C, F] = [id('c1'), id('c2'), id('5a'), id('5b'), id('5c'), id('5f')];
 const [SAM, ANN, BOB, ZED] = [id('e1'), id('e2'), id('e3'), id('e9')];
 psql(`
-alter table admins add column role text default 'admin', add column status text default 'active', add column name text, add column email text;
+alter table admins add column role text default 'admin', add column status text default 'active', add column name text;
 alter table sites add column description text;
 create table admin_sessions(token text primary key, admin_id uuid, expires_at timestamptz);
 create function _admin_session_lookup(p_token text) returns table(admin_id uuid, expires_at timestamptz) language sql as $f$ select admin_id, expires_at from admin_sessions where token=p_token $f$;
@@ -193,7 +193,17 @@ const trial = as('trial'), old = as('oldfree'), CT = id('c3'), CF = id('c9');
 // ── plan over at Acme, then deleting a shop ──
 psql(`update admins set plan='free', created_at=now()-interval '60 days' where id='${id('a0')}'`);
 check('plan over: manager B no longer sees Sam, nor any punch of his at Shop A', !names(await mgrB.get('employees')).includes('Sam') && !(await mgrB.get('punches')).j.some((p) => p.emp_id === SAM && p.site_id === A));
-psql(`update admins set plan='starter' where id='${id('a0')}'`);
+psql(`update admins set plan='growth' where id='${id('a0')}'`);
+// ── Starter: not included, and nobody can give it to themselves through the API ──
+psql(`update admins set plan='starter', email='boss@acme.test' where id='${id('a0')}'`);
+{ const r = await owner.sites(SAM, [S(B)]); check('Starter: adding a second site is refused with the reason', r.s === 403 && /not included in your plan/.test(r.j.error), r); }
+await send({ sessionToken: 'owner', table: 'companies', method: 'PATCH', filter: `id=eq.${CO}`, body: { multi_site_included: true } });
+await send({ sessionToken: 'owner', table: 'plan_exceptions', method: 'POST', body: { feature: 'multi_site', owner_email: 'boss@acme.test' } });
+check('Starter: writing the switch or the exceptions table from a session changes nothing', psql(`select multi_site_included from companies where id='${CO}'`) === 'f' && psql('select count(*) from plan_exceptions') === '0' && (await owner.sites(SAM, [S(B)])).s === 403);
+{ const r = await send({ sessionToken: 'owner', table: 'plan_exceptions', method: 'GET', filter: 'select=*' }); check('the exceptions cannot be read from a session', r.s >= 400, r); }
+psql(`select grant_multi_site('boss@acme.test')`);
+check('Starter with an exception: works, and the website is told', (await owner.sites(SAM, [S(B)])).s === 200 && (await owner.get('companies')).j.find((c) => c.id === CO).multi_site_included === true);
+psql(`update admins set plan='growth' where id='${id('a0')}'`);
 await owner.sites(SAM, [S(B)]);
 const rehome = (sessionToken, site_id) => send({ sessionToken, action: 'site_rehome_shared', body: { site_id } });
 check('only an owner or co-admin of the account can prepare a site for deletion', (await rehome('mgrA', A)).s === 403 && (await rehome('other', A)).s === 403 && (await rehome(null, A)).s === 401 && (await rehome('owner', F)).s === 403);

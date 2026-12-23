@@ -480,6 +480,7 @@ The pricing page, the in-app locks and the server jobs all follow this table. If
 | PIN clock-in on the customer's own tablet or computer (we supply no device), dashboard and activity log, PDF reports, missed clock-out alerts | yes | yes | yes | yes |
 | Geofencing, remote clock-in, employee portal, time off, Excel and CSV export, add / edit / delete punches, overtime tracking, evening hours, automatic email reports (employees and the accountant's payroll summary), two-step sign-in for admins (authenticator app or passkey; locked on Free, no preview; an account that already has it keeps it after a downgrade) | no | yes | yes | yes |
 | Lunch breaks, visitor check-in, fixed paid time per shift | no | no | yes | yes |
+| Employees who work at more than one site ("Also works at") | first 14 days only | first 14 days only | yes | yes |
 | Scheduling (shifts, holidays and the Québec holiday button, work labels, calendar sync for employees) | 14-day trial only | $14.95 add-on, 14-day trial | included | included |
 
 - **Growth and Business include Scheduling (from 2026-11-26).** Starter buys it as the $14.95 add-on and can try it
@@ -570,11 +571,17 @@ default: **Managers can use Clock In/Out**, **Managers can add punches**, **Mana
 
 ## One employee at two sites or more ("Also works at", since 2026-12-23)
 
-"Can the same employee punch at both our locations?": **yes**, one employee, one PIN, one timesheet. Every paid plan
-(Starter and above), and the 14-day preview of a new account, which allows 2 sites for that reason.
+"Can the same employee punch at both our locations?": **yes**, one employee, one PIN, one timesheet. **Growth plan and
+above** (owner's decision, 2026-12-22), and the first 14 days of every new account, which allow 2 sites for that reason.
+On Starter the owner sees "Also works at" locked, with the plan it needs. Someone who buys Starter during the first 14 days
+keeps it until those days end.
+
+- Exceptions: a few accounts have it from Starter because it was promised to them in writing. Before telling a Starter
+  customer that it needs Growth, read what we already wrote to them; if we promised it on Starter, do not correct them, pass it to
+  the owner. (Technical: `select grant_multi_site('their@address')` in the database, before or after they sign up.)
 
 - Set up (owner or co-admin, on the website): **Employees**, Edit, keep the main site under **Site**, tick the other under
-  **Also works at**, Save. The box shows only when the company has two sites or more and the plan includes it.
+  **Also works at**, Save. The box shows only when the company has two sites or more.
 - Tablets: the tablet of each ticked site lists the person at its next refresh (reload it to see it now). Same PIN. In at one
   shop and out at the other is fine: the shift counts once, and each punch keeps the site where it was made.
 - Phones: with **Remote Clock-In** on for the person, **Phone clock-in allowed at** lists their sites; untick a site to
@@ -582,15 +589,16 @@ default: **Managers can use Clock In/Out**, **Managers can add punches**, **Mana
   sites as well, with no update. When a site has a location and the phone is inside its boundary, that site is used.
   A shift started at a Strict site cannot be ended from outside by picking a site without a location.
 - Phone steps for the owner: Settings > Clocking > Allow Remote Clock-In, then Employees > Edit: turn on the email option, type
-  the email, Send invitation, turn on Remote Clock-In, tick the sites, Save.
+  the email and Save. Open the person again (Send Invitation shows once the email is saved): Send Invitation, turn on Remote
+  Clock-In, tick the sites, Save.
 - Hours: added together under the main site in Reports, exports and payroll emails (overtime too). One shop only: Activity,
   By shift, Site filter (a shift that starts at one shop and ends at the other shows both, and is filtered under where it started).
 - Managers: the second site's manager sees the person, their punches and shifts, but only the main site's manager, the owner
   and co-admins edit the person. In the Admin phone app that manager sees the punches but not the person in the Team list.
 - Plan count: one employee. Trial limits stay 10 active employees and 2 sites; a team larger than 10 can try it with some
-  of its people or start on Starter (25 employees, 2 sites).
-- When the preview ends or a paid plan is cancelled: nothing is deleted, but the extra sites stop counting (the person is listed
-  at the main site only) until the account is on a paid plan again.
+  of its people or start on Growth (60 employees, 6 sites).
+- When the 14 days end or the account goes below Growth: nothing is deleted, but the extra sites stop counting (the person is listed
+  at the main site only) until the account is on Growth or above.
 - Deleting a site: people who also work elsewhere are kept and moved to their other site; only that site's punches go.
 - Before this, people were entered twice. To merge: tick the second site on the record they keep, then **deactivate** the
   other one (deleting it would delete its hours).

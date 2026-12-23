@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs supabase/migrations/20261224_employee_two_sites.sql against a throwaway local Postgres, on top of the REAL
+# Runs supabase/migrations/20261224_employee_two_sites.sql and 20261225_two_sites_growth_and_up.sql against a throwaway local Postgres, on top of the REAL
 # portal_punch (built by replaying the migrations that made it), with minimal stand-ins for the other live tables.
 # A made-up company, "Acme Steel", with two shops 3 km apart; nothing here touches the live project.
 #   - tablets: both shops list a shared person and know their latest punch; one-site people are unchanged;
@@ -33,7 +33,7 @@ create table cron.job (jobid bigint, jobname text);
 insert into cron.job values (1,'purge-expired-sessions');
 create function cron.alter_job(p_job bigint, command text) returns void language sql as $f$ select $f$;
 create table admins (id uuid primary key default gen_random_uuid(), plan text default 'free', created_at timestamptz default now(),
-  parent_admin_id uuid, scheduling_addon boolean default false, scheduling_trial_ends_at timestamptz, extra_seats int default 0);
+  parent_admin_id uuid, email text, scheduling_addon boolean default false, scheduling_trial_ends_at timestamptz, extra_seats int default 0);
 create table companies (id uuid primary key default gen_random_uuid(), admin_id uuid references admins(id), name text, logo_url text,
   remote_punch_enabled boolean default false, digest_timezone text, punch_label_mode text default 'off',
   track_lunch_breaks boolean default false, visitor_checkin_enabled boolean default false);
@@ -63,7 +63,8 @@ $f$ select case plan when 'starter' then 1 when 'growth' then 2 when 'business' 
 SQL
 # The live rule of the paid features and the live portal_get_sites, cut out of their own migrations.
 sed -n '/^create or replace function public.has_paid_features/,/^\$\$;/p' $M/20261024_plan_entitlements.sql | run
-sed -n '/^create or replace function public.company_has_paid_features/,/^\$\$;/p' $M/20261024_plan_entitlements.sql | run
+sed -n '/^CREATE OR REPLACE FUNCTION public.company_has_paid_features/,/^\$function\$;/p' $M/20261120_login_leak_grandfathered_session_lookup.sql | run
+sed -n '/^CREATE OR REPLACE FUNCTION public.company_plan_rank/,/^\$function\$;/p' $M/20261120_login_leak_grandfathered_session_lookup.sql | run
 sed -n '/^create function public.portal_get_sites/,/^\$function\$;/p' $M/20261104_mobile_sessions_push_config.sql | run
 run -c "revoke all on function portal_get_sites(text) from public; grant execute on function portal_get_sites(text) to anon, service_role"
 # portal_punch as it is live: created on 2026-11-04, then changed one line at a time.
@@ -89,8 +90,8 @@ run -c "revoke all on function kiosk_recent_punches(uuid, integer) from public; 
 run <<'SQL'
 create table r (n text, ok boolean, got text);
 create function t(p_n text, p_ok boolean, p_got text default null) returns void language sql as $f$ insert into r values (p_n, coalesce(p_ok,false), p_got) $f$;
--- Acme Steel (Starter), shops A and B, 3 km apart, both strict at 100 m. Other Co is another account.
-insert into admins(id,plan) values ('00000000-0000-0000-0000-0000000000a0','starter'),('00000000-0000-0000-0000-0000000000b0','starter');
+-- Acme Steel (Growth), shops A and B, 3 km apart, both strict at 100 m. Other Co is another account.
+insert into admins(id,plan) values ('00000000-0000-0000-0000-0000000000a0','growth'),('00000000-0000-0000-0000-0000000000b0','starter');
 insert into companies(id,admin_id,name,remote_punch_enabled,digest_timezone) values
  ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a0','Acme Steel',true,'America/Edmonton'),
  ('00000000-0000-0000-0000-0000000000c2','00000000-0000-0000-0000-0000000000b0','Other Co',true,null);
@@ -133,6 +134,8 @@ SQL
 
 run -f $M/20261224_employee_two_sites.sql 2>&1 | grep -v NOTICE || true
 run -c "select 1 from employee_sites limit 1" >/dev/null || { echo "FAIL  the migration did not apply"; exit 1; }
+run -f $M/20261225_two_sites_growth_and_up.sql 2>&1 | grep -v NOTICE || true
+run -c "select multi_site_included from companies limit 1" >/dev/null || { echo "FAIL  20261225 did not apply"; exit 1; }
 if [ -n "${KEEP_DB:-}" ]; then exit 0; fi
 
 run <<'SQL' >/dev/null
@@ -256,7 +259,7 @@ select t('preview over: tablet B no longer lists Sam, tablet A does', names(:B)=
 select t('preview over: adding a second site refused', set_employee_sites(:SAM, :CO, jsonb_build_array(jsonb_build_object('site_id',:B,'phone_ok',true)), true)='plan');
 select t('preview over: the second site does not count for phones either', (select count(*) from _employee_extra_sites(:SAM))=0);
 select t('preview over: nothing deleted', (select count(*) from employee_sites)=1);
-update admins set plan='starter' where id='00000000-0000-0000-0000-0000000000a0';
+update admins set plan='growth' where id='00000000-0000-0000-0000-0000000000a0';
 select t('upgraded: back by itself', names(:B)='Bob OnlyB,Sam Shared');
 select t('removing the second site always works', set_employee_sites(:SAM, :CO, '[]', false)='ok' and (select main_site_phone_ok from employees where id=:SAM));
 select set_employee_sites(:SAM, :CO, jsonb_build_array(jsonb_build_object('site_id',:B,'phone_ok',true)), true);
@@ -279,7 +282,43 @@ select set_employee_sites(:SAM, :CO, jsonb_build_array(jsonb_build_object('site_
 select t('manager view: who works at more than one site', (select count(*) from _sites_multi_people(array[:B]::uuid[]) where employee_id=:SAM and not main_here)=1 and (select count(*) from _sites_multi_people(array[:A]::uuid[]) where main_here)=1 and (select count(*) from _sites_multi_people(array[:C]::uuid[]))=0);
 update admins set plan='free', created_at=now()-interval '60 days' where id='00000000-0000-0000-0000-0000000000a0';
 select t('manager view: empty once the plan is over', (select count(*) from _sites_multi_people(array[:A,:B]::uuid[]))=0);
-update admins set plan='starter' where id='00000000-0000-0000-0000-0000000000a0';
+update admins set plan='growth' where id='00000000-0000-0000-0000-0000000000a0';
+
+-- ---- Growth and up (20261225): Starter, the preview, and an exception
+create function plan(p_plan text, p_days int, p_mail text default null) returns void language sql as $f$ update admins set plan=p_plan, created_at=now()-make_interval(days=>p_days), email=p_mail where id='00000000-0000-0000-0000-0000000000a0' $f$;
+create function counts_at_b() returns boolean language sql as $f$ select names('00000000-0000-0000-0000-00000000005b')='Bob OnlyB,Sam Shared' $f$;
+create function addb() returns text language sql as $f$ select set_employee_sites('00000000-0000-0000-0000-0000000000e1', array['00000000-0000-0000-0000-0000000000c1']::uuid[], jsonb_build_array(jsonb_build_object('site_id','00000000-0000-0000-0000-00000000005b','phone_ok',true)), true) $f$;
+select t('growth: yes', counts_at_b() and addb()='ok');
+select plan('business',60); select t('business: yes', counts_at_b() and addb()='ok');
+select plan('starter',60);
+select t('starter: the second site stops counting, everywhere', not counts_at_b() and names(:A)='Ann OnlyA,Sam Shared' and (select count(*) from _employee_extra_sites(:SAM))=0 and (select count(*) from _sites_multi_people(array[:A,:B]::uuid[]))=0);
+select t('starter: adding a second site refused, removing allowed', addb()='plan' and (select count(*) from employee_sites where employee_id=:SAM)=1);
+select t('starter: by phone only the main site counts', (select string_agg(name,',') from portal_get_sites('sam')) not like '%Shop B,Shop B%' and ph('sam','IN',:A,49.7570,-112.6200) like 'false|too_far|%');
+select plan('starter',5); select t('starter bought during the first 14 days: kept until they end', counts_at_b() and addb()='ok');
+select plan('free',5); select t('free, first 14 days: yes', counts_at_b() and addb()='ok');
+select plan('free',60); select t('free after: no', not counts_at_b() and addb()='plan');
+-- the exception
+select plan('starter',60,'Boss@Acme.test');
+update admins set created_at=now()-interval '60 days' where id='00000000-0000-0000-0000-0000000000b0';
+select t('exception: given to an existing account', grant_multi_site(' boss@acme.test ')='given to 1 company'); select t('exception: the website is told', (select multi_site_included from companies where id=(:CO)[1]));
+select t('exception: starter works', counts_at_b() and addb()='ok');
+select t('exception: nobody else gets it', (select count(*) from companies where multi_site_included)=1 and not company_has_multi_site((:CO2)[1]));
+select t('exception: giving it twice changes nothing', grant_multi_site('boss@acme.test')='given to 1 company' and (select count(*) from plan_exceptions)=1);
+select plan('free',60,'boss@acme.test'); select t('exception: not on Free once the first 14 days are over', not counts_at_b() and addb()='plan');
+select plan('starter',60,'new@acme.test'); update companies set name=name; select t('exception: stays when the address changes', counts_at_b());
+update admins set email='boss@acme.test' where id='00000000-0000-0000-0000-0000000000b0'; update companies set multi_site_included=true where id=(:CO2)[1];
+select t('exception: whoever takes the old address, or writes the column, gets nothing', not (select multi_site_included from companies where id=(:CO2)[1]) and not company_has_multi_site((:CO2)[1]));
+select t('exception: saved before the sign-up', grant_multi_site('soon@later.test')='saved, waiting for the sign-up');
+insert into admins(id,plan,email) values ('00000000-0000-0000-0000-0000000000f0','starter','Soon@Later.test');
+insert into companies(id,admin_id,name) values ('00000000-0000-0000-0000-0000000000cf','00000000-0000-0000-0000-0000000000f0','Later Co');
+select t('exception: ...taken at the sign-up', (select multi_site_included from companies where name='Later Co'));
+insert into companies(admin_id,name,multi_site_included) values ('00000000-0000-0000-0000-0000000000b0','Sneaky',true); insert into companies(admin_id,name,multi_site_included) values (null,'Nobody',true);
+select t('exception: a new company cannot give it to itself', not exists (select 1 from companies where name in ('Sneaky','Nobody') and multi_site_included));
+delete from companies where name in ('Sneaky','Nobody','Later Co'); delete from admins where email='Soon@Later.test';
+select t('exception: free again after the account is deleted', (select admin_id is null from plan_exceptions where owner_email='soon@later.test'));
+select t('exceptions: nobody reads or writes the table, only service_role gives one', not has_table_privilege('anon','plan_exceptions','select') and not has_table_privilege('authenticated','plan_exceptions','select') and not has_table_privilege('service_role','plan_exceptions','select') and not has_table_privilege('service_role','plan_exceptions','insert') and (select relrowsecurity from pg_class where relname='plan_exceptions')
+  and not exists (select 1 from pg_proc where proname in ('grant_multi_site','company_has_multi_site','_company_multi_site_included') and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute'))) and has_function_privilege('service_role','grant_multi_site(text)','execute'));
+delete from punches where emp_id=:SAM; select plan('growth',60);
 
 -- deleting Shop B the way the website does: its people, then the site
 delete from employees where site_id=:B; delete from sites where id=:B;
