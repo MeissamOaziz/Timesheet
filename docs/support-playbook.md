@@ -52,6 +52,25 @@ The product is **PunchClock Crew**. It was called PunchClock Pro until 2026-11-0
 - If a ticket reveals something this playbook does not cover (a new cause, a feature question, a
   trap), add a short "Playbook suggestion:" line to the summary email so it can be added.
 
+## What changed from 2026-12-15 to 2026-12-23 (read first: the short list, with where the details are)
+
+Same rule as below: if a ticket sounds like one of these, say what changed, then what to do.
+
+| Since | What is new | A customer may say | Answer, and where to read more |
+|---|---|---|---|
+| 12-23 | Fourth switch under "What managers can do": **Managers can add or deactivate employees** (on by default) | "Can I stop my managers from adding or removing employees?" | Yes: Settings > Managers and alerts, switch it off, Save changes. See "What managers can do" |
+| 12-23 | One employee at two sites or more, **Also works at** (Growth and up, and the first 14 days) | "Can the same person punch at both shops?" | Yes, one record and one PIN. See "One employee at two sites or more" |
+| 12-21 | **Fixed paid time per shift** now shows for every employee. Before, the row was missing for anyone whose email option was off | "I don't see the option for this one employee" | Reload the page (the update arrives by itself), open the employee again. Still missing on Growth or above: flag POSSIBLE REGRESSION |
+| 12-21 | Report numbers: Reg Hours, Total Hours, inactive employees | "My totals changed" | See the next section |
+| 12-20 | Account on hold after a failed payment: billing link by email | "I can't sign in to pay" | See "Account on hold after a failed payment" |
+| 12-19 | Clock-in tablets can need the owner's approval (**Only approved tablets can clock people in**) | "The tablet says it is not approved" | Sites, Kiosk Shortcut, approve the tablet by matching its code |
+| 12-16 | The first three manager switches: Clock In/Out, add punches, edit or delete punches | "Can I stop my managers from changing punches?" | See "What managers can do" |
+| 12-15 | The two phone apps are in the stores (paid plans only) | "Do you have an app?" | See "Phone apps" under "How punching works" |
+| 12-15 | Employee availability is a switch, off by default | "Employees no longer see Availability" | See "Employee availability is a switch" |
+
+**QuickBooks:** there is no direct QuickBooks connection to offer yet. Say it is something we are working on, give no date, and
+offer what works today: the Excel or CSV export and the end-of-period hours email. Note who asked in the summary email.
+
 ## What changed on 2026-12-21 (report numbers: Reg Hours, Total Hours, inactive employees)
 
 Same rule as above: if a ticket sounds like one of these, say what changed, then what to do. If the number is still
@@ -567,6 +586,10 @@ default: **Managers can use Clock In/Out**, **Managers can add punches**, **Mana
 - Edit off: managers see the punches at their sites but cannot change, move or delete one.
 - Add or deactivate employees off: no + Add Employee and no Deactivate or Activate for managers. They still see and edit the
   employees at their own sites (name, PIN, email, phone access). Deleting an employee is never open to managers.
+  Path to give: Settings > Managers and alerts > What managers can do, switch it off, **Save changes**.
+- A manager says "The account owner has turned off adding and deactivating employees for managers": normal, the switch is
+  off. The owner or a co-admin makes the change, or turns the switch back on. An Admin app that is not up to date may still
+  show Add employee or Deactivate to a manager; the server refuses it all the same. Not a bug.
 - "Can managers be stopped from turning a device into a kiosk?": yes, that is the **Clock In/Out** switch. For the site's
   kiosk link, also turn on "Only approved tablets can clock people in" (Sites, Kiosk Shortcut).
 - The server refuses a switched-off action, so an old page or an old app version only shows an error. Owners and
