@@ -1247,6 +1247,17 @@ const finiteIn = (v: unknown, lo: number, hi: number): number | undefined =>
 const DATE_PARTS_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const WALL_TIME_RE = /^([01]\d|2[0-4]):([0-5]\d)(?::([0-5]\d))?$/;
 
+// British Columbia and Alberta stopped changing their clocks on 2026-11-01. A tablet with an older time zone table still
+// goes back an hour in winter, so its wall clock is an hour early. Such a tablet names its zone; when that is the zone of
+// its company, the time stored is this server's own clock there (also right when someone moved the tablet's clock by hand).
+// Otherwise the tablet's own time is kept: a company that has not chosen its zone, a site in another province, or a BC
+// tablet that someone set to "Calgary" to get the right time. The two US names are what a computer or tablet with a US
+// region says in the same places.
+const KIOSK_FIXED_ZONE = new Map([
+  ['America/Vancouver', 'America/Dawson_Creek'], ['Canada/Pacific', 'America/Dawson_Creek'], ['America/Los_Angeles', 'America/Dawson_Creek'],
+  ['America/Edmonton', 'America/Swift_Current'], ['Canada/Mountain', 'America/Swift_Current'], ['America/Denver', 'America/Swift_Current'],
+]);
+
 function kioskWallTimeOk(date: unknown, time: unknown, nowMs = Date.now()): boolean {
   const d = typeof date === 'string' ? DATE_PARTS_RE.exec(date) : null;
   const t = typeof time === 'string' ? WALL_TIME_RE.exec(time) : null;
@@ -3299,6 +3310,9 @@ Deno.serve(async (req: Request) => {
     if (boot.ok) {
       if (boot.company && typeof boot.company === 'object') await signImageFields([boot.company], 'logo_url');
       if (Array.isArray(boot.employees)) await signImageFields(boot.employees, 'photo_url');
+      // The company's zone and this server's clock let a BC or Alberta tablet show the right time (KIOSK_FIXED_ZONE).
+      boot.time_zone = await companyTimeZone(boot.company?.id);
+      boot.server_now = Date.now();
     }
     return jsonResp(boot);
   }
@@ -3559,7 +3573,13 @@ Deno.serve(async (req: Request) => {
           keep('geo_accuracy_m', finiteIn(kb.geo_accuracy_m, 0, 1e6));
           keep('geo_distance_m', finiteIn(kb.geo_distance_m, 0, 2e7));
           if (typeof kb.geo_status === 'string' && KIOSK_GEO_STATUS.has(kb.geo_status)) keep('geo_status', kb.geo_status);
-          if (kioskWallTimeOk(kb.punch_date, kb.punch_time)) {
+          const fixedZone = typeof kb.tz === 'string' ? KIOSK_FIXED_ZONE.get(kb.tz) : undefined;
+          kept.add('tz');
+          if (fixedZone && kioskWallTimeOk(kb.punch_date, kb.punch_time) && (await companyTimeZone(emp.company_id)) === fixedZone) {
+            const now = wallNowIn(fixedZone);
+            keep('punch_date', now.date);
+            keep('punch_time', now.time);
+          } else if (kioskWallTimeOk(kb.punch_date, kb.punch_time)) {
             keep('punch_date', kb.punch_date);
             keep('punch_time', normWallTime(kb.punch_time));
           } else {
@@ -3791,6 +3811,16 @@ Deno.serve(async (req: Request) => {
       for (const r of bodyRows(body)) {
         const badField = joinRequestShapeError(r);
         if (badField) return errResp(`Invalid ${badField}`, 400);
+      }
+    }
+    // A company's time zone decides the time stored on every phone punch, so a change is written down. A page left open from
+    // before 2026-12 does not know the new zones and sends Eastern together with the payroll email hour: that one is ignored.
+    if (table === 'companies' && method === 'PATCH') {
+      for (const r of bodyRows(body)) {
+        if (!r || typeof r !== 'object' || !('digest_timezone' in r)) continue;
+        if (r.digest_timezone === 'America/Toronto' && 'payroll_report_hour' in r) delete r.digest_timezone;
+        else logAudit(authedAdminId, 'company_time_zone', table, method,
+          `${String(filter).slice(0, 80)} ${/^[A-Za-z_\/]{1,40}$/.test(String(r.digest_timezone)) ? r.digest_timezone : '?'}`);
       }
     }
     // punch_date / punch_time are text columns shown on every report page: whoever writes them through a

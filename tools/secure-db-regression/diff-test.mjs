@@ -350,6 +350,7 @@ function makeFetch() {
       if (eq('table_name') === 'site:s2') return j(Array.from({ length: 201 }, (_, i) => ({ id: i })));
       return j(Array.from({ length: upstream.filter(u => u.method === 'POST' && /kiosk_visitor_in/.test(u.body || '')).length }, (_, i) => ({ id: i })));
     }
+    if (t === 'companies' && method === 'GET' && p.q.get('select') === 'digest_timezone' && zoneOf[currentZone]) return j([{ digest_timezone: zoneOf[currentZone] }]);
     if (t === 'companies' && method === 'GET' && p.q.get('select') === 'visitor_checkin_enabled') return j([{ visitor_checkin_enabled: eq('id') !== 'c5' }]);
     if (method === 'POST' && t === 'audit_log') {
       // like the real table: a bigint id comes back when the caller asks for the representation
@@ -441,6 +442,9 @@ const PROOF_TAMPERED = PROOF_E1_S1.slice(0, -3) + 'AAA';
 const PROOF_INACTIVE = await mintProof(E_INACTIVE, 's1');
 const PROOF_NAMED = await mintProof('enamed', 's1');
 // kiosk integrity helpers: the wall clock of a tablet that is `offMin` minutes away from UTC, and the row actually sent
+// ('kiosk-zone' cases) the zone of the company behind the request being run; unset = Eastern
+const zoneOf = { 7001: 'America/Dawson_Creek', 7002: 'America/Swift_Current' };
+var currentZone;
 const wallAt = (offMin) => { const iso = new Date(Date.now() + offMin * 60000).toISOString(); return { punch_date: iso.slice(0, 10), punch_time: iso.slice(11, 19) }; };
 const posted = (r, tbl) => { const c = r.calls.find(x => new RegExp(`^POST /rest/v1/${tbl}[ ?]`).test(x)); if (!c) return null; const i = c.indexOf(' {'); try { return JSON.parse(c.slice(i + 1)); } catch { return null; } };
 const postUrl = (r, tbl) => (r.calls.find(x => new RegExp(`^POST /rest/v1/${tbl}[ ?]`).test(x)) || '').split(' ')[1] || '';
@@ -842,6 +846,23 @@ const cases = [
     r => { const b = posted(r, 'punches'); return r.status === 201 && b && !('review_flags' in b) && b.punch_time === r.payload.body.punch_time; }),
   R('kiosk-integrity', 'no date or time sent: filled with server time, no flag', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1' } },
     r => { const b = posted(r, 'punches'); return r.status === 201 && b && /^\d\d:\d\d:\d\d$/.test(b.punch_time) && !('review_flags' in b); }),
+  // BC and Alberta kept summer time (2026-11-01): a tablet with an old zone table is an hour early and says which zone it is in.
+  // geo_accuracy_m tells the fake database which zone the company has (see zoneOf); nothing else reads it.
+  ...[['America/Vancouver', -480, -420, 7001], ['America/Edmonton', -420, -360, 7002], ['America/Edmonton', -360, -360, 7002], ['America/Los_Angeles', -480, -420, 7001],
+    // left alone: the company has not chosen a zone; a BC tablet set to "Calgary" by hand; a tablet in the other province
+    ['America/Edmonton', -420, -420, 0], ['America/Edmonton', -420, -420, 7001], ['America/Vancouver', -420, -420, 7002]].map(([tz, claim, want, z]) =>
+    R('kiosk-zone', `${tz}, company ${z || 'unset'}, tablet at UTC${claim / 60}: stored at UTC${want / 60}, not flagged`, { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', tz, geo_accuracy_m: z, ...wallAt(claim) } },
+      r => { const b = posted(r, 'punches'); const w = wallAt(want); const m = (x) => Date.parse(x.punch_date + 'T' + x.punch_time + 'Z');
+        return r.status === 201 && b && Math.abs(m(b) - m(w)) < 90000 && !('tz' in b) && !('review_flags' in b); })),
+  ...['America/Toronto', 'constructor', '__proto__', { a: 1 }].map(tz =>
+    R('kiosk-zone', `any other zone name (${JSON.stringify(tz)}) changes nothing and is not stored`, { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', tz, geo_accuracy_m: 7001, ...wallAt(-300) } },
+      r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.punch_time === r.payload.body.punch_time && !('tz' in b); })),
+  R('kiosk-zone', 'a page from before the change sends Eastern with the email hour: the zone is ignored, the hour is saved', { table: 'companies', method: 'PATCH', filter: 'id=eq.c1', body: { payroll_report_hour: 7, payroll_report_delay_days: 1, digest_timezone: 'America/Toronto' }, ...own },
+    r => r.status === 200 && r.calls.some(c => /^PATCH \/rest\/v1\/companies/.test(c) && c.includes('payroll_report_hour') && !c.includes('digest_timezone'))),
+  R('kiosk-zone', 'an owner can still choose Eastern, and the change is written down', { table: 'companies', method: 'PATCH', filter: 'id=eq.c1', body: { digest_timezone: 'America/Toronto' }, ...own },
+    r => r.status === 200 && r.calls.some(c => /^PATCH \/rest\/v1\/companies/.test(c) && c.includes('America/Toronto')) && r.audit.length === 2),   // the usual write entry and company_time_zone
+  R('kiosk-zone', 'a manager cannot change the zone', { table: 'companies', method: 'PATCH', filter: 'id=eq.c1', body: { digest_timezone: 'America/Phoenix' }, ...mgr },
+    r => r.status === 403 && !r.calls.some(c => /^PATCH /.test(c))),
   R('kiosk-integrity', 'garbage time is replaced and flagged', { ...KI, body: { emp_id: 'e1', type: 'IN', site_id: 's1', punch_date: '2026-12-19', punch_time: "10:00:00' or 1=1" } },
     r => { const b = posted(r, 'punches'); return r.status === 201 && b && b.review_flags?.[0] === 'time_mismatch' && !/or 1=1/.test(JSON.stringify(b)); }),
   R('kiosk-integrity', 'an invalid punch type is refused', { ...KI, body: { emp_id: 'e1', type: 'MANUAL', site_id: 's1' } }, r => r.status === 400 && !posted(r, 'punches')),
@@ -1545,6 +1566,7 @@ const cases = [
 async function run(handler) {
   const results = [];
   for (const c of cases) {
+    currentZone = c.payload?.body?.geo_accuracy_m;
     upstream = [];
     globalThis.fetch = makeFetch();
     const pending = [];

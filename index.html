@@ -2957,6 +2957,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <hr class="divider">
         <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="reg.companyInfo">Company Information</p>
         <div class="form-group"><label data-i18n="reg.companyName">Company Name</label><input type="text" id="regCompany" placeholder="Acme Corp"></div>
+        <div class="form-group"><label for="regTimezone" data-i18n="tz.label">Time zone</label><select id="regTimezone"></select></div>
         <div class="form-group"><label for="regHeard" data-i18n="reg.heardLabel">How did you hear about us? (optional)</label><select id="regHeard"><option value="" data-i18n="reg.heardNone">Choose…</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="google" data-i18n="reg.heardGoogle">Google search</option><option value="friend" data-i18n="reg.heardFriend">A friend or colleague</option><option value="accountant" data-i18n="reg.heardAccountant">My accountant or bookkeeper</option><option value="other" data-i18n="reg.heardOther">Other</option></select></div>
         <!-- Referral program: shown only while the offer is open (referralSyncRegister) -->
         <div class="form-group" id="regReferralGroup" style="display:none"><label for="regReferral" data-i18n="ref.regLabel">Referral code (optional)</label><input type="text" id="regReferral" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD2345" style="text-transform:uppercase;letter-spacing:1px"><p style="font-size:12px;color:var(--text3);margin-top:4px;margin-bottom:0" data-i18n="ref.regHelp">Have a code from another business? You get 10% off your first paid month.</p></div>
@@ -2989,6 +2990,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     <button class="btn-secondary" style="width:auto;padding:9px 16px;font-size:13px" onclick="renderDashboard()"><span data-i18n="dash.refresh">↻ Refresh</span></button>
   </div>
   <div id="referralDashBanner" style="display:none"></div>
+  <div id="tzDashBanner" style="display:none"></div>
   <div id="holidayDashBanner" style="display:none"></div>
   <div id="appsDashBanner" style="display:none"></div>
   <div id="setupChecklist" style="display:none"></div>
@@ -3475,14 +3477,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       </div>
       <div class="form-group" style="flex:1 1 130px;margin-bottom:0">
         <label style="font-size:11px;color:var(--text3)" data-i18n="recip.timezone">Timezone</label>
-        <select id="recipTimezone" onchange="savePayrollScheduleSettings()" style="width:100%;padding:6px 8px;font-size:12px;margin-top:3px">
-          <option value="America/St_Johns" data-i18n="modal.tzNewfoundland">Newfoundland</option>
-          <option value="America/Halifax" data-i18n="modal.tzAtlantic">Atlantic</option>
-          <option value="America/Toronto" data-i18n="modal.tzEastern">Eastern</option>
-          <option value="America/Winnipeg" data-i18n="modal.tzCentral">Central</option>
-          <option value="America/Edmonton" data-i18n="modal.tzMountain">Mountain</option>
-          <option value="America/Vancouver" data-i18n="modal.tzPacific">Pacific</option>
-        </select>
+        <select id="recipTimezone" onchange="savePayrollScheduleSettings()" style="width:100%;padding:6px 8px;font-size:12px;margin-top:3px"></select>
       </div>
     </div>
     <div id="recipList"></div>
@@ -4560,6 +4555,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
       <div class="form-group"><label data-i18n="reg.companyAddress">Corporate Address</label><input type="text" id="companyAddress" placeholder="123 Main St, City"></div>
       <div class="form-group"><label data-i18n="reg.companyPhone">Company Phone</label><input type="text" id="companyPhone" placeholder="+1 (555) 000-0000"></div>
     </div>
+    <div class="form-group"><label for="companyTimezone" data-i18n="tz.label">Time zone</label><select id="companyTimezone"></select><div style="font-size:11px;color:var(--text3);margin-top:4px" data-i18n="tz.hint">Used for phone clock-ins, emails, alerts and calendar links.</div></div>
     <div class="form-row">
       <div class="form-group"><label data-i18n="modal.industry">Industry</label><input type="text" id="companyIndustry" data-i18n="modal.industryPlaceholder" placeholder="Technology, Retail..."></div>
       <div class="form-group"><label data-i18n="modal.description">Description</label><input type="text" id="companyDesc" data-i18n="modal.descPlaceholder" placeholder="Optional"></div>
@@ -5508,6 +5504,7 @@ function referralBannerHide(k){
 }
 function renderReferralBanners(){
   renderHolidayBanners();   // the holiday greeting is drawn wherever the referral banners are
+  renderTzNotice();
   renderAppsBanners();      // and so is the "phone apps are on the way" notice
   const open=referralOpen();
   const strip=(k,text,cta,action)=>`<div class="ref-banner" role="note" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:10px 16px;background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(79,142,247,.14));border:1px solid var(--border);color:var(--text);font-size:13.5px;line-height:1.45">
@@ -6823,11 +6820,142 @@ function togglePw(inputId,btn){
   btn.setAttribute('aria-label',show?'Hide password':'Show password');
 }
 
+// ═══════════════════════════════════════════════════
+// TIME ZONES
+// ═══════════════════════════════════════════════════
+// companies.digest_timezone is the company's zone: phone punches, emails, alerts and calendar links use it.
+// British Columbia (UTC-7) and Alberta (UTC-6) stopped changing their clocks on 2026-11-01. Databases, tablets and
+// computers with an older time zone table still move them back an hour in winter, so both provinces are stored under
+// a zone with the same fixed offset (see migration 20261229_time_zones.sql), and this page never asks the device what
+// time it is there: it adds the offset itself.
+const TZ_CHOICES=[
+  ['ca',['America/St_Johns','America/Halifax','America/Toronto','America/Winnipeg','America/Regina','America/Swift_Current','America/Dawson_Creek','America/Whitehorse']],
+  ['us',['America/New_York','America/Chicago','America/Denver','America/Phoenix','America/Los_Angeles','America/Anchorage','Pacific/Honolulu']]];
+// Names a device may report -> the choice above.
+const TZ_ALIAS={'America/Vancouver':'America/Dawson_Creek','Canada/Pacific':'America/Dawson_Creek','America/Fort_Nelson':'America/Dawson_Creek','America/Creston':'America/Dawson_Creek',
+  'America/Edmonton':'America/Swift_Current','Canada/Mountain':'America/Swift_Current','America/Swift_Current':'America/Regina','Canada/Saskatchewan':'America/Regina',
+  'America/Montreal':'America/Toronto','America/Thunder_Bay':'America/Toronto','America/Nipigon':'America/Toronto','America/Iqaluit':'America/Toronto','Canada/Eastern':'America/Toronto',
+  'America/Moncton':'America/Halifax','America/Glace_Bay':'America/Halifax','America/Goose_Bay':'America/Halifax','Canada/Atlantic':'America/Halifax','Canada/Newfoundland':'America/St_Johns',
+  'America/Rainy_River':'America/Winnipeg','Canada/Central':'America/Winnipeg','America/Dawson':'America/Whitehorse','Canada/Yukon':'America/Whitehorse',
+  'America/Detroit':'America/New_York','US/Eastern':'America/New_York','US/Michigan':'America/New_York','America/Menominee':'America/Chicago','US/Central':'America/Chicago',
+  'America/Boise':'America/Denver','US/Mountain':'America/Denver','US/Arizona':'America/Phoenix','US/Pacific':'America/Los_Angeles',
+  'America/Juneau':'America/Anchorage','America/Sitka':'America/Anchorage','America/Nome':'America/Anchorage','America/Yakutat':'America/Anchorage','US/Alaska':'America/Anchorage','US/Hawaii':'Pacific/Honolulu'};
+// Zones that always show the same time count as the same one when we ask whether the setting is right.
+const TZ_SAME={'America/New_York':'America/Toronto','America/Chicago':'America/Winnipeg','America/Swift_Current':'America/Regina','America/Whitehorse':'America/Dawson_Creek','America/Phoenix':'America/Dawson_Creek'};
+// BC and Alberta since 2026-11-01: minutes from UTC, the rules before that date, and the names their devices report. The
+// US names are there too: a computer with a US region says Los Angeles in Vancouver, so that name alone proves nothing.
+const TZ_FIXED={'America/Dawson_Creek':{min:-420,before:'America/Vancouver',dev:['America/Vancouver','Canada/Pacific','America/Los_Angeles']},
+  'America/Swift_Current':{min:-360,before:'America/Edmonton',dev:['America/Edmonton','Canada/Mountain','America/Denver']}};
+const TZ_UNSURE=['America/Los_Angeles','US/Pacific','America/Denver','US/Mountain','America/Boise'];
+function _own(o,k){ return Object.prototype.hasOwnProperty.call(o,k); }   // old tablets have no Object.hasOwn
+let _tzSkewMs=0;   // server clock minus this tablet's clock, learnt when a terminal loads
+function deviceTzName(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(_){ return ''; } }
+function tzKnown(z){ return TZ_CHOICES.some(g=>g[1].includes(z)); }
+function deviceTzUnsure(){ return TZ_UNSURE.includes(deviceTzName()); }
+// The choice that fits this device, or '' when we cannot tell (US Pacific or BC?) or do not list it.
+function deviceTzChoice(){
+  const n=deviceTzName();
+  if(deviceTzUnsure()) return '';
+  if(_own(TZ_ALIAS,n)) return TZ_ALIAS[n];
+  if(n.startsWith('America/Indiana/')||n.startsWith('America/Kentucky/')) return n.endsWith('Knox')||n.endsWith('Tell_City')?'America/Chicago':'America/New_York';
+  if(n.startsWith('America/North_Dakota/')) return 'America/Chicago';
+  return tzKnown(n)?n:'';
+}
+// A stored value -> a choice (an old name still in a page's memory becomes the new one).
+function tzStored(z){ return z==='America/Vancouver'?'America/Dawson_Creek':z==='America/Edmonton'?'America/Swift_Current':tzKnown(z)?z:'America/Toronto'; }
+function tzRule(z){ return _own(TZ_SAME,z)?TZ_SAME[z]:z; }
+function tzLabel(z){ return t('tz.'+z.split('/')[1]); }
+// 'choose' adds an empty first line, 'other' a last line for a place we do not list.
+function fillTzSelect(id,value,extra){
+  const el=document.getElementById(id); if(!el) return;
+  const ask=extra?`<option value="">${esc(t('tz.choose'))}</option>`:'';
+  el.innerHTML=ask+TZ_CHOICES.map(([k,zs])=>`<optgroup label="${esc(t('tz.'+k))}">${zs.map(z=>`<option value="${z}">${esc(tzLabel(z))}</option>`).join('')}</optgroup>`).join('')
+    +(extra==='other'?`<option value="other">${esc(t('tz.other'))}</option>`:'');
+  el.value=value;
+}
+// The zone of a company (the current one when none is given), or '' while it is still on the default: then this page
+// trusts the device, as it always did.
+function companyZone(coId){
+  const cur=Ctx.get()?.co, co=coId?(C.companies.find(c=>c.id===coId)||(cur?.id===coId?cur:null)):cur;
+  const z=tzStored(co?.digest_timezone);
+  return z==='America/Toronto'?'':z;
+}
+// Minutes from UTC in a zone at a moment.
+function zoneMin(z,ms){
+  const p={}; new Intl.DateTimeFormat('en-US',{timeZone:z,hour12:false,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'})
+    .formatToParts(new Date(ms)).forEach(x=>{p[x.type]=+x.value;});
+  return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second)-Math.floor(ms/1000)*1000)/60000);
+}
+// A date and time as typed by a person -> the exact moment (ISO). Used by every manual punch. The time is the
+// company's, whatever this computer says: an owner may be in another province, or the computer an hour behind.
+function wallToIso(date,time,coId){
+  const z=companyZone(coId), f=TZ_FIXED[z];
+  if(!z) return new Date(`${date}T${time}`).toISOString();
+  const wall=Date.parse(`${date}T${time}Z`);
+  if(f&&String(date)>='2026-11-01') return new Date(wall-f.min*60000).toISOString();
+  const rule=f?f.before:z;
+  let ms=wall-zoneMin(rule,wall)*60000;
+  ms=wall-zoneMin(rule,ms)*60000;
+  return new Date(ms).toISOString();
+}
+// The date, time and Intl options that show now as this device's wall clock should read. Only a device that is in the
+// company's own province is corrected; any other keeps its clock.
+function wallOf(){
+  const f=TZ_FIXED[companyZone()], ms=Date.now()+_tzSkewMs;
+  if(!f||!f.dev.includes(deviceTzName())||ms<Date.UTC(2026,10,1,9)){
+    const d=new Date(); return {d,opt:{},date:d.toLocaleDateString('en-CA'),time:d.toLocaleTimeString('en-US',{hour12:false})};
+  }
+  const d=new Date(ms+f.min*60000), iso=d.toISOString();
+  return {d,opt:{timeZone:'UTC'},date:iso.slice(0,10),time:iso.slice(11,19)};
+}
+// The new company's zone, right after sign-up. Best effort: the dashboard notice catches a miss.
+async function saveSignupZone(coId,zone){
+  if(!coId||!tzKnown(zone)||zone==='America/Toronto') return;
+  try{ await DB.update('companies',`id=eq.${coId}`,{digest_timezone:zone}); }
+  catch(e){ console.warn('Time zone not saved:',e&&e.message); }
+}
+// Every company started on Eastern time because sign-up did not ask. An owner whose device is elsewhere is asked where the
+// team works. Once a zone is chosen this never shows again, so a trip cannot change a right setting.
+function _tzNoticeKey(co){ return 'pc_tz_ok_'+co.id; }
+function tzNoticeCo(){
+  if(!isLoggedIn()||isDemo()||isSuperAdmin()||isManager()) return null;
+  const co=C.companies.find(c=>c.id===Ctx.get()?.co?.id)||(C.companies.length===1?C.companies[0]:null);
+  if(!co||tzStored(co.digest_timezone)!=='America/Toronto') return null;
+  const dev=deviceTzChoice();
+  if(dev?tzRule(dev)==='America/Toronto':!deviceTzUnsure()) return null;
+  try{ if(localStorage.getItem(_tzNoticeKey(co))==='1') return null; }catch(_){}
+  return co;
+}
+function renderTzNotice(){
+  const box=document.getElementById('tzDashBanner'); if(!box) return;
+  const co=tzNoticeCo();
+  box.style.display=co?'':'none';
+  box.innerHTML=co?`<div role="note" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px;border:1px solid var(--amber);border-radius:var(--r-md)">
+    <span style="flex:1 1 100%">${esc(t('tz.notice').replace('{co}',()=>co.name))}</span>
+    <select id="tzNoticePick" aria-label="${esc(t('tz.label'))}" style="flex:1;min-width:180px;width:auto"></select>
+    <button class="btn-primary" style="width:auto;padding:8px 14px;font-size:13px" onclick="withBusy(this,tzNoticeUse)">${esc(t('tz.use'))}</button>
+    <button class="link-btn" style="font-size:12px" onclick="tzNoticeKeep()">${esc(t('tz.keep'))}</button></div>`:'';
+  if(co) fillTzSelect('tzNoticePick','','choose')   // never chosen for them: the owner may be travelling;
+}
+async function tzNoticeUse(){
+  const co=tzNoticeCo(), z=document.getElementById('tzNoticePick')?.value; if(!co) return renderTzNotice();
+  if(!tzKnown(z)){ showToast(t('tz.pick'),'info'); return; }
+  if(z==='America/Toronto') return tzNoticeKeep();
+  try{
+    await DB.update('companies',`id=eq.${co.id}`,{digest_timezone:z});
+    co.digest_timezone=z;
+    const ctx=Ctx.get(); if(ctx?.co?.id===co.id) Ctx.set({...ctx,co:{...ctx.co,digest_timezone:z}});
+    showToast(t('tz.saved'),'success');
+  }catch(e){ showToast(e.message,'error'); }
+  renderTzNotice();
+}
+function tzNoticeKeep(){ const co=tzNoticeCo(); if(co){ try{ localStorage.setItem(_tzNoticeKey(co),'1'); }catch(_){} } renderTzNotice(); }
+
 function updateClock(){
-  const n=new Date();
-  document.getElementById('liveTime').textContent=n.toLocaleTimeString('en-US',{hour12:false});
+  const w=wallOf();
+  document.getElementById('liveTime').textContent=w.d.toLocaleTimeString('en-US',{hour12:false,...w.opt});
   const locale=(typeof _appLang!=='undefined'&&_appLang==='fr')?'fr-CA':'en-US';
-  document.getElementById('liveDate').textContent=n.toLocaleDateString(locale,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('liveDate').textContent=w.d.toLocaleDateString(locale,{weekday:'long',year:'numeric',month:'long',day:'numeric',...w.opt});
 }
 
 // ═══════════════════════════════════════════════════
@@ -8505,6 +8633,9 @@ const HELP_ARTICLES=[
   {id:'fixedpay', go:'fixedpay', tk:'faq.q35', dk:'faq.a35', cat:'payroll', icon:'i-clock', pages:['admin','reports','activity'],
    kw:{en:'fixed paid time per shift flat rate run delivery driver one hour per trip pay per run piece fixed hours courier route',
        fr:'temps paye fixe par quart forfait tournee livraison chauffeur une heure par voyage paye par tournee heures fixes messager route'}},
+  {id:'timezone', tk:'help.tzTitle', dk:'help.tzDesc', cat:'fix', icon:'i-clock', pages:['settings','admin'],
+   kw:{en:'time zone wrong hour one hour early late off clock change daylight saving alberta british columbia bc vancouver calgary edmonton saskatchewan summer time winter',
+       fr:'fuseau horaire mauvaise heure une heure avance retard decalage changement d heure alberta colombie britannique vancouver calgary edmonton saskatchewan heure d ete hiver'}},
   {id:'billinghold', tk:'faq.q39', dk:'faq.a39', cat:'fix', icon:'i-key', pages:[],
    kw:{en:'account on hold failed payment declined card billing link locked out cannot sign in suspended owner update payment method stripe invoice',
        fr:'compte en pause paiement refuse carte lien de facturation bloque impossible de se connecter suspendu proprietaire mode de paiement stripe facture'}},
@@ -9487,6 +9618,7 @@ async function doRegister(){
 
   const company=document.getElementById('regCompany').value.trim();
   if(!company){showMsg('registerMsg',t('msg.allRequired'),'error');return;}
+  if(!document.getElementById('regTimezone').value){showMsg('registerMsg',t('tz.pick'),'error');return;}
 
   // Signup used to ask for address, phone, industry, week start, payroll frequency, the
   // payroll cycle anchor date, an overtime toggle and a logo — thirteen fields before an
@@ -9508,7 +9640,7 @@ async function doRegister(){
   try{
 
     const heard=(document.getElementById('regHeard')||{}).value||'';
-    pendingVerify={firstName,lastName,email,pass,company,address,phone,industry,weekStart,payrollFreq,anchorDate,trackOvertime,logoFile,heard,refCode:_ref.code};
+    pendingVerify={firstName,lastName,email,pass,company,address,phone,industry,weekStart,payrollFreq,anchorDate,trackOvertime,logoFile,heard,refCode:_ref.code,timezone:document.getElementById('regTimezone').value};
     try{
       const rr = await DB.requestRegistrationCode(email, name);
       if(rr && rr.ok===false && rr.error==='email_taken'){
@@ -9588,6 +9720,7 @@ async function doVerify(){
     Sess.set({id:newAdmin[0].id,name:newAdmin[0].name,email:newAdmin[0].email,role:'admin',plan:'free',token:_tok});
     DB.update('admins',`id=eq.${newAdmin[0].id}`,{last_login:new Date().toISOString()});
     if(newCo?.[0]) Ctx.set({co:newCo[0],site:null});
+    await saveSignupZone(newCo?.[0]?.id,pendingVerify.timezone);
     // Best effort: a failed logo upload never blocks a new account.
     if(pendingVerify.logoFile && newCo?.[0] && _tok){
       try{
@@ -9819,6 +9952,7 @@ async function providerEnter(token,adminId,msgId,opts){
   // sign-in: the dashboard opens anyway and loads again by itself.
   const load=async()=>{ try{ await refreshCache(); }catch(e){ console.warn('First load after sign-in failed:',e&&e.message); } };
   if(opts.isNew){
+    await saveSignupZone(opts.companyId,opts.timezone);
     await load();
     const co=(C.companies||[]).find(c=>c.id===opts.companyId)||(C.companies||[])[0];
     if(co) Ctx.set({co:co,site:null});
@@ -9876,6 +10010,7 @@ async function providerSignupFinish(){
   const last=document.getElementById('regLastName').value.trim();
   const company=document.getElementById('regCompany').value.trim();
   if(!first||!last||!company){ showMsg('registerMsg',t('msg.allRequired'),'error'); return; }
+  if(!document.getElementById('regTimezone').value){ showMsg('registerMsg',t('tz.pick'),'error'); return; }
   if(first.length>60||last.length>60||company.length>120){ showMsg('registerMsg',providerErrorText('bad_request',p.provider),'error'); return; }
   const _ref=await referralCheckSignup();
   if(!_ref.ok) return;
@@ -9886,7 +10021,7 @@ async function providerSignupFinish(){
     signup_source:{utm_source:src.s||null,utm_medium:src.m||null,utm_campaign:src.c||null,utm_content:src.t||null,referrer_host:src.r||null,heard:heard||null}});
   const d=r.data;
   if(d.ok===true&&typeof d.session_token==='string'&&d.admin_id){
-    await providerEnter(d.session_token,d.admin_id,'registerMsg',{isNew:true,companyId:d.company_id||null,refCode:_ref.code});
+    await providerEnter(d.session_token,d.admin_id,'registerMsg',{isNew:true,companyId:d.company_id||null,refCode:_ref.code,timezone:document.getElementById('regTimezone').value});
     return;
   }
   if(d.mfa_required){ showMsg('registerMsg',esc(t('auth.twoStepNotHere')),'error'); return; }
@@ -12522,12 +12657,14 @@ async function executePunch(empId,type,isBreak,opts){
       labelId=inheritedLabel(empId);          // back from a break: the same work as before it
     }
 
-    const now=new Date();
-    const punch_date=now.toLocaleDateString('en-CA');
-    const punch_time=now.toLocaleTimeString('en-US',{hour12:false});
+    const now=wallOf();
+    const punch_date=now.date;
+    const punch_time=now.time;
     let switchOutDone=false;
     try{
       const payload={emp_id:empId,emp_name:emp.name,company_id:ctx.co.id,type,punch_date,punch_time};
+      // A terminal names its zone when its own clock table may be out of date: the server then sets the time itself.
+      if(!Sess.get()&&Object.values(TZ_FIXED).some(f=>f.dev.includes(deviceTzName()))) payload.tz=deviceTzName();
       if(isBreak)payload.is_break=true;
       if(labelId)payload.label_id=labelId;
       if(ctx.site){payload.site_id=ctx.site.id;payload.site_name=ctx.site.name;}
@@ -12550,7 +12687,7 @@ async function executePunch(empId,type,isBreak,opts){
         _rememberLocalPunch(r?.[0]);
       }
       if(typeof _dcOnPunch==='function')_dcOnPunch();
-      const timeStr = now.toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit'});
+      const timeStr = now.d.toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit',...now.opt});
       const geoNote = geoResult.status==='ok' ? ` · ${geoResult.distance}m` : '';
       const switchedName=((_punchLabels.find(l=>l.id===labelId))||{}).name||'';
       const msg = isSwitch
@@ -12566,7 +12703,7 @@ async function executePunch(empId,type,isBreak,opts){
       // reply lost. _kioskInsertPunch already tried twice with the same operation id; if neither try got an answer,
       // ask the server before telling anyone it failed, so a person is not sent to punch twice.
       if(!switchOutDone && !isSwitch && !e._raw && await kioskPunchLanded(empId,type,isBreak)){
-        const tStr=new Date().toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit'});
+        const tw=wallOf(), tStr=tw.d.toLocaleTimeString(_appLang==='fr'?'fr-CA':'en-US',{hour:'2-digit',minute:'2-digit',...tw.opt});
         showPunchMsg(isBreak
           ? (type==='OUT' ? `&#10003; ${esc(emp.name)} ${t('punch.breakStarted')||'started their break'} ${tStr}` : `&#10003; ${esc(emp.name)} ${t('punch.breakEnded')||'ended their break'} ${tStr}`)
           : `&#10003; ${esc(emp.name)} ${type==='IN'?(t('punch.successIn')||'clocked IN at'):(t('punch.successOut')||'clocked OUT at')} ${tStr}`,'success');
@@ -12696,11 +12833,11 @@ function openMissedPunchModal(prefillEmpId, prefillType, prefillDate){
     siteEmps.map(e=>`<option value="${e.id}">${esc(e.name)}${e.emp_code?' ('+esc(e.emp_code)+')':''}</option>`).join('');
   if(prefillEmpId) sel.value = prefillEmpId;
   document.getElementById('missedPunchType').value = prefillType||'IN';
-  const now = new Date();
+  const now = wallOf();
   // prefillDate carries the day of the punch being corrected; leave the time blank for a past day
   // so the person has to state when they actually left instead of accepting "now".
-  document.getElementById('missedPunchDate').value = prefillDate || now.toLocaleDateString('en-CA');
-  setMissedPunchTime(prefillDate ? '' : now.toTimeString().slice(0,5));
+  document.getElementById('missedPunchDate').value = prefillDate || now.date;
+  setMissedPunchTime(prefillDate ? '' : now.time.slice(0,5));
   document.getElementById('missedPunchNotes').value = '';
   document.getElementById('missedPunchMsg').innerHTML = '';
   applyAllTranslations();
@@ -14549,7 +14686,7 @@ async function _doApproveMissedPunch(req,punch_date,punch_time_raw){
   const sess=Sess.get();
   const punch_time=(punch_time_raw||'').slice(0,5);
   const fullTime=punch_time+':00';
-  const punched_at=new Date(`${punch_date}T${fullTime}`).toISOString();
+  const punched_at=wallToIso(punch_date,fullTime,req.company_id);
   const site=C.sites.find(s=>s.id===req.site_id);
   // Approving inserts a real punch, so it needs the same sequence guard as adding one by hand.
   // _punchSequenceError returns {error} for a state that must not be written, {warn} for one the
@@ -15652,6 +15789,7 @@ function openAddCompanyModal(){
   if(form) form.style.display='';
   if(saveBtn) saveBtn.style.display='';
   ['companyName','companyAddress','companyPhone','companyIndustry','companyDesc'].forEach(id=>document.getElementById(id).value='');
+  fillTzSelect('companyTimezone',deviceTzChoice()||tzStored(C.companies[0]?.digest_timezone));
   document.getElementById('companyWeekStart').value='monday';
   document.getElementById('companyPayrollFreq').value='biweekly';
   document.getElementById('companyPunchRounding').value='0';
@@ -15697,6 +15835,7 @@ function _fillCompanyForm(co){
   document.getElementById('companyPhone').value=co.phone||'';
   document.getElementById('companyIndustry').value=co.industry||'';
   document.getElementById('companyDesc').value=co.description||'';
+  fillTzSelect('companyTimezone',tzStored(co.digest_timezone));
   document.getElementById('companyWeekStart').value=co.week_start||'monday';
   document.getElementById('companyPayrollFreq').value=co.payroll_frequency||'biweekly';
   document.getElementById('companyPunchRounding').value=String(co.punch_rounding||0);
@@ -16060,6 +16199,8 @@ async function saveCompany(){
   const employee_availability_enabled=document.getElementById('empAvailThumb').style.left==='20px';
   // Sent only when it was changed here, so a page left open does not turn back on what someone else turned off.
   const _mgrChange=mgrPermChanges(_storedCo);
+  const _tzPick=document.getElementById('companyTimezone').value;
+  if(tzKnown(_tzPick)&&_tzPick!==(_storedCo&&_storedCo.digest_timezone)) _mgrChange.digest_timezone=_tzPick;
   const _availChange=employee_availability_enabled!==!!(_storedCo&&_storedCo.employee_availability_enabled)?{employee_availability_enabled}:{};
   // Declared before first use: reading it below while it was still unset threw for every account without
   // the Scheduling add-on, so their company settings silently never saved.
@@ -16102,7 +16243,7 @@ async function saveCompany(){
       const ctx=Ctx.get();if(ctx?.co?.id===editId){Ctx.set({...ctx,co:{...ctx.co,name,address,phone,week_start,payroll_frequency,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,employee_availability_enabled,punch_label_mode,evening_start,evening_end,evening_days,logo_url:viewUrl(logo_url)}});updateContextPill();}
     }else{
       const sess=Sess.get();
-      const r=await DB.insert('companies',{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,..._availChange,punch_label_mode,evening_start,evening_end,evening_days,logo_url,admin_id:sess?.id||null});
+      const r=await DB.insert('companies',{name,address:address||null,phone:phone||null,industry,description,week_start,payroll_frequency,punch_rounding,alerts_enabled,alert_forgot_out,alert_overtime,forgot_out_hours,ot_daily_hours,ot_weekly_hours,payroll_anchor_date,track_overtime,track_lunch_breaks,lunch_break_paid_minutes,visitor_checkin_enabled,remote_punch_enabled,arrival_prompts_enabled,managers_see_all_sites,..._availChange,digest_timezone:tzStored(_tzPick),punch_label_mode,evening_start,evening_end,evening_days,logo_url,admin_id:sess?.id||null});
       if(r?.[0] && _newLogoFile){
         try{
           const _lu=await uploadImage(_newLogoFile,'logos',`logo-${name.replace(/\s+/g,'-').toLowerCase()}`,{companyId:r[0].id});
@@ -16166,7 +16307,7 @@ async function renderRecipients(){
     const delaySel=document.getElementById('recipDelayDays'), hourSel=document.getElementById('recipHour'), tzSel=document.getElementById('recipTimezone');
     if(delaySel) delaySel.value=String(co.payroll_report_delay_days??0);
     if(hourSel) hourSel.value=String(co.payroll_report_hour??8);
-    if(tzSel) tzSel.value=co.digest_timezone||'America/Toronto';
+    if(tzSel) fillTzSelect('recipTimezone',tzStored(co.digest_timezone));
   }
 
   // Automatic payroll summaries are a Starter-and-up feature. Outside the preview the recipients stay on
@@ -16224,10 +16365,13 @@ async function savePayrollScheduleSettings(){
   if(!coId) return;
   const payroll_report_delay_days=parseInt(document.getElementById('recipDelayDays').value,10)||0;
   const payroll_report_hour=parseInt(document.getElementById('recipHour').value,10)||0;
-  const digest_timezone=document.getElementById('recipTimezone').value||'America/Toronto';
+  const co=C.companies.find(c=>c.id===coId), _tz=document.getElementById('recipTimezone').value;
+  const digest_timezone=tzKnown(_tz)?_tz:tzStored(co?.digest_timezone);
   try{
-    await DB.update('companies',`id=eq.${coId}`,{payroll_report_delay_days,payroll_report_hour,digest_timezone});
-    const co=C.companies.find(c=>c.id===coId);
+    await DB.update('companies',`id=eq.${coId}`,{payroll_report_delay_days,payroll_report_hour});
+    // The zone goes on its own and only when it was changed here: secure-db ignores Eastern sent with the hour (pages from
+    // before 2026-12 always send it).
+    if(digest_timezone!==tzStored(co?.digest_timezone)) await DB.update('companies',`id=eq.${coId}`,{digest_timezone});
     if(co)Object.assign(co,{payroll_report_delay_days,payroll_report_hour,digest_timezone});
     const ctx=Ctx.get();if(ctx?.co?.id===coId){Ctx.set({...ctx,co:{...ctx.co,payroll_report_delay_days,payroll_report_hour,digest_timezone}});}
     showToast(t('recip.scheduleSaved')||'Delivery schedule updated.','success');
@@ -17974,14 +18118,18 @@ async function savePunchEdit(){
   if(!punch_date||!punch_time){showMsg('editPunchMsg',t('editPunch.needDateTime'),'error');return;}
   if(!/^\d{2}:\d{2}(:\d{2})?$/.test(punch_time)){showMsg('editPunchMsg',t('editPunch.timeFormat'),'error');return;}
   const fullTime=punch_time.length===5?punch_time+':00':punch_time;
-  const punched_at=new Date(`${punch_date}T${fullTime}`).toISOString();
+  const punchRow=C.punches.find(p=>p.id===id);
+  let punched_at=wallToIso(punch_date,fullTime,punchRow?.company_id);
+  // Only the site, type or label changed: keep the exact moment. The time shown may be some hours off (a company whose time
+  // zone was set late), and saving must not move the hours. A bigger gap is a late sync: saving again repairs that one.
+  if(punchRow&&punchRow.punched_at&&punchRow.punch_date===punch_date&&String(punchRow.punch_time||'').slice(0,5)===fullTime.slice(0,5)
+     &&Math.abs(new Date(punchRow.punched_at)-new Date(punched_at))<=6.2*3600000) punched_at=punchRow.punched_at;
   const site=C.sites.find(s=>s.id===site_id);
 
   // The site dropdown lets an admin pick any of the company's sites, but a punch filed under
   // the wrong one is invisible to that employee's own kiosk (punch reads there are server-forced
   // to its own site) — silently leaving them looking permanently clocked in. Warn before letting
   // a choice that doesn't match the employee's own site through.
-  const punchRow=C.punches.find(p=>p.id===id);
   const emp=C.employees.find(e=>e.id===punchRow?.emp_id);
   if(emp?.site_id && site_id && !worksAtSite(emp,site_id)){
     const home=C.sites.find(s=>s.id===emp.site_id);
@@ -18171,8 +18319,8 @@ async function saveAddPunch(){
     showMsg('addPunchMsg',t('addPunch.errTimeFormat')||'Time must be HH:MM or HH:MM:SS.','error');return;}
   const pad=v=>v.length===5?v+':00':v;
   const fullTime=pad(punch_time);
-  const punched_at=new Date(`${punch_date}T${fullTime}`).toISOString();
   const emp=C.employees.find(e=>e.id===empId);
+  const punched_at=wallToIso(punch_date,fullTime,emp?.company_id);
   const ctx=Ctx.get();
   // Always the selected employee's own site, never the admin's current site filter — a punch
   // belongs where the employee actually works, regardless of which site the admin dashboard
@@ -18191,7 +18339,7 @@ async function saveAddPunch(){
       const d=new Date(`${punch_date}T00:00:00`); d.setDate(d.getDate()+1);
       outDate=d.toLocaleDateString('en-CA');
     }
-    punched_at_out=new Date(`${outDate}T${fullTimeOut}`).toISOString();
+    punched_at_out=wallToIso(outDate,fullTimeOut,emp?.company_id);
   }
 
   // Guard the IN/OUT sequence — without this an admin could add a second IN for someone who was
@@ -19932,6 +20080,7 @@ async function init(){
         if(_br.status===401){ const _bj=await _br.json().catch(()=>null); if(_kioskDeviceRefused(_bj)) return; }
         if(!_br.ok) throw new Error('bootstrap '+_br.status);
         boot=await _br.json();
+        if(boot&&typeof boot.server_now==='number'){ const _sk=boot.server_now-Date.now(); _tzSkewMs=Math.abs(_sk)>120000?_sk:0; }
         if(!boot||typeof boot!=='object'||typeof boot.ok!=='boolean'||(boot.ok&&!boot.site)) throw new Error('bootstrap shape');
       }catch(_sd){
         try{ boot = await DB.rpc('get_kiosk_bootstrap_v2',{p_site_id:kioskSiteId}); }
@@ -19947,6 +20096,7 @@ async function init(){
         return;
       }
       const co = boot.company;
+      if(co&&boot.time_zone) co.digest_timezone=boot.time_zone;
       if(!co){
         document.getElementById('loadingOverlay').classList.add('hidden');
         updateNav();
@@ -22632,7 +22782,11 @@ en:{
 'modal.remoteAccessSettings':'Remote Access','modal.enableRemotePunch':'Allow Remote Clock-In',
 'modal.arrivalPrompts':'Arrival and departure reminders','modal.arrivalPromptsDesc':'In the PunchClock Crew phone app, an employee who arrives at or leaves a site gets a notification asking them to clock in or out. One tap records it. Nothing is punched automatically. Turn it on for each employee in their profile.','modal.arrivalPromptsAll':'Turn on for everyone with phone clock-in','modal.arrivalPromptsAllConfirm':'Turn on arrival and departure reminders for {n} employee(s) who can clock in from their phone? Each of them still has to agree in the app.','modal.arrivalPromptsAllDone':'Reminders turned on for {n} employee(s).','modal.arrivalPromptsAllNone':'Everyone with phone clock-in already has reminders on.',
 'modal.remotePunchDesc':'Makes remote clock-in available for this account. Nobody gets it automatically — grant it to specific employees (or all employees at a site) from the Employees page.',
-'modal.tzNewfoundland':'Newfoundland','modal.tzAtlantic':'Atlantic','modal.tzEastern':'Eastern','modal.tzCentral':'Central','modal.tzMountain':'Mountain','modal.tzPacific':'Pacific',
+'help.tzTitle':'The time is one hour off. What do I check?','help.tzDesc':'Open Settings and choose the Time zone where your team works. Phone clock-ins, emails, alerts and calendar links use it. British Columbia and Alberta stopped changing their clocks in November 2026: pick your province and PunchClock Crew keeps the right time all year, even on a tablet that was not updated. Times already recorded do not change; you can correct them in Activity.',
+'tz.ca':'Canada','tz.us':'United States','tz.other':'Not listed','tz.label':'Time zone','tz.hint':'Used for phone clock-ins, emails, alerts and calendar links.',
+'tz.St_Johns':'Newfoundland','tz.Halifax':'Atlantic','tz.Toronto':'Eastern (Ontario, Quebec)','tz.Winnipeg':'Central (Manitoba)','tz.Regina':'Saskatchewan','tz.Swift_Current':'Alberta and southeastern BC','tz.Dawson_Creek':'British Columbia','tz.Whitehorse':'Yukon',
+'tz.New_York':'US Eastern','tz.Chicago':'US Central','tz.Denver':'US Mountain','tz.Phoenix':'Arizona','tz.Los_Angeles':'US Pacific','tz.Anchorage':'Alaska','tz.Honolulu':'Hawaii',
+'tz.notice':'Where does your team work? {co} is set to Eastern time (Ontario, Quebec), but this device is not. Phone clock-ins, emails and alerts follow this setting.','tz.use':'Save','tz.keep':'Eastern is right','tz.choose':'Choose…','tz.pick':'Please choose your time zone.','tz.saved':'Time zone saved. New phone clock-ins will use it.',
 'modal.punchRounding':'Punch Rounding','modal.punchRoundingLabel':'Round punch times to','modal.roundOff':'Off (exact times)','modal.punchRoundingHint':'Rounds to the nearest interval in hour totals and payroll. Raw punch times are always kept.',
 'modal.alertSettings':'Manager Alerts','modal.alertSettingsHint':'Email the account owner when something needs attention. Turn any of these off anytime.','modal.alertsEnabled':'Receive manager alerts by email','modal.alertForgotOut':'Forgot to clock out','modal.alertAfter':'Alert after','modal.alertOvertime':'Daily overtime reached',
 'modal.cancel':'Cancel','modal.save':'Save','modal.saveChanges':'Save Changes',
@@ -23927,7 +24081,11 @@ fr:{
 'modal.remoteAccessSettings':'Accès à distance','modal.enableRemotePunch':'Permettre le pointage à distance',
 'modal.arrivalPrompts':'Rappels d\'arrivée et de départ','modal.arrivalPromptsDesc':'Dans l\'application PunchClock Crew, l\'employé qui arrive sur un site ou le quitte reçoit une notification lui demandant de pointer l\'entrée ou la sortie. Un toucher l\'enregistre. Rien n\'est pointé automatiquement. Activez-les pour chaque employé dans sa fiche.','modal.arrivalPromptsAll':'Activer pour tous ceux qui pointent par téléphone','modal.arrivalPromptsAllConfirm':'Activer les rappels d\'arrivée et de départ pour {n} employé(s) qui peuvent pointer depuis leur téléphone? Chacun doit encore accepter dans l\'application.','modal.arrivalPromptsAllDone':'Rappels activés pour {n} employé(s).','modal.arrivalPromptsAllNone':'Tous ceux qui pointent par téléphone ont déjà les rappels.',
 'modal.remotePunchDesc':'Rend le pointage à distance disponible pour ce compte. Personne ne l\'obtient automatiquement — accordez-le à des employés spécifiques (ou à tous les employés d\'un site) depuis la page Employés.',
-'modal.tzNewfoundland':'Terre-Neuve','modal.tzAtlantic':'Atlantique','modal.tzEastern':'Est','modal.tzCentral':'Centre','modal.tzMountain':'Rocheuses','modal.tzPacific':'Pacifique',
+'help.tzTitle':'L’heure est décalée d’une heure. Que vérifier?','help.tzDesc':'Ouvrez les Paramètres et choisissez le fuseau horaire où travaille votre équipe. Les pointages par téléphone, les courriels, les alertes et les liens de calendrier le suivent. La Colombie-Britannique et l’Alberta ne changent plus d’heure depuis novembre 2026 : choisissez votre province et PunchClock Crew garde la bonne heure toute l’année, même sur une tablette qui n’a pas été mise à jour. Les heures déjà enregistrées ne changent pas; vous pouvez les corriger dans Activité.',
+'tz.ca':'Canada','tz.us':'États-Unis','tz.other':'Pas dans la liste','tz.label':'Fuseau horaire','tz.hint':'Utilisé pour les pointages par téléphone, les courriels, les alertes et les liens de calendrier.',
+'tz.St_Johns':'Terre-Neuve','tz.Halifax':'Atlantique','tz.Toronto':'Est (Ontario, Québec)','tz.Winnipeg':'Centre (Manitoba)','tz.Regina':'Saskatchewan','tz.Swift_Current':'Alberta et sud-est de la C.-B.','tz.Dawson_Creek':'Colombie-Britannique','tz.Whitehorse':'Yukon',
+'tz.New_York':'Est (É.-U.)','tz.Chicago':'Centre (É.-U.)','tz.Denver':'Rocheuses (É.-U.)','tz.Phoenix':'Arizona','tz.Los_Angeles':'Pacifique (É.-U.)','tz.Anchorage':'Alaska','tz.Honolulu':'Hawaï',
+'tz.notice':'Où travaille votre équipe? {co} est réglée à l’heure de l’Est (Ontario, Québec), mais pas cet appareil. Les pointages par téléphone, les courriels et les alertes suivent ce réglage.','tz.use':'Enregistrer','tz.keep':'L’heure de l’Est est correcte','tz.choose':'Choisir…','tz.pick':'Veuillez choisir votre fuseau horaire.','tz.saved':'Fuseau horaire enregistré. Les prochains pointages par téléphone l’utiliseront.',
 'modal.punchRounding':'Arrondi des pointages','modal.punchRoundingLabel':'Arrondir les pointages à','modal.roundOff':'Désactivé (temps exact)','modal.punchRoundingHint':'Arrondit à l\'intervalle le plus proche dans les totaux d\'heures et la paie. Les pointages exacts sont toujours conservés.',
 'modal.alertSettings':'Alertes gestionnaire','modal.alertSettingsHint':'Envoie un courriel au propriétaire du compte lorsqu\'une attention est requise. Désactivez à tout moment.','modal.alertsEnabled':'Recevoir les alertes par courriel','modal.alertForgotOut':'Oubli de pointer la sortie','modal.alertAfter':'Alerter après','modal.alertOvertime':'Heures supplémentaires quotidiennes atteintes',
 'modal.cancel':'Annuler','modal.save':'Sauvegarder','modal.saveChanges':'Sauvegarder les modifications',
@@ -24460,6 +24618,7 @@ function applyAllTranslations(){
     var next='assets/screenshots/'+img.dataset.shot+'-'+_appLang+'.webp';
     if(!img.getAttribute('src').endsWith(next)) img.setAttribute('src',next);
   });
+  if(typeof renderTzNotice==='function'){ renderTzNotice(); const _rt=document.getElementById('regTimezone'); if(_rt) fillTzSelect('regTimezone',_rt.options.length?_rt.value:deviceTzChoice()||(deviceTzUnsure()?'':'other'),'other'); }
   if(typeof renderAppsBanners==='function'){ renderAppsBanners(); drawAppQrs(document.getElementById('landingApps')); }
   // Sync lang switcher button states
   document.querySelectorAll('.lang-btn[data-lang]').forEach(function(btn){

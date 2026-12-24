@@ -86,6 +86,19 @@ Same rule as below: if a ticket sounds like one of these, say what changed, then
 **QuickBooks:** there is no direct QuickBooks connection to offer yet. Say it is something we are working on, give no date, and
 offer what works today: the Excel or CSV export and the end-of-period hours email. Note who asked in the summary email.
 
+## Time zones, British Columbia and Alberta (once released; check that Settings shows "Time zone")
+
+BC (UTC-7) and Alberta (UTC-6) stopped changing their clocks on 2026-11-01. Each company has one time zone, chosen at sign-up and in
+Settings, Company. Phone clock-ins, emails, alerts and calendar links use it. Tablets show their own local time, corrected in BC and Alberta once the
+company's zone is set. Times typed by an admin are read in the company's zone, wherever the admin is.
+
+| What the customer says | What to do |
+|---|---|
+| "Phone punches are one, two or three hours off" | The company is probably still set to Eastern, the old default. Settings, Company, Time zone. New phone punches are right from then on. Punches already recorded keep their time: the owner corrects them in Activity |
+| "Does it work with the end of the time change in BC or Alberta?" | Yes. Choose the province once, nothing to do twice a year. Southeastern BC (Cranbrook, Golden) follows Alberta |
+| "What is the yellow time zone notice?" | The company is still on Eastern, the old default, and the owner's device is elsewhere. Choose where the team works, or "Eastern is right" |
+| "We have sites in two provinces" | One zone per company for now. Tablets still record their own local time; phone punches use the company's zone. Log it as a feature request |
+
 ## What changed on 2026-12-21 (report numbers: Reg Hours, Total Hours, inactive employees)
 
 Same rule as above: if a ticket sounds like one of these, say what changed, then what to do. If the number is still
