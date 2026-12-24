@@ -59,11 +59,14 @@ await Promise.all(DEV.map(async dev => {
 // The clock on the tablet at 18:30 UTC: corrected in the company's own province only.
 await Promise.all([
   ['America/Vancouver', BC, '11:30'], ['America/Los_Angeles', BC, '11:30'], ['America/Edmonton', AB, '12:30'],
-  ['America/Edmonton', BC, '11:30'],   // a BC tablet set to "Calgary" by hand: right already, left alone
-  ['America/Vancouver', ET, '10:30'],  // no zone chosen yet: as before
+  ['America/Edmonton', BC, '11:30', '12:30'],   // a BC tablet set to "Calgary" by hand: right already, left alone
+  ['America/Vancouver', ET, '10:30', '11:30'],  // no zone chosen yet: as before
   ['America/Toronto', AB, '13:30'],    // a tablet in another province
-].map(async ([dev, z, clock]) => {
+].map(async ([dev, z, before, after]) => {
   const { ctx, page } = await open(dev); await setCo(page, z);
+  // Fourth value: a browser that already knows BC and Alberta stopped changing clocks (GitHub's does) is an hour ahead of an older one.
+  const knows = after && await page.evaluate(h => new Date('2026-12-23T18:30:00Z').getHours() === h, +after.slice(0, 2));
+  const clock = knows ? after : before;
   const r = await page.evaluate(() => { updateClock(); return [document.getElementById('liveTime').textContent.slice(0, 5), wallOf().date + ' ' + wallOf().time.slice(0, 5)]; });
   ok(`${dev} tablet, ${z} company: the clock reads ${clock}`, r[0] === clock && r[1] === '2026-12-23 ' + clock, r);
   await ctx.close();
