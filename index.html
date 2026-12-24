@@ -5761,6 +5761,8 @@ async function openQbo(){
   renderQbo();
 }
 function qboHours(min){ const m=Math.max(0,Math.round(Number(min)||0)); return Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); }
+// Totals also show decimal hours, the way QuickBooks writes them: 35:25 (35.42 h).
+function qboTotalText(min){ const d=(Math.max(0,Number(min)||0)/60).toFixed(2); return qboHours(min)+' ('+(_appLang==='fr'?d.replace('.',','):d)+' h)'; }
 function qboDate(d){ const x=new Date(d+'T12:00:00'); return isNaN(x)?d:x.toLocaleDateString(_appLang==='fr'?'fr-CA':'en-CA',{weekday:'short',month:'short',day:'numeric'}); }
 function renderQbo(){
   const body=document.getElementById('qboBody'); const st=_qbo.st;
@@ -5848,7 +5850,7 @@ function renderQbo(){
           <td style="padding:6px 8px;color:${color[r.status]||'var(--text2)'};white-space:nowrap">${esc(t(label[r.status]||'qbo.s.same'))}</td></tr>`;
         // A total per employee, so a weekly limit (e.g. 40:00) can be checked before sending.
         const next=rows[i+1];
-        if(!next||next.emp_id!==r.emp_id) h+=`<tr style="background:var(--surface2)"><td colspan="2" style="padding:5px 8px;color:var(--text2);font-size:12px">${esc(t('qbo.total'))}</td><td class="qbo-total" data-emp="${esc(r.emp_id)}" style="padding:5px 8px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums">${esc(qboHours(qboEmpTotal(r.emp_id)))}</td><td></td></tr>`;
+        if(!next||next.emp_id!==r.emp_id) h+=`<tr style="background:var(--surface2)"><td colspan="2" style="padding:5px 8px;color:var(--text2);font-size:12px">${esc(t('qbo.total'))}</td><td class="qbo-total" data-emp="${esc(r.emp_id)}" style="padding:5px 8px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap">${esc(qboTotalText(qboEmpTotal(r.emp_id)))}</td><td></td></tr>`;
       });
       h+=`</tbody></table></div>`;
     }
@@ -5915,7 +5917,7 @@ function qboDirtyUi(){
   const nd=Object.keys(_qbo.dirty).length;
   const bar=document.getElementById('qboDirtyBar'); if(bar) bar.style.display=nd?'flex':'none';
   const send=document.getElementById('qboSendBtn'); if(send) send.disabled=!!nd||_qbo.busy||!Number(send.dataset.todo);
-  document.querySelectorAll('#qboBody td.qbo-total').forEach(td=>{ td.textContent=qboHours(qboEmpTotal(td.dataset.emp)); });
+  document.querySelectorAll('#qboBody td.qbo-total').forEach(td=>{ td.textContent=qboTotalText(qboEmpTotal(td.dataset.emp)); });
 }
 function qboHourInput(el){
   const key=el.dataset.emp+'|'+el.dataset.date;
