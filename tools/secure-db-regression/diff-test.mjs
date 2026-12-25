@@ -259,6 +259,8 @@ function makeFetch() {
     if (p.kind !== 'rest') return j({});
     const t = p.name;
     const eq = (k) => (p.q.get(k) || '').replace(/^eq\./, '');
+    // ---- private notices (added 2026-12-25): a1 has one, b1's lookup fails ----
+    if (t === 'account_notices') return eq('admin_id') === 'b1' ? j({ message: 'unavailable' }, 503) : j(eq('admin_id') === 'a1' ? [{ id: 'pn1', title: 'Private', body: 'For a1', created_at: '2026-12-25T12:00:00Z' }] : []);
     // ---- kiosk integrity (added 2026-12-19): a retried punch hits the unique (emp_id, client_op_id) index ----
     if (t === 'punches' && method === 'POST') { let b = {}; try { b = JSON.parse(init.body || '{}'); } catch { } if (b && b.client_op_id === OP_DUP) return j({ code: '23505', message: 'duplicate key value violates unique constraint "punches_emp_client_op_uidx"' }, 409); }
     if (t === 'sites' && method === 'GET' && p.q.get('select') === 'name' && eq('id') === 's1') return j([{ name: 'Main' }]);
@@ -1106,6 +1108,23 @@ const cases = [
       R(G, 'growth without add-on: a shift is allowed', { table: 'shifts', method: 'POST', body: { company_id: 'c5', site_id: 's5', shift_date: '2026-11-10' }, sessionToken: 'tokGrowth' }, ok),
       R(G, 'growth without add-on: a holiday is allowed', { table: 'holidays', method: 'POST', body: { company_id: 'c5', holiday_date: '2026-12-25', name: 'Christmas' }, sessionToken: 'tokGrowth' }, ok),
       R(G, 'starter without add-on: a holiday is still refused', { table: 'holidays', method: 'POST', body: { company_id: 'c1', holiday_date: '2026-12-25', name: 'Christmas' }, sessionToken: 'tokNoTrial' }, r => r.status === 403),
+    ];
+  })(),
+  // ---- private notices (added 2026-12-25): one account's message, never shown to anyone else ----
+  ...(() => {
+    const G = 'account-notices', feed = { table: 'announcements', method: 'GET', filter: 'order=created_at.desc' };
+    const hidden = r => r.status === 200 && !JSON.stringify(r.obj).includes('Private') && JSON.stringify(r.obj).includes('n1');
+    const never = r => hidden(r) && !r.calls.some(c => c.includes('account_notices'));
+    return [
+      R(G, 'the owner sees their notice above the public feed', { ...feed, ...own }, r => { const s = JSON.stringify(r.obj); return r.status === 200 && s.indexOf('pn1') > 0 && s.indexOf('pn1') < s.indexOf('n1"', s.indexOf('pn1') + 4) && !s.includes('admin_id'); }),
+      R(G, 'a manager of that account does not', { ...feed, ...mgr }, never),
+      R(G, 'signed out does not', feed, never),
+      R(G, 'an expired session does not', { ...feed, sessionToken: 'tokExpired' }, r => !JSON.stringify(r.obj).includes('Private')),
+      R(G, 'a terminal does not', { ...feed, kioskSiteId: 's1' }, never),
+      R(G, 'an account named in the request is ignored', { ...feed, adminId: 'a1', admin_id: 'a1' }, r => !JSON.stringify(r.obj).includes('Private')),
+      R(G, 'another account does not, and a failed lookup keeps the public feed', { ...feed, ...other }, hidden),
+      ...[['GET', ''], ['POST', ''], ['PATCH', 'id=eq.pn1'], ['DELETE', 'id=eq.pn1']].flatMap(([m, f]) => [own, sup].map(w =>
+        R(G, `${m} on the table itself is refused`, { table: 'account_notices', method: m, filter: f, ...(m === 'GET' || m === 'DELETE' ? {} : { body: { title: 'x' } }), ...w }, r => r.status === 403))),
     ];
   })(),
   // ---- manager read scope (added 2026-11-05): a manager reads only the rows at their own sites ----

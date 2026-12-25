@@ -37,7 +37,7 @@ for (const f of fs.readdirSync(migDir)) {
   for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi)) tables.add(m[1].toLowerCase());
 }
 // A few tables predate the migration folder
-for (const t of ['admin_sessions', 'admins', 'announcements', 'audit_log', 'auth_attempts', 'availability', 'companies', 'email_codes', 'employee_portal',
+for (const t of ['account_notices', 'admin_sessions', 'admins', 'announcements', 'audit_log', 'auth_attempts', 'availability', 'companies', 'email_codes', 'employee_portal',
   'employee_push_tokens', 'employees', 'holidays', 'internal_secrets', 'invitations', 'join_requests', 'kiosk_devices', 'manager_sites',
   'missed_punch_requests', 'portal_sessions', 'processed_webhook_events', 'punches', 'punches_archive', 'report_recipients', 'sent_alerts',
   'shifts', 'sites', 'survey_invites', 'survey_responses', 'time_off', 'visitors', 'visitors_archive', 'work_labels']) tables.add(t);

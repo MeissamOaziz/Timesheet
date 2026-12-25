@@ -3913,6 +3913,12 @@ Deno.serve(async (req: Request) => {
       // GET only, because a manager may write nothing but their own row (roleViolation).
       else if (method === 'GET' && caller?.role !== 'admin' && caller?.role !== 'super_admin') data = managerAdminRows(data, authedAdminId);
     }
+    // Private notices for this account only (account_notices) join the public feed, newest first. The account comes from
+    // the session, never the request. Owners and co-admins only. If they cannot be read, the public feed still answers.
+    if (table === 'announcements' && method === 'GET' && caller?.role === 'admin' && Array.isArray(data) && upstreamStatus < 300) {
+      const own = await restJson(`account_notices?admin_id=eq.${caller.primaryAdminId}&select=id,title,body,created_at&order=created_at.desc&limit=20`).catch(() => null);
+      if (own?.length) data = [...own, ...data].sort((a: any, b: any) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    }
     if (table === 'employee_portal' && Array.isArray(data)) {
       data = stripPortalRows(data);
     }
