@@ -4,8 +4,10 @@
 // Sends a snapshot of new accounts, the free base, paying customers, comped accounts, MRR
 // (from live Stripe subscriptions only), login alerts, and where new accounts came from
 // (signup-source tracking since 2026-11-07, see sources.ts).
+// The same function sends the evening list of new registrations: action "daily_signups", see daily.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TRACKING_START, sourceDetail, sourcesSectionHtml, summariseHeard, summariseSources, type SourceRow } from "./sources.ts";
+import { runDailySignups } from "./daily.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
@@ -144,14 +146,28 @@ Deno.serve(async (req) => {
   // change to the revenue numbers should not require mailing the owner a digest he did not ask
   // for, and because the counts are worth being able to check against Stripe at any time.
   let dryRun = false;
+  let action = "";
   try {
     const p = await req.json();
     dryRun = p?.dry_run === true;
+    action = String(p?.action ?? "");
     // Harmless probe so a deployment can be verified without computing or sending a digest.
     if (p?.action === "auth_probe") {
       return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } });
     }
   } catch { /* no body: a normal cron invocation */ }
+
+  if (action === "daily_signups") {
+    try {
+      const r = await runDailySignups({ url: SUPABASE_URL!, key: SERVICE_KEY, resendKey: RESEND_API_KEY ?? "", from: FROM_EMAIL, to: DIGEST_TO }, new Date(), dryRun);
+      return new Response(JSON.stringify(r.body), { status: r.status, headers: { "Content-Type": "application/json" } });
+    } catch (e) {
+      console.error("daily signups error:", String((e as Error).message).split("?")[0]);   // never the ids in a query
+      return new Response(JSON.stringify({ ok: false, error: "Internal error" }), { status: 500, headers: { "Content-Type": "application/json" } });
+    }
+  }
+  // An unknown action must not fall through to a real weekly digest.
+  if (action) return new Response(JSON.stringify({ ok: false, error: "Unknown action" }), { status: 400, headers: { "Content-Type": "application/json" } });
 
   try {
     const now = new Date();

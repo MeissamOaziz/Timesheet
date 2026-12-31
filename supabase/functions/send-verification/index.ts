@@ -255,39 +255,6 @@ function buildInvitationHtml(inviterName, companyName, role, token) {
     <p style="color:#94a3b8;font-size:12px;margin-top:16px;text-align:center;">Cette invitation expire dans 7 jours. Si vous ne vous attendiez pas à cette invitation, vous pouvez ignorer ce message.</p>
   `);
 }
-function buildNewAccountNotificationHtml(userName, userEmail, plan, regType, timestamp) {
-  return wrapper(`<h1 style="font-size:22px;font-weight:700;color:#1e293b;margin:0 0 8px;">🆕 New Account Registration</h1>
-    <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 20px;">
-      A new admin account has been created on PunchClock Crew.
-    </p>
-    <div style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:24px;">
-      <div style="margin-bottom:14px">
-        <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Name</div>
-        <div style="font-size:16px;font-weight:600;color:#1e293b">${esc(userName)}</div>
-      </div>
-      <div style="margin-bottom:14px">
-        <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Email</div>
-        <div style="font-size:14px;color:#4f8ef7">${esc(userEmail)}</div>
-      </div>
-      <div style="display:flex;gap:24px">
-        <div>
-          <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Plan</div>
-          <div style="font-size:14px;font-weight:600;color:#1e293b">${esc(plan)}</div>
-        </div>
-        <div>
-          <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Type</div>
-          <div style="font-size:14px;color:#1e293b">${esc(regType)}</div>
-        </div>
-      </div>
-      <div style="margin-top:14px">
-        <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Registered At</div>
-        <div style="font-size:13px;color:#475569">${esc(timestamp)}</div>
-      </div>
-    </div>
-    <a href="https://www.punchclock.ca" style="display:inline-block;background:#4f8ef7;color:#fff;text-decoration:none;padding:12px 28px;border-radius:10px;font-weight:600;font-size:15px;">
-      View Admin Panel →
-    </a>`);
-}
 // ── Main handler ─────────────────────────────────────────────────────────────
 serve(async (req)=>{
   if (req.method === "OPTIONS") {
@@ -360,9 +327,11 @@ serve(async (req)=>{
         : `You've been invited to join ${oneLine(companyName || 'a company')} on PunchClock Crew | Invitation PunchClock Crew`;
       html = buildInvitationHtml(inviterName || 'Your administrator', companyName || 'your company', role || 'co_admin', token || '');
     } else if (type === "new_account_notification") {
-      const { userEmail, plan, regType, timestamp } = body;
-      subject = `🆕 New PunchClock Crew registration: ${oneLine(name)}`;
-      html = buildNewAccountNotificationHtml(name, userEmail || email, plan || 'Free', regType || 'New Company', timestamp || new Date().toISOString());
+      // No email since 2026-12-30: new accounts are listed in one evening email (send-weekly-digest/daily.ts, which
+      // reads the admins table itself). Still answered as a success: the sign-up page keeps asking for this.
+      return new Response(JSON.stringify({ success: true, sent: false }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
     } else {
       if (!code) {
         return new Response(JSON.stringify({

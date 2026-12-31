@@ -45,7 +45,7 @@ begin
   delete from punches            where company_id = any(co) or emp_id = any(em);
   delete from punches_archive    where company_id = any(co) or emp_id = any(em);
   delete from visitors_archive   where company_id = any(co);
-  delete from sent_alerts        where company_id = any(co) or emp_id = any(em);
+  delete from sent_alerts        where company_id = any(co) or emp_id = any(em) or (alert_type = 'signup_digest' and ref_key = v_admin::text);
   delete from join_requests      where requester_id = v_admin or target_admin_id = v_admin;
   delete from survey_responses   where admin_id = v_admin or lower(email) = lower(v_email);
   delete from survey_invites     where admin_id = v_admin or lower(email) = lower(v_email);

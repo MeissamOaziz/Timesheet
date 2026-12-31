@@ -57,7 +57,6 @@ const ordinary = [
   ['employee invite no logo fr', { email: 'a@x.ca', name: 'Ann', type: 'employee_invite', portalUrl: 'https://www.punchclock.ca/employee.html?token=abc123', lang: 'fr', companyName: '', logoUrl: '' }],
   ['invitation manager', { email: 'a@x.ca', name: 'a@x.ca', type: 'invitation', inviterName: 'Boss', companyName: 'Acme Fence', role: 'manager', token: '11111111-2222-3333-4444-555555555555' }],
   ['invitation co-admin', { email: 'a@x.ca', name: 'a@x.ca', type: 'invitation', inviterName: 'Boss', companyName: 'Acme Fence', role: 'co_admin', token: '11111111-2222-3333-4444-555555555555' }],
-  ['new account notice', { email: 'n@x.ca', name: 'New Person', type: 'new_account_notification', userEmail: 'new@x.ca', plan: 'Free', regType: 'New Company', timestamp: '10/19/2026, 8:00:00 PM' }],
 ];
 let bad = 0;
 console.log('--- Part 1: ordinary input, old vs new');
@@ -76,6 +75,11 @@ for (const t of ['join_request', 'co_admin_invite', 'co_admin_invite_v2', 'co_ad
   if (!ok) bad++;
   console.log(ok ? 'refused    ' : '!! NOT REFUSED', t, n.status);
 }
+
+// one evening email lists new accounts instead (send-weekly-digest/daily.ts): accepted, nothing sent
+{ const n = await call(hNew, { email: 'n@x.ca', name: 'New Person', type: 'new_account_notification', userEmail: 'new@x.ca', plan: 'Free' });
+  const ok = n.status === 200 && n.json?.success === true && n.sent.length === 0; if (!ok) bad++;
+  console.log(ok ? 'silent     ' : '!! STILL SENDS', 'new account notice'); }
 
 // ---------- Part 2: hostile input ----------
 console.log('--- Part 2: hostile input (new version)');
