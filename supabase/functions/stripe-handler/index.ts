@@ -231,11 +231,12 @@ function paymentEmailHtml(opts: {
   email: string; planLabel: string; stripeCustomerId: string;
   failed?: { rows: Array<[string, string]>; note: string };   // set = the "Payment failed" version of the same card
   heldNote?: string;   // a payment came in, but the account stays on hold
+  rows?: Array<[string, string]>;   // extra lines of a "Payment received" email
 }): string {
   const title = opts.failed
     ? `<div style="font-size:18px;font-weight:700;color:#dc2626">&#9888;&#65039; Payment failed</div>`
     : `<div style="font-size:18px;font-weight:700;color:#22c55e">&#128176; Payment received</div>`;
-  const extraRows = (opts.failed?.rows ?? []).map(([k, v]) =>
+  const extraRows = (opts.failed?.rows ?? opts.rows ?? []).map(([k, v]) =>
     `
       <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">${escHtml(k)}</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right">${escHtml(v)}</td></tr>`).join("");
   const noteText = opts.failed?.note ?? opts.heldNote;
@@ -282,7 +283,7 @@ async function sendMail(to: string, subject: string, html: string, idempotencyKe
 async function sendOwnerEmail(subject: string, html: string, idempotencyKey?: string): Promise<void> {
   await sendMail(OWNER_INBOX, subject, html, idempotencyKey);
 }
-async function notifyPayment(invoice: any, adminId: string, stillHeld = false): Promise<void> {
+async function notifyPayment(invoice: any, adminId: string, stillHeld = false, rows: Array<[string, string]> = []): Promise<void> {
   // A $0 invoice (100%-off coupon, a credit-balance top-up) is not a payment — nothing moved.
   if (!invoice.amount_paid || invoice.amount_paid <= 0) return;
   const [contact, companies] = await Promise.all([getAdminContact(adminId), getCompanyNames(adminId)]);
@@ -294,7 +295,7 @@ async function notifyPayment(invoice: any, adminId: string, stillHeld = false): 
   const customerLabel = companies.length ? companies.join(", ") : (contact?.name || contact?.email || "Unknown customer");
   const html = paymentEmailHtml({
     amount, currency, reason, customerLabel,
-    email: contact?.email ?? "", planLabel, stripeCustomerId: String(invoice.customer ?? ""),
+    email: contact?.email ?? "", planLabel, stripeCustomerId: String(invoice.customer ?? ""), rows,
     ...(stillHeld ? { heldNote: "The account is still suspended: another subscription invoice of this customer is unpaid. It reopens by itself once the newest invoice of each unpaid subscription is paid." } : {}),
   });
   await sendOwnerEmail(`💰 Payment received — ${currency} ${amount} (${customerLabel})`, html);
@@ -365,6 +366,40 @@ async function failedInvoiceIsOverdue(invoice: any): Promise<boolean> {
 async function setAccountStatus(adminId: string, status: "active" | "suspended"): Promise<void> {
   const { error } = await supabase.from("admins").update({ status }).eq("id", adminId);
   if (error) throw new Error(`account status not saved: ${error.message}`);
+}
+// The newest renewal is paid: older unpaid invoices of the SAME subscription are cancelled (Meissam's decision,
+// 2026-12-31). Voiding cannot be undone, so everything else is left alone: a payment that is not a renewal or moved
+// no money, a paid invoice that is not the newest, an invoice Stripe still retries, one that is partly paid, a plan
+// change, an invoice made by hand, drafts.
+// Never throws; what could not be cancelled is said in the owner's email. Returns the lines for that email.
+async function cancelOlderInvoices(invoice: any, adminId: string): Promise<Array<[string, string]>> {
+  try {
+    const subId = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription;
+    const paidAt = Number(invoice?.created);
+    if (invoice?.status !== "paid" || invoice.billing_reason !== "subscription_cycle" || !(Number(invoice.amount_paid) > 0) || !(paidAt > 0)
+        || typeof subId !== "string" || !/^sub_[A-Za-z0-9]+$/.test(subId)) return [];
+    const open = await stripeGetQuick(`invoices?subscription=${subId}&status=open&limit=100`);
+    const older = (Array.isArray(open?.data) ? open.data : []).filter((i: any) =>
+      i?.status === "open" && i.billing_reason === "subscription_cycle" && i.collection_method === "charge_automatically" && i.id !== invoice.id && /^in_[A-Za-z0-9]+$/.test(String(i.id)) && i.customer === invoice.customer
+      && Number(i.created) > 0 && Number(i.created) < paidAt && !i.next_payment_attempt && Number(i.amount_paid) === 0);
+    if (!older.length) return [];
+    if (invoiceIdOf(await stripeGetQuick(`subscriptions/${subId}`)) !== invoice.id) return [];
+    const done = await Promise.allSettled(older.map((i: any) => stripePostQuick(`invoices/${i.id}/void`, {}, `void-older-${i.id}-${Math.floor(Date.now() / 60_000)}`)));
+    const ok = older.filter((_: any, n: number) => done[n].status === "fulfilled" && (done[n] as any).value?.status === "void");
+    const left = older.length - ok.length;
+    // unconfirmed = Stripe did not answer in time or refused: it may be cancelled or still open.
+    await auditBilling(adminId, "older_invoices_cancelled", { paid: invoice.id, cancelled: ok.map((i: any) => i.id),
+      ...(left ? { unconfirmed: older.filter((i: any) => !ok.includes(i)).map((i: any) => i.id) } : {}) });
+    if (left) console.error(`older invoices: ${left} not cancelled for ${subId}`);
+    const total = ok.reduce((t: number, i: any) => t + (Number(i.amount_due) || 0), 0);
+    return [
+      ...(ok.length ? [["Older unpaid invoices", `${ok.length} cancelled (${String(invoice.currency ?? "cad").toUpperCase()} ${(total / 100).toFixed(2)})`] as [string, string]] : []),
+      ...(left ? [["Older unpaid invoices", `${left} not confirmed as cancelled, check in Stripe`] as [string, string]] : []),
+    ];
+  } catch (e) {
+    console.error("older invoices not cancelled:", (e as Error).message);
+    return [["Older unpaid invoices", "Could not be checked, look in Stripe"]];
+  }
 }
 // ── Idempotency helper ───────────────────────────────────────────────────────
 async function isAlreadyProcessed(eventId: string): Promise<boolean> {
@@ -1291,7 +1326,8 @@ async function handleWebhook(req: Request) {
     // webhook: Stripe retries a non-2xx response, and re-processing state changes on a retry
     // would be a correctness bug, not just a missed email.
     if (admin) {
-      try { await notifyPayment(invoice, admin.id, stillHeld); }
+      const olderRows = await cancelOlderInvoices(invoice, admin.id);
+      try { await notifyPayment(invoice, admin.id, stillHeld, olderRows); }
       catch (e) { console.error("notifyPayment failed:", (e as Error).message); }
       // Referral program: this payment may be month one or month two of a referred account (a half of the
       // referrer's reward is earned), and the payer may hold referral credits that were waiting for them to be

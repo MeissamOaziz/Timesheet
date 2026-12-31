@@ -651,6 +651,46 @@ updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan ch
   applyUpdates = false; PF.status = 'active'; PF.plan = 'starter'; PF.stripe_subscription_id = 'sub_PF1';
 }
 
+// ── The newest renewal is paid: older unpaid invoices of that subscription are cancelled ──
+{
+  const listOpen = 'invoices?subscription=sub_PF1&status=open&limit=100';
+  const old = (id, over = {}) => ({ id, customer: 'cus_PF1', status: 'open', billing_reason: 'subscription_cycle', collection_method: 'charge_automatically', created: 1000, amount_due: 1949, amount_paid: 0, next_payment_attempt: null, ...over });
+  const voids = (w) => w.stripe.filter(c => c.method === 'POST' && c.path.endsWith('/void')).map(c => c.path.split('/')[1]).join();
+  const pay = async (open, { over = {}, latest = 'in_NEW', fail = [] } = {}) => {
+    stripeObjs = { [listOpen]: open && { data: open }, 'subscriptions/sub_PF1': S('sub_PF1', 'active', latest) };
+    stripePosts = Object.fromEntries((open || []).map(i => ['invoices/' + i.id + '/void', fail.includes(i.id) ? null : { ...i, status: 'void' }]));
+    mailCalls.length = 0;
+    const w = await webhook('invoice.payment_succeeded', failedInv({ id: 'in_NEW', status: 'paid', amount_paid: 1949, created: 5000, ...ofSub('sub_PF1'), ...over }));
+    stripeObjs = {}; stripePosts = {}; return { ...w, mail: [...mailCalls] };
+  };
+  let v = await pay([old('in_O1'), old('in_O2', { created: 3000 })]);
+  ok('newest renewal paid: both older unpaid invoices are cancelled', v.status === 200 && voids(v) === 'in_O1,in_O2');
+  ok('...the owner email says how many and how much', v.mail.length === 1 && v.mail[0].html.includes('2 cancelled (CAD 38.98)') && v.mail[0].html.includes('Payment received'));
+  ok('...and the audit log keeps which', tables.audit_log.some(x => x.event === 'older_invoices_cancelled' && x.detail?.cancelled?.join() === 'in_O1,in_O2' && x.detail.paid === 'in_NEW'));
+  for (const [what, i] of [['still being retried by Stripe', old('in_X', { next_payment_attempt: 9999 })], ['partly paid', old('in_X', { amount_paid: 500 })], ['newer than the paid one', old('in_X', { created: 6000 })],
+    ['of another customer', old('in_X', { customer: 'cus_OTHER' })], ['the paid one itself', old('in_NEW')], ['with an odd id', old('in_X/../y')], ['not open', old('in_X', { status: 'draft' })], ['without a date', old('in_X', { created: undefined })],
+    ['for a plan change', old('in_X', { billing_reason: 'subscription_update' })], ['made by hand', old('in_X', { billing_reason: 'manual' })], ['sent with payment terms', old('in_X', { collection_method: 'send_invoice' })]]) {
+    v = await pay([i]); ok(`an invoice ${what} is never cancelled`, v.status === 200 && voids(v) === '' && !v.mail[0].html.includes('Older unpaid'));
+  }
+  v = await pay([old('in_O1')], { latest: 'in_NEWER' }); ok('the paid invoice is not the newest one: nothing cancelled', voids(v) === '');
+  for (const [what, over] of [['an upgrade in the middle of the month', { billing_reason: 'subscription_update' }], ['a first payment', { billing_reason: 'subscription_create' }], ['an invoice settled without money', { amount_paid: 0 }], ['an invoice not marked as paid', { status: 'open' }], ['an invoice without a subscription', { parent: undefined }]]) {
+    v = await pay([old('in_O1')], { over }); ok(`${what} cancels nothing, and Stripe is not asked`, voids(v) === '' && !v.stripe.some(c => c.path.startsWith('invoices?')));
+  }
+  v = await pay([old('in_O1'), old('in_O2')], { fail: ['in_O1'] });
+  ok('one cancellation fails: still 200, the other is done, the email says which part is left', v.status === 200 && v.mail[0].html.includes('1 cancelled (CAD 19.49)') && v.mail[0].html.includes('1 not confirmed as cancelled') && tables.audit_log.some(x => x.detail?.unconfirmed?.join() === 'in_O1' && x.detail.cancelled.join() === 'in_O2'));
+  v = await pay(null); ok('the list cannot be read: still 200, one email that says to look in Stripe', v.status === 200 && v.mail.length === 1 && v.mail[0].html.includes('Could not be checked'));
+  v = await pay([old('in_O1')], { latest: { id: 'in_NEW' } }); ok('newest invoice sent as an object by Stripe: still cancels the older one', voids(v) === 'in_O1');
+  stripeObjs = { [listOpen]: { data: [old('in_O1')] }, 'subscriptions/sub_PF1': null }; mailCalls.length = 0;
+  v = await webhook('invoice.payment_succeeded', failedInv({ id: 'in_NEW', status: 'paid', amount_paid: 1949, created: 5000, ...ofSub('sub_PF1') })); stripeObjs = {};
+  ok('the subscription cannot be read: nothing cancelled, 200, the email says to look', v.status === 200 && voids(v) === '' && mailCalls.length === 1 && mailCalls[0].html.includes('Could not be checked'));
+  const held = (subs) => { stripePosts = { 'invoices/in_O1/void': { status: 'void' } }; return hold(() => webhook('invoice.payment_succeeded', failedInv({ id: 'in_NEW', status: 'paid', amount_paid: 1949, created: 5000, ...ofSub('sub_PF1') })), subs, { [listOpen]: { data: [old('in_O1')] }, 'subscriptions/sub_PF1': S('sub_PF1', 'active', 'in_NEW') }); };
+  v = await held([S('sub_PF1', 'active', 'in_NEW')]); ok('an account on hold pays the newest invoice: reopened, the older one cancelled, one email', opened(v) && voids(v) === 'in_O1' && v.mail.length === 1 && v.mail[0].html.includes('1 cancelled'));
+  v = await held([S('sub_PF1', 'active', 'in_NEW'), S('sub_SEAT', 'unpaid', 'in_SEAT', SEAT)]); ok('...with a seat still unpaid: stays on hold, only the plan invoice is cancelled', !opened(v) && voids(v) === 'in_O1' && v.mail[0].html.includes('still suspended'));
+  v = await held(null); ok('...Stripe not answering at the reopening step: 500 before anything is cancelled', v.status === 500 && voids(v) === '' && v.mail.length === 0);
+  stripePosts = {};
+  v = await pay([]); ok('an ordinary renewal: nothing cancelled, no extra line', voids(v) === '' && !v.mail[0].html.includes('Older unpaid'));
+}
+
 // ── The billing link shows the invoice that matters ──
 {
   const id = 'aaaaaaaa-0000-4000-8000-000000000006', o = tables.admins.find(x => x.id === id); o.stripe_subscription_id = 'sub_plan';
