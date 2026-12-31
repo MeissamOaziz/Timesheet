@@ -969,7 +969,6 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
    here is inverted from the usual: dark is the unstamped default (:root), and light is stamped
    [data-theme="light"] by the boot script — so the dark shot is the default and the light shot
    is what gets swapped in. */
-.land-preview{max-width:1000px;margin:-10px auto 0;padding:0 20px 10px;}
 .land-shot-frame{display:block;width:100%;padding:0;cursor:pointer;border-radius:var(--r-lg);overflow:hidden;
   border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-lg);
   transition:transform .18s ease,box-shadow .18s ease;}
@@ -988,22 +987,6 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 /* Two ways to clock in (tablet at the door / own phone) and the apps section, right under the hero. */
 .land-ways{max-width:1000px;margin:-30px auto 0;padding:0 20px;}
 .land-ways h2{text-align:center;font-size:20px;font-weight:700;margin:0 0 14px;}
-.land-way-switch{display:flex;justify-content:center;gap:6px;padding:5px;margin:0 auto 18px;width:max-content;max-width:100%;
-  background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-xl);}
-.land-way-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border:none;border-radius:var(--r-xl);background:none;
-  color:var(--text2);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;}
-.land-way-btn svg{width:16px;height:16px;flex-shrink:0;}
-.land-way-btn:hover{color:var(--text);}
-.land-way-btn[aria-pressed="true"]{background:var(--accent);color:#fff;}
-.land-way-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-.land-way-panel{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:center;}
-.land-way-panel[hidden]{display:none;}
-.land-way-panel img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);}
-.land-way-lines{list-style:none;margin:0;padding:0;}
-.land-way-lines li{font-size:15px;color:var(--text2);line-height:1.6;padding:6px 0 6px 22px;position:relative;}
-.land-way-lines li::before{content:'✓';position:absolute;left:0;color:var(--green);font-weight:700;}
-.land-way-lines li:first-child{color:var(--text);font-weight:600;}
-.land-way-lines li.land-way-plan::before{content:none;}
 .apps-strip{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 46px 10px 16px;background:#1B2A5C;color:#fff;font-size:14px;line-height:1.4;position:relative;text-align:center;}
 .apps-strip[hidden]{display:none;}
 .apps-strip b{background:#FFB020;color:#1B2A5C;font-size:11px;padding:2px 8px;border-radius:99px;flex-shrink:0;}
@@ -1080,11 +1063,8 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 }
 @media(max-width:760px){
   .land-ways{margin-top:-40px;padding:0 16px;}
-  .land-way-panel{grid-template-columns:1fr;gap:12px;}
-  .land-way-btn{padding:9px 12px;font-size:13px;}
   .land-apps{margin:30px 12px 36px;}
 }
-@media(max-width:360px){.land-way-btn{padding:8px 9px;font-size:12.5px;gap:5px;}.land-way-btn svg{display:none;}}
 /* Features: six cards by default, the rest behind "Show all features" (they stay in the DOM). */
 .features-grid:not(.show-all) .land-feat-more{display:none;}
 .land-feat-toggle-wrap{text-align:center;margin-top:26px;}
@@ -1591,7 +1571,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 .landing .land-btn-primary,.landing .btn-primary,.landing .price-cta.accent{background:var(--btn-bg);color:var(--btn-ink);}
 .landing .land-btn-primary,.landing .land-btn-secondary{border-radius:10px;}
 .landing .land-btn-secondary{border-width:1px;border-color:var(--border2);}
-.landing .land-way-btn[aria-pressed="true"],.landing .popular-badge,.landing .plan-tag,.landing .lang-btn.active{background:var(--accent);color:var(--on-accent);box-shadow:none;}
+.landing .popular-badge,.landing .plan-tag,.landing .lang-btn.active{background:var(--accent);color:var(--on-accent);box-shadow:none;}
 .landing .price-card.popular{background:var(--l-tint);}
 .landing .land-ways{margin-top:72px;}
 
@@ -1958,6 +1938,157 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
   .ab-clock span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 }
 }
+/* ══════════ HOME PAGE, THE MIDDLE (website step 4) ══════════
+   Four blocks between the first screen and the older sections: two ways to clock in (side by side), what the
+   product does (a real picture of the app and three points), the flat price (headline beside its table) and the
+   apps block (compact, under the plans). They share the width of the first screen: 1160px of content. The device
+   drawings in "two ways" are always light, like a screen, in both themes. Everything is scoped to .landing. */
+.landing .land-ways,.landing .land-product{max-width:1240px;margin:0 auto;padding:104px 40px 0;scroll-margin-top:80px;}
+.landing .land-ways h2,.landing .land-product h2,.landing #landingCompare h2{font-size:44px;line-height:1.06;text-align:left;margin:0;text-wrap:balance;}
+.landing .land-ways h2{margin-bottom:36px;}
+.landing .lm-plan{display:inline-flex;align-items:center;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-stretch:100%;
+  font-size:12.5px;font-weight:600;letter-spacing:0;line-height:1;padding:6px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;}
+
+/* Two ways to clock in */
+.lw-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;}
+.lw-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px 40px 0;overflow:hidden;}
+.lw-card h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-family:var(--disp);font-stretch:106%;font-size:28px;font-weight:700;
+  letter-spacing:-.02em;line-height:1.15;margin:0 0 12px;}
+.lw-card p{font-size:17px;line-height:1.55;color:var(--text2);margin:0 0 44px;max-width:31em;}
+.lw-art{margin-top:auto;display:flex;justify-content:center;color:#131A2C;font-variant-numeric:tabular-nums;}
+.lw-tab{width:420px;max-width:100%;background:#fff;border:10px solid #0B1230;border-bottom:0;border-radius:28px 28px 0 0;padding:28px 28px 34px;
+  text-align:center;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 24px 50px rgba(3,8,30,.22);}
+.lwt-time{font-family:var(--disp);font-stretch:108%;font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1;}
+.lwt-site{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#4A5468;margin:8px 0 18px;}
+.lwt-site svg,.lwp-site svg{width:14px;height:14px;flex-shrink:0;}
+.lwt-sel{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px;border:1px solid #C5CCDA;border-radius:10px;
+  font-size:15px;font-weight:500;text-align:left;}
+.lwt-sel svg{width:16px;height:16px;color:#667085;}
+.lwt-sel{margin-bottom:12px;}
+.lwt-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.lwt-btns span{display:grid;place-items:center;height:52px;border-radius:12px;font-size:15.5px;font-weight:700;letter-spacing:.02em;color:#fff;background:#15803D;}
+.lwt-btns span+span{background:#D92D20;}
+.lw-ph{width:236px;max-width:100%;background:#0B1230;border-radius:36px 36px 0 0;padding:10px 10px 0;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 24px 50px rgba(3,8,30,.22);}
+.lwp-screen{background:#fff;border-radius:27px 27px 0 0;padding:18px 16px 30px;}
+.lwp-head{display:flex;align-items:center;gap:9px;text-align:left;padding-bottom:14px;border-bottom:1px solid #E3E7EF;}
+.lwp-av{width:34px;height:34px;border-radius:50%;background:#1B2A5C;color:#fff;display:grid;place-items:center;font-size:12.5px;font-weight:700;flex-shrink:0;}
+.lwp-head b{display:block;font-size:14.5px;font-weight:600;line-height:1.25;}
+.lwp-head small{display:block;font-size:11.5px;color:#667085;}
+.lwp-status{display:flex;align-items:center;gap:8px;margin:16px 0 12px;font-size:14.5px;font-weight:600;text-align:left;}
+.lwp-status i{width:9px;height:9px;border-radius:50%;background:#98A2B3;flex-shrink:0;}
+.lwp-btn{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:12px;background:#15803D;color:#fff;font-size:15.5px;font-weight:700;}
+.lwp-btn svg{width:16px;height:16px;}
+.lwp-site{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:13px;color:#4A5468;}
+.lwp-site b{font-weight:600;color:#131A2C;}
+
+/* What the product does */
+.lp-sub{font-size:19px;line-height:1.5;color:var(--text2);margin:16px 0 40px;max-width:40em;}
+.landing .land-product .land-shot-frame{border-radius:16px;border-color:var(--border2);}
+.landing .land-product .land-shot-chrome{padding:12px 16px;}
+.landing .land-product .land-shot-url{font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px 12px;margin-left:12px;}
+.landing .land-product .land-shot{aspect-ratio:1440/840;object-fit:cover;object-position:top left;}
+.landing .land-product .land-preview-note{font-size:14px;margin-top:14px;}
+.lp-points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px;margin-top:52px;}
+.lp-points h3{font-family:var(--disp);font-stretch:106%;font-size:22px;font-weight:700;letter-spacing:-.015em;line-height:1.2;margin:0 0 10px;}
+.lp-points p{font-size:16.5px;line-height:1.55;color:var(--text2);margin:0 0 14px;}
+.lp-more{display:inline-flex;align-items:center;gap:6px;margin-top:40px;padding:6px 0;background:none;border:0;cursor:pointer;font-size:16.5px;font-weight:600;color:var(--text);
+  text-decoration:underline;text-decoration-color:var(--amb);text-decoration-thickness:2px;text-underline-offset:6px;}
+.lp-more:hover{text-decoration-color:currentColor;}
+
+/* The flat price: headline on the left, table on the right */
+.landing #landingCompare{max-width:none;margin:112px 0 0;padding:96px 40px;background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+.lc-grid>*{min-width:0;}
+.lc-grid{max-width:1160px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:72px;align-items:center;}
+.landing #landingCompare .sub{text-align:left;font-size:18px;line-height:1.55;margin:18px 0 30px;max-width:30em;}
+.landing #landingCompare .cmp-wrap{max-width:none;margin:0;overflow:visible;}
+.landing #landingCompare .cmp-table{border:1px solid var(--border);border-radius:16px;border-collapse:separate;border-spacing:0;overflow:hidden;font-size:16.5px;background:var(--surface);}
+.landing #landingCompare .cmp-table th,.landing #landingCompare .cmp-table td{padding:18px 24px;}
+.landing #landingCompare .cmp-table th{font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:600;color:var(--text2);background:var(--surface2);}
+.landing #landingCompare .cmp-table th.cmp-us{color:var(--text);}
+.landing #landingCompare .cmp-table td.cmp-us strong{font-size:17.5px;font-weight:700;}
+.landing #landingCompare .cmp-note{font-size:13px;margin-top:14px;}
+
+
+/* Apps block, compact: the introduction and the two apps side by side, one phone each, then the watch line */
+.landing .land-apps{max-width:1160px;margin:40px auto 96px;padding:56px 56px 30px;border-radius:24px;background:var(--deep);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);}
+.landing .land-apps .la-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:stretch;}
+.landing .land-apps .la-intro h2{font-size:34px;line-height:1.1;text-align:left;margin:0 0 16px;}
+.landing .land-apps .la-intro p{font-size:16.5px;line-height:1.55;color:#C6CFE6;margin:0;}
+.landing .land-apps .la-card{background:none;border-radius:0;padding:0;overflow:visible;}
+.landing .land-apps .la-head{display:block;margin-bottom:14px;}
+.landing .land-apps .la-head img{display:block;margin-bottom:14px;}
+.landing .land-apps .la-head h3{font-size:20px;}
+.landing .land-apps .la-card ul{flex:1 1 auto;margin-bottom:20px;}
+.landing .land-apps .la-card li{font-size:15px;color:#E6EBF8;}
+.landing .land-apps .la-get{margin-bottom:28px;align-items:center;}
+.landing .land-apps .la-qr{border-radius:10px;line-height:0;}
+.landing .land-apps .la-qr :is(canvas,img,svg){width:72px!important;height:72px!important;}
+.landing .land-apps .store-btn{background:none;color:#fff;border:1px solid rgba(255,255,255,.34);min-height:42px;padding:7px 16px;font-size:14px;font-weight:600;}
+.landing .land-apps .store-btn:hover{background:#fff;color:var(--deep);border-color:#fff;}
+.landing .land-apps .la-phones{height:228px;overflow:hidden;justify-content:flex-start;margin-top:0;}
+.landing .land-apps .la-phones{gap:14px;}
+.landing .land-apps .la-phones .phone-frame{width:150px;border-width:5px;border-radius:24px;box-shadow:none;}
+.landing .land-apps .la-phones .phone-frame:nth-child(2){margin-top:0;}
+.landing .land-apps .la-watch{background:none;border-radius:0;border-top:1px solid rgba(255,255,255,.12);margin-top:0;padding:26px 0 0;gap:24px;}
+.landing .land-apps .watch-frame{width:74px;border-width:5px;border-radius:22px;box-shadow:none;}
+.landing .land-apps .la-watches{gap:12px;}
+.landing .land-apps .la-watch h3{font-size:17px;}
+.landing .land-apps .la-watch p{font-size:14.5px;color:#C6CFE6;}
+.landing .land-apps .la-fine{margin-top:18px;color:#9AA7CC;text-align:left;}
+
+
+@media(max-width:1100px){
+  .landing .land-apps{padding:44px 36px 26px;margin-left:24px;margin-right:24px;}
+  .landing .land-apps .la-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px 40px;}
+  .landing .land-apps .la-intro{grid-column:1/-1;max-width:34em;}
+  .lc-grid{grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:48px;}
+  .lp-points{gap:32px;}
+}
+@media(max-width:900px){
+  .landing .land-ways,.landing .land-product{padding-top:80px;}
+  .landing .land-ways h2,.landing .land-product h2,.landing #landingCompare h2{font-size:36px;}
+  .lw-card{padding:32px 28px 0;}
+  .lc-grid{grid-template-columns:minmax(0,1fr);gap:36px;}
+  .landing #landingCompare{padding:72px 40px;margin-top:88px;}
+  .lp-points{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:40px;}
+  .lp-points p{max-width:34em;}
+}
+@media(max-width:760px){
+  .landing .land-ways,.landing .land-product{padding:64px 20px 0;margin-top:0;}
+  .landing .land-ways h2,.landing .land-product h2,.landing #landingCompare h2{font-size:30px;}
+  .landing .land-ways h2{margin-bottom:24px;}
+  .lw-grid{grid-template-columns:minmax(0,1fr);gap:16px;}
+  .lw-card{padding:26px 22px 0;border-radius:18px;}
+  .lw-card h3{font-size:23px;}
+  .lw-card p{font-size:16px;margin-bottom:30px;}
+  .lw-tab{padding:22px 20px 28px;border-width:8px;border-radius:24px 24px 0 0;}
+  .lwt-time{font-size:40px;}
+  .lp-sub{font-size:17px;margin:14px 0 26px;}
+  /* A whole computer screen is unreadable at this width: the phone shows the screen larger, from the end of its side menu. */
+  .landing .land-product .land-shot{aspect-ratio:auto;width:auto;max-width:none;height:400px;margin-left:-92px;}
+  .landing .land-product .land-shot-frame{border-radius:14px;}
+  .landing #landingCompare{padding:56px 20px;margin-top:64px;}
+  .landing #landingCompare .sub{font-size:16.5px;margin:14px 0 0;}
+  .landing #landingCompare .cmp-table{font-size:15px;}
+  .landing #landingCompare .cmp-table th,.landing #landingCompare .cmp-table td{padding:14px 12px;}
+  .landing #landingCompare .cmp-table td.cmp-us strong{font-size:15.5px;}
+  .landing #landingCompare .cmp-wrap{overflow-x:auto;}
+  .landing .land-apps{margin:24px 12px 64px;padding:32px 20px 22px!important;border-radius:20px;}
+  .landing .land-apps .la-grid{grid-template-columns:minmax(0,1fr);gap:36px;}
+  .landing .land-apps .la-intro h2{font-size:28px;}
+  .landing .land-apps .la-phones{height:200px;justify-content:center;}
+  .landing .land-apps .la-phones .phone-frame{width:calc(50% - 7px);max-width:142px;}
+  .landing .land-apps .la-get{margin-bottom:24px;}
+  .landing .land-apps .la-watch{grid-template-columns:1fr;justify-items:center;text-align:center;gap:16px;}
+}
+@media(max-width:380px){
+  .lw-tab{padding:20px 14px 26px;}
+  .lwt-time{font-size:36px;}
+  .landing #landingCompare .cmp-table{font-size:13.5px;}
+  .landing #landingCompare .cmp-table th,.landing #landingCompare .cmp-table td{padding:12px 8px;}
+  .landing #landingCompare .cmp-table th{font-size:12px;}
+  .landing #landingCompare .cmp-table td.cmp-us strong{font-size:14px;}
+}
 </style>
 <script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 <body class="nav-sidebar">
@@ -2063,7 +2194,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <div class="land-nav-links">
       <!-- Four section links on a wide screen; below 1240px they move into the menu button, which also holds the rest. -->
       <div class="land-nav-sections">
-        <a onclick="document.getElementById('landingFeatures').scrollIntoView({behavior:'smooth'})" data-i18n="land.navFeatures">Features</a>
+        <a onclick="document.getElementById('landingProduct').scrollIntoView({behavior:'smooth'})" data-i18n="land.navFeatures">Features</a>
         <a onclick="document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})" data-i18n="land.pricing">Pricing</a>
         <a onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" data-i18n="land.appsNav">Apps</a>
         <a href="/en/guide/" onclick="event.preventDefault();location.href=(_appLang==='fr'?'/fr/guide/':'/en/guide/')" data-i18n="land.guideNav">How-to guide</a>
@@ -2078,7 +2209,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <div class="land-menu" id="landMenu">
-      <button type="button" class="lm-item" onclick="landMenuGo('landingFeatures')" data-i18n="land.features">Features</button>
+      <button type="button" class="lm-item" onclick="landMenuGo('landingProduct')" data-i18n="land.features">Features</button>
       <button type="button" class="lm-item" onclick="landMenuGo('landingPricing')" data-i18n="land.pricing">Pricing</button>
       <button type="button" class="lm-item" onclick="landMenuGo('landingApps')" data-i18n="land.appsNav">Apps</button>
       <button type="button" class="lm-item" onclick="landMenuGo('landingHowItWorks')" data-i18n="land.howNav">How It Works</button>
@@ -2136,35 +2267,201 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
   </div>
 
-  <!-- TWO WAYS TO CLOCK IN. Real screenshots (data-shot swaps the language). setLandWay() flips the panels. -->
+  <!-- TWO WAYS TO CLOCK IN, side by side. The two screens are drawings, kept true to what the clock-in screen of
+       index.html and the punch bar of employee.html say today (words from 'punch.in', 'punch.out' and the employee page).
+       The names are the demo company's sample names. They are decoration: hidden from screen readers. -->
   <div class="land-ways" id="landingWays">
     <h2 id="landWaysTitle" data-i18n="land.waysTitle">Two ways to clock in</h2>
-    <div class="land-way-switch" role="group" aria-labelledby="landWaysTitle">
-      <button type="button" class="land-way-btn" id="landWayBtnTablet" aria-pressed="true" aria-controls="landWayTablet" onclick="setLandWay('tablet')"><svg aria-hidden="true"><use href="#i-tablet"/></svg><span data-i18n="land.wayTablet">Tablet at the door</span></button>
-      <button type="button" class="land-way-btn" id="landWayBtnPhone" aria-pressed="false" aria-controls="landWayPhone" onclick="setLandWay('phone')"><svg aria-hidden="true"><use href="#i-smartphone"/></svg><span data-i18n="land.wayPhone">Their own phones</span></button>
-    </div>
-    <div class="land-way-panel" id="landWayTablet">
-      <img data-shot="product-punch" src="assets/screenshots/product-punch-en.webp" width="2880" height="1800" alt="" decoding="async">
-      <ul class="land-way-lines">
-        <li data-i18n="land.wayTablet1">Your own tablet or computer at the door. Each person has a PIN.</li>
-        <li data-i18n="land.wayTablet2">No phones needed, and harder to punch for a friend.</li>
-      </ul>
-    </div>
-    <div class="land-way-panel" id="landWayPhone" hidden>
-      <img data-shot="16-phone-clock-in" src="assets/screenshots/16-phone-clock-in-en.webp" width="2880" height="1780" alt="" loading="lazy" decoding="async">
-      <ul class="land-way-lines">
-        <li data-i18n="land.wayPhone1">Each person clocks in from their own phone, in the browser. Nothing to install.</li>
-        <li data-i18n="land.wayPhone2">Each punch saves the time and a map pin. You can require them to be at the site.</li>
-        <li class="land-way-plan"><span class="plan-tag" style="margin-left:0" data-i18n="land.starterBadge">STARTER+</span></li>
-      </ul>
+    <div class="lw-grid">
+      <div class="lw-card" id="landWayTablet">
+        <h3 data-i18n="land.wayTablet">Tablet at the door</h3>
+        <p><span data-i18n="land.wayTablet1">Your own tablet or computer at the door. Each person has a PIN.</span> <span data-i18n="land.wayTablet2">No phones needed, and harder to punch for a friend.</span></p>
+        <div class="lw-art" aria-hidden="true">
+          <div class="lw-tab">
+            <div class="lwt-time">08:18:26</div>
+            <div class="lwt-site"><svg><use href="#i-map-pin"/></svg>Café Rivière · Plateau</div>
+            <div class="lwt-sel"><span>Marie Lavoie</span><svg style="transform:rotate(90deg)"><use href="#i-chev-right"/></svg></div>
+            <div class="lwt-btns"><span data-i18n="punch.in">✓ IN</span><span data-i18n="punch.out">✕ OUT</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="lw-card" id="landWayPhone">
+        <h3><span data-i18n="land.wayPhone">Their own phones</span> <span class="lm-plan" data-i18n="land.planStarterUp">Starter and up</span></h3>
+        <p><span data-i18n="land.wayPhone1">Each person clocks in from their own phone, in the browser. Nothing to install.</span> <span data-i18n="land.wayPhone2">Each punch saves the time and a map pin. You can require them to be at the site.</span></p>
+        <div class="lw-art" aria-hidden="true">
+          <div class="lw-ph"><div class="lwp-screen">
+            <div class="lwp-head"><span class="lwp-av">SR</span><span><b>Sofia Ricci</b><small data-i18n="land.wpPortal">Employee Portal</small></span></div>
+            <div class="lwp-status"><i></i><span data-i18n="land.wpOut">Clocked out</span></div>
+            <div class="lwp-btn"><svg><use href="#i-clock"/></svg><span data-i18n="land.wpBtn">Clock In</span></div>
+            <div class="lwp-site"><span data-i18n="land.wpSite">Site</span><b>Plateau</b></div>
+          </div></div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- MOBILE APPS. Screens are the real apps with a made-up café; the QR codes open /app/, which picks the store. -->
+  <!-- WHAT THE PRODUCT DOES: one real picture of the app (the Activity screen of the demo company, taken by
+       tools/capture-screenshots.mjs as "home-activity") and three points. The picture swaps with the language
+       (data-shot) and with the theme (.land-shot-light / .land-shot-dark); a click opens the live demo.
+       Each point names its plan: all three are Starter and up, as in the feature list lower on the page. -->
+  <section class="land-product" id="landingProduct" aria-labelledby="landProductTitle">
+    <h2 id="landProductTitle" data-i18n="land.prodTitle">See who is in, and fix what is not right</h2>
+    <p class="lp-sub" data-i18n="land.prodSub">One screen shows every punch of the day, site by site, and who is still working.</p>
+    <button type="button" class="land-shot-frame" onclick="startDemo()" aria-label="Open the live demo">
+      <span class="land-shot-chrome">
+        <span class="land-dot" style="background:#ef4444"></span>
+        <span class="land-dot" style="background:#f59e0b"></span>
+        <span class="land-dot" style="background:#22c55e"></span>
+        <span class="land-shot-url">punchclock.ca</span>
+      </span>
+      <img class="land-shot land-shot-dark" data-shot="home-activity-dark"
+           src="assets/screenshots/home-activity-dark-en.webp"
+           width="1440" height="960" alt="" loading="lazy" decoding="async">
+      <img class="land-shot land-shot-light" data-shot="home-activity"
+           src="assets/screenshots/home-activity-en.webp"
+           width="1440" height="960" alt="" loading="lazy" decoding="async">
+    </button>
+    <p class="land-preview-note"><span data-i18n="land.previewNote">This is the real app with sample data. Click it to explore the live demo.</span></p>
+    <div class="lp-points">
+      <div>
+        <h3 data-i18n="land.prod1t">Fix a punch from the activity log</h3>
+        <p data-i18n="land.prod1d">Fix a forgotten clock-in, edit a time, delete a mistake or add a whole missed shift in one step. Every change is logged.</p>
+        <span class="lm-plan" data-i18n="land.planStarterUp">Starter and up</span>
+      </div>
+      <div>
+        <h3 data-i18n="land.prod2t">Hours ready for payroll</h3>
+        <p data-i18n="land.prod2d">Export to Excel, CSV or PDF. A payroll summary goes to your bookkeeper at the end of every pay period.</p>
+        <span class="lm-plan" data-i18n="land.planStarterUp">Starter and up</span>
+      </div>
+      <div>
+        <h3 data-i18n="land.prod3t">Overtime, flagged for you</h3>
+        <p data-i18n="land.prod3d">Daily and weekly overtime is flagged in reports, with the thresholds you choose.</p>
+        <span class="lm-plan" data-i18n="land.planStarterUp">Starter and up</span>
+      </div>
+    </div>
+    <button type="button" class="lp-more" onclick="document.getElementById('landingFeatures').scrollIntoView({behavior:'smooth'})"><span data-i18n="land.prodMore">See all features</span><svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
+  </section>
+
+  <!-- WHAT IT COSTS AS YOU GROW: the headline on the left, the same table and footnote on the right -->
+  <div class="land-section" id="landingCompare">
+    <div class="lc-grid">
+      <div>
+        <h2 data-i18n="land.costTitle">Your bill shouldn't grow every time you hire</h2>
+        <p class="sub" data-i18n="land.costSub">Most time-tracking tools charge per employee, per month. We charge one flat price for the whole team, so hiring a seasonal crew costs nothing extra.</p>
+        <div class="cmp-cta">
+          <button class="land-btn-primary" onclick="hideLanding();navigate('register')" data-i18n="land.ctaFree">Start for free — no credit card</button>
+        </div>
+      </div>
+      <div class="cmp-wrap">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th data-i18n="land.costTeam">Team size</th>
+              <th data-i18n="land.costPerUser">Per employee</th>
+              <th class="cmp-us">PunchClock Crew</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td data-i18n="land.cost10">10 employees</td><td class="cmp-them">$55<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong data-i18n="land.costFree">Free</strong></td></tr>
+            <tr><td data-i18n="land.cost20">20 employees</td><td class="cmp-them">$110<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong>$19.49<span data-i18n="land.costMo">/mo</span></strong></td></tr>
+            <tr><td data-i18n="land.cost40">40 employees</td><td class="cmp-them">$220<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong>$39.49<span data-i18n="land.costMo">/mo</span></strong></td></tr>
+            <tr><td data-i18n="land.cost75">75 employees</td><td class="cmp-them">$412<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong>$79.49<span data-i18n="land.costMo">/mo</span></strong></td></tr>
+          </tbody>
+        </table>
+        <p class="cmp-note" data-i18n="land.costNote">Per-employee column assumes $5.50 per employee per month, a common rate in this category. Our prices are the actual plan prices, in Canadian dollars.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRICING -->
+  <div class="land-section" id="landingPricing">
+    <h2 data-i18n="land.priceTitle">Simple, transparent pricing</h2>
+    <p class="sub" style="text-align:center;color:var(--text2);margin-bottom:50px;font-size:16px" data-i18n="land.priceSub">Start free. Upgrade as you grow. No hidden fees.</p>
+    <div class="pricing-grid">
+      <!-- Each card lists only what the plan adds over the one before it. The full list is the comparison table
+           on /en/pricing/ and /fr/tarifs/ (tools/seo-pages/build.mjs). Prices and limits must equal PLANS. -->
+      <!-- FREE -->
+      <div class="price-card">
+        <div class="price-name" data-i18n="plan.free">Free</div>
+        <div class="price-amount">$0<span>/mo</span></div>
+        <div class="price-sub" data-i18n="land.limFree">1 company, 1 site and up to 10 employees. Perfect for trying it out.</div>
+        <button class="price-cta ghost" onclick="hideLanding();navigate('register')" data-i18n="land.getStartedFree">Get started free</button>
+        <div class="price-inc" data-i18n="land.incFree">Included</div>
+        <ul class="price-features">
+          <li data-i18n="land.f.freePin">PIN clock-in on your own tablet</li>
+          <li data-i18n="land.f.free5">Dashboard &amp; activity log</li>
+          <li data-i18n="land.f.free4">Basic reports (PDF only)</li>
+        </ul>
+      </div>
+      <!-- STARTER -->
+      <div class="price-card popular">
+        <div class="popular-badge" data-i18n="land.mostPopular">Most Popular</div>
+        <div class="price-name" data-i18n="plan.starter">Starter</div>
+        <div class="price-amount">$19.49<span>/mo CAD</span></div>
+        <div class="price-sub" data-i18n="land.limStarter">1 company, 2 sites, 25 employees and 2 admins.</div>
+        <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
+        <div class="price-inc" data-i18n="land.incStarter">Everything in Free, plus</div>
+        <ul class="price-features">
+          <li data-i18n="land.f.start14">Employee portal &amp; remote clock-in</li>
+          <li data-i18n="land.f.start13">Geofencing</li>
+          <li data-i18n="land.f.apps">iPhone and Android apps, for you and your team</li>
+          <li data-i18n="land.f.start5">Overtime tracking</li>
+          <li data-i18n="land.f.start12">Evening hours report</li>
+          <li data-i18n="land.f.start6">Excel, CSV &amp; PDF export</li>
+          <li data-i18n="land.f.start4">Automated period email reports</li>
+          <li data-i18n="land.f.start11">Add, edit &amp; delete punches</li>
+          <li data-i18n="land.f.start15">Time-off tracking &amp; requests</li>
+          <li data-i18n="land.f.start16">Two-step sign-in (authenticator app or passkey)</li>
+        </ul>
+      </div>
+      <!-- GROWTH -->
+      <div class="price-card">
+        <div class="price-name" data-i18n="plan.growth">Growth</div>
+        <div class="price-amount">$39.49<span>/mo CAD</span></div>
+        <div class="price-sub" data-i18n="land.limGrowth">1 company, 6 sites, 60 employees and 4 admins.</div>
+        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
+        <div class="price-inc" data-i18n="land.incGrowth">Everything in Starter, plus</div>
+        <ul class="price-features">
+          <li data-i18n="land.f.growSched">Employee scheduling included (a $14.95/mo add-on on Starter)</li>
+          <li data-i18n="land.f.grow7">Lunch break tracking</li>
+          <li data-i18n="land.f.grow8">Visitor check-in</li>
+          <li data-i18n="land.f.grow9">Fixed paid time per shift (e.g. 1:00 per delivery run)</li>
+          <li data-i18n="land.f.grow10">Employees who work at more than one site: one PIN, one timesheet</li>
+          <li data-i18n="land.f.appsWatch">Admin app on Apple Watch</li>
+          <li data-i18n="land.f.grow5">Priority support</li>
+        </ul>
+      </div>
+      <!-- BUSINESS -->
+      <div class="price-card">
+        <div class="price-name" data-i18n="plan.business">Business</div>
+        <div class="price-amount">$79.49<span>/mo CAD</span></div>
+        <div class="price-sub" data-i18n="land.limBusiness">1 company, unlimited sites and employees, 6 admins.</div>
+        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('business'):(hideLanding(),navigate('register'))" data-i18n="land.contactUs">Get Business</button>
+        <div class="price-inc" data-i18n="land.incBusiness">Everything in Growth, plus</div>
+        <ul class="price-features">
+          <li data-i18n="land.f.biz6">Dedicated support</li>
+          <li data-i18n="land.f.biz7">Early access to new features</li>
+        </ul>
+      </div>
+    </div>
+    <div class="plan-note">
+      <div>
+        <p data-i18n="land.trialNote">Start on the Free plan — free forever, no credit card. Upgrade only when you outgrow it.</p>
+        <p data-i18n="land.planNote2">Need more room? Each extra employee or admin is $4.90/mo on paid plans. Employee scheduling is a $14.95/mo add-on on Starter.</p>
+      </div>
+      <a class="ft-en plan-compare" href="/en/pricing/#compare">Compare the plans<svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></a>
+      <a class="ft-fr plan-compare" href="/fr/tarifs/#compare" lang="fr">Comparer les forfaits<svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></a>
+    </div>
+
+  </div>
+
+  <!-- MOBILE APPS, under the plans. Screens are the real apps with a made-up café; the QR codes open /app/, which picks the store. -->
   <section class="land-apps" id="landingApps" aria-labelledby="landAppsTitle">
-    <h2 id="landAppsTitle" data-i18n="land.appsTitle">PunchClock Crew is now in your pocket</h2>
-    <p data-i18n="land.appsText">Your team clocks in from their phone. You see who is in from yours. Both apps are included with every paid plan, from Starter.</p>
     <div class="la-grid">
+      <div class="la-intro">
+        <h2 id="landAppsTitle" data-i18n="land.appsTitle">PunchClock Crew is now in your pocket</h2>
+        <p data-i18n="land.appsText">Your team clocks in from their phone. You see who is in from yours. Both apps are included with every paid plan, from Starter.</p>
+      </div>
       <div class="la-card">
         <div class="la-head"><img src="assets/app-icon-employee.png" width="52" height="52" alt=""><div><h3>PunchClock Crew</h3><span data-i18n="la.crewFor">For employees</span></div></div>
         <ul><li data-i18n="la.crew1">Clock in and out, even with no signal</li><li data-i18n="la.crew2">See your shifts and your hours</li><li data-i18n="la.crew3">Ask for time off, report a missed punch</li></ul>
@@ -2184,27 +2481,6 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
     <p class="la-fine" data-i18n="la.fine">Both apps come with the Starter, Growth and Business plans, not with Free. The admin app on Apple Watch is on Growth and Business. Scheduling follows your plan. Apple Watch and iPhone are trademarks of Apple Inc. Android and Google Play are trademarks of Google LLC.</p>
   </section>
-
-  <!-- PRODUCT PREVIEW — an actual screenshot of the running app, captured by
-       tools/capture-screenshots.mjs. Swaps with language (data-shot, applied in
-       applyAllTranslations) and with theme (.land-shot-light/.land-shot-dark in CSS). -->
-  <div class="land-preview">
-    <button type="button" class="land-shot-frame" onclick="startDemo()" aria-label="Open the live demo">
-      <span class="land-shot-chrome">
-        <span class="land-dot" style="background:#ef4444"></span>
-        <span class="land-dot" style="background:#f59e0b"></span>
-        <span class="land-dot" style="background:#22c55e"></span>
-        <span class="land-shot-url">punchclock.ca</span>
-      </span>
-      <img class="land-shot land-shot-dark" data-shot="product-dashboard-dark"
-           src="assets/screenshots/product-dashboard-dark-en.webp"
-           width="1440" height="900" alt="" fetchpriority="high" decoding="async">
-      <img class="land-shot land-shot-light" data-shot="hero-dashboard"
-           src="assets/screenshots/hero-dashboard-en.webp"
-           width="1440" height="900" alt="" fetchpriority="high" decoding="async">
-    </button>
-    <p class="land-preview-note"><span data-i18n="land.previewNote">This is the real dashboard — click it to explore the live demo with sample data.</span></p>
-  </div>
 
   <!-- TRUST BAND — Quebec-first positioning -->
   <div style="max-width:1000px;margin:34px auto 0;padding:0 20px">
@@ -2320,159 +2596,6 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
           <p style="font-size:13px;color:var(--text2);margin:0;line-height:1.6" data-i18n="land.howSchedDesc">Once your team is set up, turn on Scheduling to build weekly shift schedules right inside PunchClock. Assign shifts per site, send schedules by email, and let employees see their upcoming shifts on the clock-in page or in their own Google, Apple or Outlook calendar — included in Growth and Business, or $14.95/mo added to Starter.</p>
         </div>
         <button class="btn-secondary" style="padding:9px 20px;font-size:13px;white-space:nowrap;flex-shrink:0" onclick="document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})" data-i18n="land.howSchedCta">See pricing →</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- WHAT IT COSTS AS YOU GROW -->
-  <div class="land-section" id="landingCompare" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:64px 24px">
-    <h2 data-i18n="land.costTitle">Your bill shouldn't grow every time you hire</h2>
-    <p class="sub" style="text-align:center;color:var(--text2);margin-bottom:0;font-size:16px" data-i18n="land.costSub">Most time-tracking tools charge per employee, per month. We charge one flat price for the whole team, so hiring a seasonal crew costs nothing extra.</p>
-    <div class="cmp-wrap">
-      <table class="cmp-table">
-        <thead>
-          <tr>
-            <th data-i18n="land.costTeam">Team size</th>
-            <th data-i18n="land.costPerUser">Per employee</th>
-            <th class="cmp-us">PunchClock Crew</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td data-i18n="land.cost10">10 employees</td><td class="cmp-them">$55<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong data-i18n="land.costFree">Free</strong></td></tr>
-          <tr><td data-i18n="land.cost20">20 employees</td><td class="cmp-them">$110<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong>$19.49<span data-i18n="land.costMo">/mo</span></strong></td></tr>
-          <tr><td data-i18n="land.cost40">40 employees</td><td class="cmp-them">$220<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong>$39.49<span data-i18n="land.costMo">/mo</span></strong></td></tr>
-          <tr><td data-i18n="land.cost75">75 employees</td><td class="cmp-them">$412<span data-i18n="land.costMo">/mo</span></td><td class="cmp-us"><strong>$79.49<span data-i18n="land.costMo">/mo</span></strong></td></tr>
-        </tbody>
-      </table>
-      <p class="cmp-note" data-i18n="land.costNote">Per-employee column assumes $5.50 per employee per month, a common rate in this category. Our prices are the actual plan prices, in Canadian dollars.</p>
-    </div>
-    <div class="cmp-cta" style="text-align:center;margin-top:26px">
-      <button class="land-btn-primary" onclick="hideLanding();navigate('register')" data-i18n="land.ctaFree">Start for free — no credit card</button>
-    </div>
-  </div>
-
-  <!-- PRICING -->
-  <div class="land-section" id="landingPricing">
-    <h2 data-i18n="land.priceTitle">Simple, transparent pricing</h2>
-    <p class="sub" style="text-align:center;color:var(--text2);margin-bottom:50px;font-size:16px" data-i18n="land.priceSub">Start free. Upgrade as you grow. No hidden fees.</p>
-    <div class="pricing-grid">
-      <!-- Each card lists only what the plan adds over the one before it. The full list is the comparison table
-           on /en/pricing/ and /fr/tarifs/ (tools/seo-pages/build.mjs). Prices and limits must equal PLANS. -->
-      <!-- FREE -->
-      <div class="price-card">
-        <div class="price-name" data-i18n="plan.free">Free</div>
-        <div class="price-amount">$0<span>/mo</span></div>
-        <div class="price-sub" data-i18n="land.limFree">1 company, 1 site and up to 10 employees. Perfect for trying it out.</div>
-        <button class="price-cta ghost" onclick="hideLanding();navigate('register')" data-i18n="land.getStartedFree">Get started free</button>
-        <div class="price-inc" data-i18n="land.incFree">Included</div>
-        <ul class="price-features">
-          <li data-i18n="land.f.freePin">PIN clock-in on your own tablet</li>
-          <li data-i18n="land.f.free5">Dashboard &amp; activity log</li>
-          <li data-i18n="land.f.free4">Basic reports (PDF only)</li>
-        </ul>
-      </div>
-      <!-- STARTER -->
-      <div class="price-card popular">
-        <div class="popular-badge" data-i18n="land.mostPopular">Most Popular</div>
-        <div class="price-name" data-i18n="plan.starter">Starter</div>
-        <div class="price-amount">$19.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n="land.limStarter">1 company, 2 sites, 25 employees and 2 admins.</div>
-        <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
-        <div class="price-inc" data-i18n="land.incStarter">Everything in Free, plus</div>
-        <ul class="price-features">
-          <li data-i18n="land.f.start14">Employee portal &amp; remote clock-in</li>
-          <li data-i18n="land.f.start13">Geofencing</li>
-          <li data-i18n="land.f.apps">iPhone and Android apps, for you and your team</li>
-          <li data-i18n="land.f.start5">Overtime tracking</li>
-          <li data-i18n="land.f.start12">Evening hours report</li>
-          <li data-i18n="land.f.start6">Excel, CSV &amp; PDF export</li>
-          <li data-i18n="land.f.start4">Automated period email reports</li>
-          <li data-i18n="land.f.start11">Add, edit &amp; delete punches</li>
-          <li data-i18n="land.f.start15">Time-off tracking &amp; requests</li>
-          <li data-i18n="land.f.start16">Two-step sign-in (authenticator app or passkey)</li>
-        </ul>
-      </div>
-      <!-- GROWTH -->
-      <div class="price-card">
-        <div class="price-name" data-i18n="plan.growth">Growth</div>
-        <div class="price-amount">$39.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n="land.limGrowth">1 company, 6 sites, 60 employees and 4 admins.</div>
-        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
-        <div class="price-inc" data-i18n="land.incGrowth">Everything in Starter, plus</div>
-        <ul class="price-features">
-          <li data-i18n="land.f.growSched">Employee scheduling included (a $14.95/mo add-on on Starter)</li>
-          <li data-i18n="land.f.grow7">Lunch break tracking</li>
-          <li data-i18n="land.f.grow8">Visitor check-in</li>
-          <li data-i18n="land.f.grow9">Fixed paid time per shift (e.g. 1:00 per delivery run)</li>
-          <li data-i18n="land.f.grow10">Employees who work at more than one site: one PIN, one timesheet</li>
-          <li data-i18n="land.f.appsWatch">Admin app on Apple Watch</li>
-          <li data-i18n="land.f.grow5">Priority support</li>
-        </ul>
-      </div>
-      <!-- BUSINESS -->
-      <div class="price-card">
-        <div class="price-name" data-i18n="plan.business">Business</div>
-        <div class="price-amount">$79.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n="land.limBusiness">1 company, unlimited sites and employees, 6 admins.</div>
-        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('business'):(hideLanding(),navigate('register'))" data-i18n="land.contactUs">Get Business</button>
-        <div class="price-inc" data-i18n="land.incBusiness">Everything in Growth, plus</div>
-        <ul class="price-features">
-          <li data-i18n="land.f.biz6">Dedicated support</li>
-          <li data-i18n="land.f.biz7">Early access to new features</li>
-        </ul>
-      </div>
-    </div>
-    <div class="plan-note">
-      <div>
-        <p data-i18n="land.trialNote">Start on the Free plan — free forever, no credit card. Upgrade only when you outgrow it.</p>
-        <p data-i18n="land.planNote2">Need more room? Each extra employee or admin is $4.90/mo on paid plans. Employee scheduling is a $14.95/mo add-on on Starter.</p>
-      </div>
-      <a class="ft-en plan-compare" href="/en/pricing/#compare">Compare the plans<svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></a>
-      <a class="ft-fr plan-compare" href="/fr/tarifs/#compare" lang="fr">Comparer les forfaits<svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></a>
-    </div>
-
-    <!-- HOW WE COMPARE -->
-    <div style="max-width:760px;margin:44px auto 0">
-      <h3 style="text-align:center;font-size:19px;font-weight:700;margin-bottom:6px" data-i18n="land.cmpTitle">How we compare</h3>
-      <p style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:20px" data-i18n="land.cmpSub">The differences that actually show up on your invoice.</p>
-      <div style="overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)">
-        <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
-          <thead><tr style="background:var(--surface2)">
-            <th style="text-align:left;padding:11px 14px;font-weight:700;color:var(--text2)"></th>
-            <th style="padding:11px 14px;font-weight:700;color:var(--accent)">PunchClock Crew</th>
-            <th style="padding:11px 14px;font-weight:600;color:var(--text3)" data-i18n="land.cmpOthers">Typical alternatives</th>
-          </tr></thead>
-          <tbody>
-            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR1">Pricing model</td><td style="padding:10px 14px;text-align:center;font-weight:600" data-i18n="land.cmpR1a">Flat monthly rate</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR1b">Often per employee / per location</td></tr>
-            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR2">Geofencing from the first paid plan</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR2b">Usually a paid upgrade</td></tr>
-            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR3">Full French &amp; English</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR3b">Partial or English-first</td></tr>
-            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR4">PIN kiosk on your own shared tablet</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR4b">Often needs a per-user app</td></tr>
-            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR5">Support in French, from a human</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR5b">Rarely</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p style="text-align:center;font-size:11.5px;color:var(--text3);margin-top:10px" data-i18n="land.cmpNote">Comparison reflects commonly advertised plans of similar time-tracking tools; competitor terms change — check their current pricing.</p>
-    </div>
-
-    <!-- SCHEDULING ADD-ON -->
-    <div style="margin-top:40px;border:1.5px solid var(--l-tint-line);border-radius:var(--r-xl);padding:28px 32px;background:var(--l-tint);max-width:800px;margin-left:auto;margin-right:auto">
-      <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--accent2);text-transform:uppercase;margin-bottom:16px" data-i18n="land.addonLabel">Add-on for Starter · included in Growth and Business</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px">
-        <div style="flex:1;min-width:220px">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-            <span style="color:var(--accent)"><svg class="ic" style="width:28px;height:28px"><use href="#i-calendar"/></svg></span>
-            <div>
-              <strong style="font-size:16px" data-i18n="land.addonSchedTitle">Employee Scheduling</strong>
-              <div style="font-size:12px;color:var(--accent2);font-weight:600;margin-top:1px" data-i18n="land.addonSchedSub">Shift builder · weekly view · per-site assignment · calendar sync</div>
-            </div>
-          </div>
-          <p style="font-size:13px;color:var(--text2);line-height:1.65;margin:0" data-i18n="land.addonSchedDesc">Plan your week in advance. Assign shifts to employees at each site, view the schedule in a clean weekly grid, and let your team know exactly when they're working — all inside PunchClock. Employees can also add their shifts to Google Calendar, Apple Calendar or Outlook.</p>
-        </div>
-        <div style="text-align:center;flex-shrink:0;min-width:150px">
-          <div style="font-size:28px;font-weight:700;letter-spacing:-0.5px">$14.95<span style="font-size:13px;font-weight:400;color:var(--text2)">/mo CAD</span></div>
-          <div style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="land.addonSchedNote">Add to Starter</div>
-          <button class="btn-secondary" style="padding:9px 22px;font-size:13px;border-radius:var(--r-md);white-space:nowrap" onclick="isLoggedIn()?startSchedulingAddonCheckout():(hideLanding(),navigate('register'))" data-i18n="land.addonSchedBtn">Add Scheduling</button>
-        </div>
       </div>
     </div>
   </div>
@@ -2611,6 +2734,54 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
   </div>
 
+  <!-- HOW WE COMPARE and the SCHEDULING ADD-ON: they sat at the end of the plans block until website step 4; nothing changed inside. -->
+  <div class="land-section" id="landingMore">
+    <!-- HOW WE COMPARE -->
+    <div style="max-width:760px;margin:44px auto 0">
+      <h3 style="text-align:center;font-size:19px;font-weight:700;margin-bottom:6px" data-i18n="land.cmpTitle">How we compare</h3>
+      <p style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:20px" data-i18n="land.cmpSub">The differences that actually show up on your invoice.</p>
+      <div style="overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
+          <thead><tr style="background:var(--surface2)">
+            <th style="text-align:left;padding:11px 14px;font-weight:700;color:var(--text2)"></th>
+            <th style="padding:11px 14px;font-weight:700;color:var(--accent)">PunchClock Crew</th>
+            <th style="padding:11px 14px;font-weight:600;color:var(--text3)" data-i18n="land.cmpOthers">Typical alternatives</th>
+          </tr></thead>
+          <tbody>
+            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR1">Pricing model</td><td style="padding:10px 14px;text-align:center;font-weight:600" data-i18n="land.cmpR1a">Flat monthly rate</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR1b">Often per employee / per location</td></tr>
+            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR2">Geofencing from the first paid plan</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR2b">Usually a paid upgrade</td></tr>
+            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR3">Full French &amp; English</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR3b">Partial or English-first</td></tr>
+            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR4">PIN kiosk on your own shared tablet</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR4b">Often needs a per-user app</td></tr>
+            <tr style="border-top:1px solid var(--border)"><td style="padding:10px 14px;color:var(--text2)" data-i18n="land.cmpR5">Support in French, from a human</td><td style="padding:10px 14px;text-align:center;font-weight:700;color:var(--green)">✓</td><td style="padding:10px 14px;text-align:center;color:var(--text3)" data-i18n="land.cmpR5b">Rarely</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="text-align:center;font-size:11.5px;color:var(--text3);margin-top:10px" data-i18n="land.cmpNote">Comparison reflects commonly advertised plans of similar time-tracking tools; competitor terms change — check their current pricing.</p>
+    </div>
+
+    <!-- SCHEDULING ADD-ON -->
+    <div style="margin-top:40px;border:1.5px solid var(--l-tint-line);border-radius:var(--r-xl);padding:28px 32px;background:var(--l-tint);max-width:800px;margin-left:auto;margin-right:auto">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--accent2);text-transform:uppercase;margin-bottom:16px" data-i18n="land.addonLabel">Add-on for Starter · included in Growth and Business</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px">
+        <div style="flex:1;min-width:220px">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+            <span style="color:var(--accent)"><svg class="ic" style="width:28px;height:28px"><use href="#i-calendar"/></svg></span>
+            <div>
+              <strong style="font-size:16px" data-i18n="land.addonSchedTitle">Employee Scheduling</strong>
+              <div style="font-size:12px;color:var(--accent2);font-weight:600;margin-top:1px" data-i18n="land.addonSchedSub">Shift builder · weekly view · per-site assignment · calendar sync</div>
+            </div>
+          </div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.65;margin:0" data-i18n="land.addonSchedDesc">Plan your week in advance. Assign shifts to employees at each site, view the schedule in a clean weekly grid, and let your team know exactly when they're working — all inside PunchClock. Employees can also add their shifts to Google Calendar, Apple Calendar or Outlook.</p>
+        </div>
+        <div style="text-align:center;flex-shrink:0;min-width:150px">
+          <div style="font-size:28px;font-weight:700;letter-spacing:-0.5px">$14.95<span style="font-size:13px;font-weight:400;color:var(--text2)">/mo CAD</span></div>
+          <div style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="land.addonSchedNote">Add to Starter</div>
+          <button class="btn-secondary" style="padding:9px 22px;font-size:13px;border-radius:var(--r-md);white-space:nowrap" onclick="isLoggedIn()?startSchedulingAddonCheckout():(hideLanding(),navigate('register'))" data-i18n="land.addonSchedBtn">Add Scheduling</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TESTIMONIALS: only reviews whose authors agreed to publish them and that were published from Accounts; hidden when there are none -->
   <div class="land-section" id="landingTestimonials" style="display:none">
     <h2 data-i18n="land.tmTitle">What our customers say</h2>
@@ -2681,7 +2852,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
         </div>
         <div>
           <h3 data-i18n="land.ftProduct">Product</h3>
-          <a onclick="document.getElementById('landingFeatures').scrollIntoView({behavior:'smooth'})" data-i18n="land.features">Features</a>
+          <a onclick="document.getElementById('landingProduct').scrollIntoView({behavior:'smooth'})" data-i18n="land.features">Features</a>
           <a class="ft-en" href="/en/pricing/" onclick="event.preventDefault();document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})">Pricing</a>
           <a class="ft-fr" href="/fr/tarifs/" onclick="event.preventDefault();document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})">Tarifs</a>
           <a onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" data-i18n="land.appsNav">Apps</a>
@@ -6909,14 +7080,6 @@ function hideLanding() {
   if(nav) nav.style.display = '';
   document.getElementById('landingPage').classList.remove('show');
   document.getElementById('mainNav').style.display = '';
-}
-// Landing "Two ways to clock in": two toggle buttons (aria-pressed), one panel shown at a time.
-function setLandWay(way){
-  [['tablet','landWayBtnTablet','landWayTablet'],['phone','landWayBtnPhone','landWayPhone']].forEach(function(w){
-    const on=w[0]===way, btn=document.getElementById(w[1]), panel=document.getElementById(w[2]);
-    if(btn) btn.setAttribute('aria-pressed',on?'true':'false');
-    if(panel) panel.hidden=!on;
-  });
 }
 // Landing features: six cards by default; the rest stay in the DOM behind one toggle.
 function toggleLandFeatures(){
@@ -22750,7 +22913,7 @@ en:{
 'dash.saNoCoDesc':'Pick a company to see its live activity here, or check account-level metrics (subscriptions, signups, who has gone quiet) in the Accounts Overview.',
 'dash.saOpenOverview':'Open Accounts Overview','dash.saBrowseCos':'Browse companies',
 'land.ctaDemo':'▶ See a live demo — no signup','demo.banner':'Demo mode — sample data, nothing is saved.','demo.cta':'Create my free account','demo.exit':'Exit demo','demo.started':'Demo mode — this is sample data. Nothing is saved.',
-'land.previewNote':'This is the real dashboard — click it to explore the live demo with sample data.',
+'land.previewNote':'This is the real app with sample data. Click it to explore the live demo.',
 'land.cmpTitle':'How we compare','land.cmpSub':'The differences that actually show up on your invoice.','land.cmpOthers':'Typical alternatives',
 'land.cmpR1':'Pricing model','land.cmpR1a':'Flat monthly rate','land.cmpR1b':'Often per employee / per location',
 'land.cmpR2':'Geofencing from the first paid plan','land.cmpR2b':'Often a higher-tier upgrade',
@@ -23074,7 +23237,11 @@ en:{
 'land.howSchedCta':'See pricing →',
 'land.heroTitle':'The punch clock app that <span>actually works</span> for shift workers',
 'land.heroSub':'Clock in at the door or on the phone. Hours ready for payroll. One flat price for the whole crew, from $0, in English and French.',
-'land.waysTitle':'Two ways to clock in','land.wayTablet':'Tablet at the door','land.wayPhone':'Their own phones',
+'land.waysTitle':'Two ways to clock in','land.planStarterUp':'Starter and up','land.wpPortal':'Employee Portal','land.wpOut':'Clocked out','land.wpBtn':'Clock In','land.wpSite':'Site',
+'land.prodTitle':'See who is in, and fix what is not right','land.prodSub':'One screen shows every punch of the day, site by site, and who is still working.',
+'land.prod1t':'Fix a punch from the activity log','land.prod1d':'Fix a forgotten clock-in, edit a time, delete a mistake or add a whole missed shift in one step. Every change is logged.',
+'land.prod2t':'Hours ready for payroll','land.prod2d':'Export to Excel, CSV or PDF. A payroll summary goes to your bookkeeper at the end of every pay period.',
+'land.prod3t':'Overtime, flagged for you','land.prod3d':'Daily and weekly overtime is flagged in reports, with the thresholds you choose.','land.prodMore':'See all features','land.wayTablet':'Tablet at the door','land.wayPhone':'Their own phones',
 'land.wayTablet1':'Your own tablet or computer at the door. Each person has a PIN.',
 'land.wayTablet2':'No phones needed, and harder to punch for a friend.',
 'land.wayPhone1':'Each person clocks in from their own phone, in the browser. Nothing to install.',
@@ -24061,7 +24228,7 @@ fr:{
 'dash.saNoCoDesc':'Choisissez une compagnie pour voir son activité en direct ici, ou consultez les métriques de compte (abonnements, inscriptions, comptes silencieux) dans l\'Aperçu des comptes.',
 'dash.saOpenOverview':'Ouvrir l\'aperçu des comptes','dash.saBrowseCos':'Parcourir les compagnies',
 'land.ctaDemo':'▶ Voir une démo — sans inscription','demo.banner':'Mode démo — données d\'exemple, rien n\'est enregistré.','demo.cta':'Créer mon compte gratuit','demo.exit':'Quitter la démo','demo.started':'Mode démo — ce sont des données d\'exemple. Rien n\'est enregistré.',
-'land.previewNote':'C\'est le vrai tableau de bord — cliquez pour explorer la démo avec des données d\'exemple.',
+'land.previewNote':'C’est la vraie application, avec des données d’exemple. Cliquez pour explorer la démo.',
 'land.cmpTitle':'Comment on se compare','land.cmpSub':'Les différences qui paraissent vraiment sur votre facture.','land.cmpOthers':'Alternatives courantes',
 'land.cmpR1':'Modèle de prix','land.cmpR1a':'Tarif mensuel fixe','land.cmpR1b':'Souvent par employé / par emplacement',
 'land.cmpR2':'Géorepérage dès le premier forfait payant','land.cmpR2b':'Souvent réservé aux forfaits supérieurs',
@@ -24385,7 +24552,11 @@ fr:{
 'land.howSchedCta':'Voir les tarifs →',
 'land.heroTitle':'Le pointage qui <span>fonctionne vraiment</span> pour les travailleurs par quarts',
 'land.heroSub':'Vos employés pointent à l’entrée ou sur leur téléphone. Des heures prêtes pour la paie. Un seul prix fixe pour toute l’équipe, dès 0 $, en français et en anglais.',
-'land.waysTitle':'Deux façons de pointer','land.wayTablet':'Tablette à l’entrée','land.wayPhone':'Leur propre téléphone',
+'land.waysTitle':'Deux façons de pointer','land.planStarterUp':'Débutant et plus','land.wpPortal':'Portail employé','land.wpOut':'Sorti','land.wpBtn':'Entrée','land.wpSite':'Site',
+'land.prodTitle':'Voyez qui est là, et corrigez ce qui ne va pas','land.prodSub':'Un seul écran montre tous les pointages de la journée, site par site, et qui travaille encore.',
+'land.prod1t':'Corrigez un pointage depuis le journal','land.prod1d':'Corrigez un oubli de pointage, modifiez une heure, supprimez une erreur ou ajoutez un quart complet manqué en une seule étape. Chaque modification est consignée.',
+'land.prod2t':'Des heures prêtes pour la paie','land.prod2d':'Exportez en Excel, CSV ou PDF. Un sommaire de paie part chez votre comptable à la fin de chaque période de paie.',
+'land.prod3t':'Les heures supplémentaires, signalées pour vous','land.prod3d':'Les heures supplémentaires quotidiennes et hebdomadaires sont signalées dans les rapports, avec les seuils que vous choisissez.','land.prodMore':'Voir toutes les fonctions','land.wayTablet':'Tablette à l’entrée','land.wayPhone':'Leur propre téléphone',
 'land.wayTablet1':'Votre propre tablette ou ordinateur à l’entrée. Chaque personne a son NIP.',
 'land.wayTablet2':'Pas besoin de téléphone, et plus difficile de pointer à la place d’un collègue.',
 'land.wayPhone1':'Chaque personne pointe sur son propre téléphone, dans le navigateur. Rien à installer.',

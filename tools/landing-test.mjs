@@ -80,54 +80,93 @@ const heroBtns = await page.evaluate(()=>
     .filter(b=>getComputedStyle(b).display!=='none').map(b=>b.textContent.trim()));
 ok('the hero is down to two calls to action', heroBtns.length===2, heroBtns.join(' | '));
 
-console.log('\n── home page layout (2026-11-28) ──────────────');
+console.log('\n── home page layout (2026-11-28, middle rebuilt 2026-12-31) ──');
 {
-  // Order of the blocks inside #landingPage: hero, two ways, apps band, preview, trust band, then the sections.
+  // Order of the blocks inside #landingPage: first screen, two ways, product, flat price, plans, apps, then the older sections.
   const order = await page.evaluate(()=>{
     const lp=document.getElementById('landingPage');
-    const pick=['.land-hero','#landingWays','#landingApps','.land-preview','#landingHowItWorks','#landingCompare','#landingPricing',
-                '#landingFeatures','#landingGeofencing','#landingFAQ','#landingContact'];
+    const pick=['.land-hero','#landingWays','#landingProduct','#landingCompare','#landingPricing','#landingApps','#landingHowItWorks',
+                '#landingFeatures','#landingGeofencing','#landingMore','#landingFAQ','#landingContact'];
     const els=pick.map(s=>lp.querySelector(s));
     const ok=els.every(Boolean) && els.every((e,i)=>i===0||(els[i-1].compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING));
     return {ok, missing:pick.filter((s,i)=>!els[i])};
   });
-  ok('sections are in the new order (hero, two ways, apps, preview, how, compare, pricing, features, geofencing, FAQ, contact)', order.ok, JSON.stringify(order));
+  ok('sections are in the new order (first screen, two ways, product, flat price, plans, apps, how, features, geofencing, compare and add-on, FAQ, contact)', order.ok, JSON.stringify(order));
   ok('the "fixed terminal beats GPS" section is gone', await page.evaluate(()=>!document.getElementById('landingTabletAdvantage')));
   ok('hero keeps its SEO title, loses the badge and the pills', await page.evaluate(()=>{
     const h=document.querySelector('.land-hero h1'); const hero=document.querySelector('.land-hero');
     return /actually works/.test(h.textContent) && !/automated payroll period reports/i.test(hero.textContent) && !hero.querySelector('[data-i18n^="land.pill"]');
   }));
   const noAttack = await page.evaluate(()=>{
-    const txt=['.land-hero','#landingWays','#landingApps','#landingFeatures','#landingHowItWorks'].map(s=>document.querySelector(s).textContent).join(' ');
+    const txt=['.land-hero','#landingWays','#landingProduct','#landingApps','#landingFeatures','#landingHowItWorks'].map(s=>document.querySelector(s).textContent).join(' ');
     return ['spoof','couch','from home','beats GPS','No GPS'].filter(w=>txt.toLowerCase().includes(w.toLowerCase()));
   });
   ok('no sentence argues against GPS or phones in the hero, features or how it works', noAttack.length===0, noAttack.join(', ')||'none');
 
-  // Two ways to clock in: two real buttons, one panel at a time, works from the keyboard.
-  const way = () => page.evaluate(()=>({
-    tab:document.getElementById('landWayBtnTablet').getAttribute('aria-pressed'), ph:document.getElementById('landWayBtnPhone').getAttribute('aria-pressed'),
-    tabShown:!document.getElementById('landWayTablet').hidden && document.getElementById('landWayTablet').offsetParent!==null,
-    phShown:!document.getElementById('landWayPhone').hidden && document.getElementById('landWayPhone').offsetParent!==null }));
-  let w = await way();
-  ok('two ways: tablet is shown first', w.tab==='true' && w.ph==='false' && w.tabShown && !w.phShown, JSON.stringify(w));
-  await page.click('#landWayBtnPhone'); w = await way();
-  ok('two ways: clicking "Their own phones" swaps the panel', w.tab==='false' && w.ph==='true' && !w.tabShown && w.phShown, JSON.stringify(w));
-  await page.focus('#landWayBtnPhone'); await page.keyboard.press('Shift+Tab');
-  const focused = await page.evaluate(()=>document.activeElement&&document.activeElement.id);
-  await page.keyboard.press('Enter'); w = await way();
-  ok('two ways: Tab reaches the other button and Enter switches back', focused==='landWayBtnTablet' && w.tab==='true' && w.tabShown && !w.phShown, focused+' '+JSON.stringify(w));
-  await page.keyboard.press('Tab'); await page.keyboard.press('Space'); w = await way();
-  ok('two ways: Space works too', w.ph==='true' && w.phShown, JSON.stringify(w));
-  ok('two ways: both screenshots are real files that load', await page.evaluate(async()=>{
-    const imgs=[...document.querySelectorAll('#landingWays img')];
+  // Two ways to clock in: both shown at once, side by side, no tabs. The two screens are drawings that must say
+  // what the real screens say: the tablet's buttons carry the clock-in screen's own words.
+  const ways = await page.evaluate(()=>{
+    const a=document.getElementById('landWayTablet'), b=document.getElementById('landWayPhone'), ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
+    return { both:a.offsetParent!==null && b.offsetParent!==null && !a.hidden && !b.hidden, side:Math.abs(ra.top-rb.top)<2 && ra.right<=rb.left,
+      tabs:!!document.querySelector('#landingWays button, #landingWays [aria-pressed], #landWayBtnTablet, #landWayBtnPhone'), fn:typeof setLandWay,
+      btns:[...a.querySelectorAll('.lwt-btns span')].map(e=>e.textContent), real:[t('punch.in'), t('punch.out')],
+      phone:b.querySelector('.lw-art').innerText, pill:(b.querySelector('h3 .lm-plan')||{}).textContent||'', tabletPill:!!a.querySelector('.lm-plan'),
+      hidden:[...document.querySelectorAll('#landingWays .lw-art')].every(e=>e.getAttribute('aria-hidden')==='true'), imgs:document.querySelectorAll('#landingWays img').length,
+      text:document.getElementById('landingWays').innerText };
+  });
+  ok('two ways: tablet and phone are both shown, side by side', ways.both && ways.side, JSON.stringify({both:ways.both, side:ways.side}));
+  ok('two ways: no tabs left, and the tab script is gone', !ways.tabs && ways.fn==='undefined', ways.fn);
+  ok('two ways: the tablet drawing uses the clock-in screen\'s own button words', ways.btns.join('|')===ways.real.join('|') && ways.btns.length===2, ways.btns.join('|'));
+  ok('two ways: the phone drawing says what the employee page says (Clocked out, Clock In, Site)', /Clocked out/.test(ways.phone) && /Clock In/.test(ways.phone) && /Site/.test(ways.phone), ways.phone);
+  ok('two ways: the phone side names its plan, the tablet side does not', ways.pill==='Starter and up' && !ways.tabletPill, ways.pill);
+  ok('two ways: the drawings are hidden from screen readers and no screenshot is left', ways.hidden && ways.imgs===0);
+  ok('two ways: the four sentences are still there, with "your own tablet"', /Your own tablet or computer at the door\. Each person has a PIN\./.test(ways.text) && /No phones needed, and harder to punch for a friend\./.test(ways.text)
+     && /Each person clocks in from their own phone, in the browser\. Nothing to install\./.test(ways.text) && /Each punch saves the time and a map pin\. You can require them to be at the site\./.test(ways.text), ways.text);
+
+  // Product block: a real picture of the app that opens the live demo, three points that each name their plan.
+  const prod = await page.evaluate(async()=>{
+    const e=document.getElementById('landingProduct'), imgs=[...e.querySelectorAll('img.land-shot')];
     for(const i of imgs){ i.loading='eager'; if(!i.complete) await new Promise(r=>{i.onload=i.onerror=r;}); }
-    return imgs.length===2 && imgs.every(i=>i.naturalWidth>0);
-  }));
-  await page.click('#landWayBtnTablet');
+    const shown=imgs.filter(i=>getComputedStyle(i).display!=='none');
+    return { title:e.querySelector('h2').textContent, loaded:imgs.length===2 && imgs.every(i=>i.naturalWidth>0), shown:shown.map(i=>i.getAttribute('src')),
+      click:e.querySelector('.land-shot-frame').getAttribute('onclick'), demo:typeof startDemo,
+      points:[...e.querySelectorAll('.lp-points > div')].map(d=>({h:d.querySelector('h3').textContent, p:d.querySelector('p').textContent, plan:(d.querySelector('.lm-plan')||{}).textContent})),
+      oldPreview:!!document.querySelector('.land-preview'), text:e.innerText };
+  });
+  ok('product: title and both pictures (light and dark) load', prod.title==='See who is in, and fix what is not right' && prod.loaded, prod.title);
+  ok('product: one picture is shown, the real Activity screen in English', prod.shown.length===1 && /^assets\/screenshots\/home-activity(-dark)?-en\.webp$/.test(prod.shown[0]), prod.shown.join(' '));
+  ok('product: a click on the picture opens the live demo', prod.click==='startDemo()' && prod.demo==='function', prod.click);
+  ok('product: three points, each marked "Starter and up"', prod.points.length===3 && prod.points.every(x=>x.plan==='Starter and up' && x.h && x.p), JSON.stringify(prod.points.map(x=>x.plan)));
+  ok('product: the points claim only what the feature list says (corrections, Excel/CSV/PDF and payroll summary, overtime)', /Every change is logged\./.test(prod.points[0].p) && /Export to Excel, CSV or PDF\./.test(prod.points[1].p) && /bookkeeper/.test(prod.points[1].p) && /thresholds you choose/.test(prod.points[2].p));
+  ok('product: the old dashboard picture block is gone, and nothing implies hardware', !prod.oldPreview && !/terminal|hardware included|tablet included/i.test(prod.text));
+  await page.click('#landingProduct .lp-more'); await page.waitForTimeout(1200);
+  ok('product: "See all features" jumps to the full feature list', await page.evaluate(()=>{ const r=document.getElementById('landingFeatures').getBoundingClientRect(); return r.top<innerHeight*0.5 && r.bottom>0; }));
+  const featLinks = await page.evaluate(()=>[...document.querySelectorAll('#landingPage [data-i18n="land.navFeatures"], #landingPage [data-i18n="land.features"]')].map(e=>e.getAttribute('onclick')));
+  ok('"Features" in the menu, the phone menu and the footer opens the product block', featLinks.length===3 && featLinks.every(o=>/landingProduct/.test(o)), featLinks.join(' | '));
+  await page.evaluate(()=>{ document.getElementById('landingPage').scrollTop=0; });
+
+  // Flat price: headline on the left, the same table, footnote and button on the right.
+  const cost = await page.evaluate(()=>{ const e=document.getElementById('landingCompare'), h=e.querySelector('h2').getBoundingClientRect(), tb=e.querySelector('.cmp-table').getBoundingClientRect(), b=e.querySelector('.cmp-cta button');
+    return { beside:h.right<=tb.left && h.top<tb.bottom && h.bottom>tb.top, btn:b.getAttribute('onclick'), label:b.textContent.trim(), note:e.querySelector('.cmp-note').textContent }; });
+  ok('flat price: the headline sits beside the table', cost.beside);
+  ok('flat price: same button and same footnote', cost.btn==="hideLanding();navigate('register')" && /^Start for free/.test(cost.label) && /\$5\.50 per employee per month/.test(cost.note) && /Canadian dollars/.test(cost.note), cost.label);
+
+  // The blocks that moved lower are still whole: trust cards, "How we compare" and the scheduling add-on.
+  const moved = await page.evaluate(()=>{ const more=document.getElementById('landingMore'), pr=document.getElementById('landingPricing');
+    return { cmp:!!more.querySelector('[data-i18n="land.cmpTitle"]') && more.querySelectorAll('tbody tr').length===5 && !!more.querySelector('[data-i18n="land.cmpNote"]'),
+      addon:(more.querySelector('[data-i18n="land.addonSchedBtn"]')||{getAttribute(){}}).getAttribute('onclick'), price:/\$14\.95/.test(more.innerText),
+      notInPlans:!pr.querySelector('[data-i18n="land.cmpTitle"]') && !pr.querySelector('[data-i18n="land.addonSchedBtn"]'), cards:pr.querySelectorAll('.price-card').length,
+      trust:['land.trust1t','land.trust2t','land.trust3t','land.trust4t'].every(k=>!!document.querySelector('#landingPage [data-i18n="'+k+'"]')) }; });
+  ok('"How we compare" and the scheduling add-on moved lower, whole', moved.cmp && moved.price && moved.addon==="isLoggedIn()?startSchedulingAddonCheckout():(hideLanding(),navigate('register'))", JSON.stringify(moved));
+  ok('the plans block keeps its four cards and no longer holds those two boxes', moved.notInPlans && moved.cards===4, JSON.stringify(moved));
+  ok('the four trust cards are still on the page', moved.trust);
 
   // Apps section: both apps, both stores, the plan rule (owner, 2026-12-15: paid plans only), and no date.
   const apps = await page.evaluate(()=>{ const e=document.getElementById('landingApps'); return {t:e.innerText, links:[...e.querySelectorAll('a')].map(x=>x.href)}; });
   ok('apps section names both apps and the plan rule', /PunchClock Crew Admin/.test(apps.t) && /included with every paid plan, from Starter/.test(apps.t) && /not with Free/.test(apps.t), apps.t);
+  const appsMore = await page.evaluate(()=>{ const e=document.getElementById('landingApps'); return { qr:[...e.querySelectorAll('[data-app-qr]')].map(q=>q.dataset.appQr+':'+q.querySelectorAll('canvas').length).join(','),
+    phones:e.querySelectorAll('.la-phones img').length, watch:e.querySelectorAll('.la-watch img').length, intro:!!e.querySelector('.la-grid > .la-intro h2#landAppsTitle') }; });
+  ok('apps section: compact, with both QR codes, four phone screens and the Apple Watch line', appsMore.qr==='crew:1,admin:1' && appsMore.phones===4 && appsMore.watch===2 && appsMore.intro && /On Apple Watch too/.test(apps.t), JSON.stringify(appsMore));
   ok('apps section: four store links, no date, no arrival reminders', apps.links.length===4 && apps.links.filter(h=>h.startsWith('https://apps.apple.com/ca/app/id')).length===2 && apps.links.filter(h=>h.startsWith('https://play.google.com/store/apps/details?id=ca.punchclock.crew')).length===2 && !/20\d\d|coming soon|reminder/i.test(apps.t), JSON.stringify(apps.links));
 
   // Features: six first, the rest behind one button, in the DOM all along.
@@ -147,25 +186,36 @@ console.log('\n── home page layout (2026-11-28) ─────────�
   // French.
   await page.evaluate(()=>setLang('fr')); await page.waitForTimeout(200);
   const fr = await page.evaluate(()=>({apps:document.getElementById('landingApps').innerText, ways:document.getElementById('landingWays').innerText,
-    btn:document.getElementById('landFeatMore').textContent.trim(), shot:document.querySelector('#landWayTablet img').getAttribute('src'),
+    btn:document.getElementById('landFeatMore').textContent.trim(), shot:[...document.querySelectorAll('#landingProduct img.land-shot')].map(i=>i.getAttribute('src')).join(' '),
+    prod:document.getElementById('landingProduct').innerText, tab:[...document.querySelectorAll('#landWayTablet .lwt-btns span')].map(e=>e.textContent).join('|'), real:t('punch.in')+'|'+t('punch.out'),
     faq:(renderFAQ(), (document.getElementById('faqItem32')||{}).innerText||'')}));
   ok('apps band (FR) is in French', /Les deux applications sont incluses avec tous les forfaits payants/.test(fr.apps), fr.apps);
-  ok('two ways (FR) is in French, with the French screenshot', /Tablette à l’entrée/.test(fr.ways) && /Leur propre téléphone/.test(fr.ways) && /-fr\.webp$/.test(fr.shot), fr.shot);
+  ok('two ways (FR) is in French, drawings included', /Tablette à l’entrée/.test(fr.ways) && /Leur propre téléphone/.test(fr.ways) && /Débutant et plus/.test(fr.ways) && /Votre propre tablette/.test(fr.ways) && /Sorti/.test(fr.ways) && /Entrée/.test(fr.ways) && fr.tab===fr.real && /ENTRÉE/.test(fr.tab), fr.tab);
+  ok('product (FR) is in French, with the French pictures', /Voyez qui est là, et corrigez ce qui ne va pas/.test(fr.prod) && /Des heures prêtes pour la paie/.test(fr.prod) && (fr.prod.match(/Débutant et plus/g)||[]).length===3 && /Voir toutes les fonctions/.test(fr.prod)
+     && /home-activity-dark-fr\.webp/.test(fr.shot) && /home-activity-fr\.webp/.test(fr.shot) && !/-en\.webp/.test(fr.shot), fr.shot);
   ok('features button (FR) is in French', fr.btn==='Voir toutes les fonctions', fr.btn);
   ok('FAQ (FR): « Y a-t-il une application mobile? »', /Y a-t-il une application mobile\?/.test(fr.faq));
   await page.evaluate(()=>setLang('en')); await page.waitForTimeout(150);
 
-  // No sideways scroll inside #landingPage, with each panel open and all features shown.
-  for (const W of [320, 390, 768, 1280]) {
-    await page.setViewportSize({width:W,height:800}); await page.waitForTimeout(150);
-    const res = {};
-    for (const wayName of ['tablet','phone']) {
-      await page.evaluate(n=>{ setLandWay(n); const g=document.getElementById('landFeatGrid'); if(!g.classList.contains('show-all')) toggleLandFeatures(); }, wayName);
-      res[wayName] = await page.evaluate(()=>{ const lp=document.getElementById('landingPage'); return lp.scrollWidth<=innerWidth+1 && document.documentElement.scrollWidth<=innerWidth+1; });
+  // No sideways scroll inside #landingPage, in both languages, with all features shown. On a phone the two ways and the
+  // flat price stack; nothing in the four rebuilt blocks is cut off at its right edge.
+  for (const lang of ['en','fr']) {
+    await page.evaluate(l=>setLang(l), lang); await page.waitForTimeout(150);
+    for (const W of [320, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({width:W,height:800}); await page.waitForTimeout(150);
+      const res = await page.evaluate(()=>{ const g=document.getElementById('landFeatGrid'); if(!g.classList.contains('show-all')) toggleLandFeatures();
+        const lp=document.getElementById('landingPage'), R=s=>document.querySelector(s).getBoundingClientRect();
+        const cut=[...document.querySelectorAll('#landingWays .lw-card, #landingProduct .land-shot-frame, #landingProduct .lp-points > div, #landingCompare .cmp-wrap, #landingCompare h2, #landingApps .la-card, #landingApps .la-intro, #landingApps .store-btn')]
+          .filter(e=>{ const r=e.getBoundingClientRect(); return r.right>innerWidth+0.5 || r.left<-0.5 || r.width<40; }).map(e=>e.className||e.tagName);
+        const out={ fits:lp.scrollWidth<=innerWidth+1 && document.documentElement.scrollWidth<=innerWidth+1, cut,
+          stacked:R('#landWayPhone').top>=R('#landWayTablet').bottom-1, costStacked:R('#landingCompare .cmp-table').top>=R('#landingCompare h2').bottom-1 };
+        toggleLandFeatures(); return out; });
+      ok(`${lang}, ${W} px: no horizontal overflow in #landingPage (all features), nothing cut off in the rebuilt blocks`, res.fits && res.cut.length===0, JSON.stringify(res));
+      if (W<=760) ok(`${lang}, ${W} px: the two ways and the flat price stack one under the other`, res.stacked && res.costStacked, JSON.stringify(res));
+      else if (W>=1024) ok(`${lang}, ${W} px: the two ways and the flat price sit side by side`, !res.stacked && !res.costStacked, JSON.stringify(res));
     }
-    await page.evaluate(()=>{ setLandWay('tablet'); toggleLandFeatures(); });
-    ok(`${W} px: no horizontal overflow in #landingPage (both panels, all features)`, res.tablet && res.phone, JSON.stringify(res));
   }
+  await page.evaluate(()=>setLang('en')); await page.waitForTimeout(150);
   await page.setViewportSize({width:1280,height:900});
   const landWarns = warns.filter(m=>/key:\s*(land\.|faq\.q32|faq\.a32)/.test(m));
   ok('no missing-translation warnings for land.* (EN and FR)', landWarns.length===0, landWarns.join(' / ')||'none');

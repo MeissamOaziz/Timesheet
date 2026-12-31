@@ -267,6 +267,9 @@ const SHOTS = [
   { id:'product-activity', kind:'landing', page:'activity' },
   { id:'product-punch-mobile', kind:'landing', page:'punch', viewport:{ width:414, height:860 } },
   { id:'product-dashboard-dark', kind:'landing', page:'dashboard', theme:'dark' },
+  // The home page's "See who is in" block: the Activity screen as it is today (by shift), light and dark.
+  { id:'home-activity', kind:'landing', page:'activity', viewport:{ width:1440, height:960 } },
+  { id:'home-activity-dark', kind:'landing', page:'activity', theme:'dark', viewport:{ width:1440, height:960 } },
 ];
 
 // ── Runner ───────────────────────────────────────────────────────────────────
