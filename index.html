@@ -1810,6 +1810,154 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
   .landing .price-sub{min-height:0;}
   .landing .plan-note{flex-direction:column;gap:12px;}
 }
+
+/* ══════════ SIGN-IN PAGES (website step 3) ══════════
+   Sign-in, registration, forgotten password, set password and invitation ("auth" pages). On a computer: a navy half
+   with the logo, the form in the other half. On a phone: a navy band, then the form. Look only: every field,
+   button and handler is the one it was. The frame needs :has(), so the rules up to @supports keep the plain page
+   for a browser without it (an old iPad): there the grey top bar stays and the navy half never shows. */
+#authBrand{display:none;}
+.auth-tools{display:none;}
+.page.auth .form-card{margin-top:50px;}
+.page.auth[id="page-register"] .form-card{max-width:520px;}
+.page.auth[id="page-accept-invite"] .form-card{max-width:440px;}
+.auth-inlogo{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:20px;font-size:22px;font-weight:700;color:var(--accent);}
+.auth-inlogo svg{width:22px;height:22px;}
+#acceptInviteTitle{font-size:20px;font-weight:700;margin:0 0 8px;}
+#acceptInviteSubtitle{font-size:14px;color:var(--text2);margin:0 0 22px;}
+.auth-pwrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}
+.form-group .auth-pwrow label{margin:0;}
+.auth-pwrow .link-btn{font-size:12px;}
+.auth-remember{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.auth-remember input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;}
+.auth-remember label{font-size:13px;color:var(--text2);cursor:pointer;}
+.emp-hint{margin:14px 0 18px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);font-size:13px;color:var(--text2);text-align:center;line-height:1.5;}
+.emp-hint a{color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap;}
+.page.auth .btn-primary+.divider{display:none;}
+.auth-hold{text-align:center;margin-top:6px;}
+.auth-hold .link-btn{font-size:12px;}
+.auth-sec{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;}
+.auth-top{margin:14px 0 0;text-align:center;color:var(--text2);font-size:13px;}
+.auth-alt{margin:0;}
+
+@supports selector(:has(*)){
+/* Whole window: the grey top bar goes, the navy half comes. Never while signed in, in the demo or under the home page. */
+body:not(.nav-authed):not(.landing-open):has(.page.auth.active){background:#0A1130;}
+[data-theme="light"] body:not(.nav-authed):not(.landing-open):has(.page.auth.active){background:#fff;}
+body:not(.nav-authed):not(.landing-open):has(.page.auth.active) #mainNav,
+body:not(.nav-authed):not(.landing-open):has(.page.auth.active) #mobileMenu{display:none!important;}
+body:not(.nav-authed):not(.landing-open):has(.page.auth.active) #authBrand{display:flex;}
+
+#authBrand{position:fixed;left:0;top:0;bottom:0;width:50%;z-index:5;box-sizing:border-box;flex-direction:column;justify-content:space-between;
+  padding:clamp(36px,4.4vw,64px);background:#0F1A40;color:#fff;overflow:hidden;
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;}
+.ab-logo{position:relative;z-index:1;display:flex;align-items:center;gap:12px;font-family:'Archivo','Inter',system-ui,sans-serif;font-stretch:104%;font-weight:700;font-size:22px;letter-spacing:-.01em;white-space:nowrap;}
+.ab-logo .crew-mark{width:40px;height:40px;border-radius:10px;}
+.ab-clock{display:none;}
+.ab-ring{position:absolute;right:-55%;bottom:-40%;width:96%;aspect-ratio:1;color:rgba(157,176,255,.24);pointer-events:none;}
+.ab-copy{position:relative;z-index:1;max-width:540px;}
+.ab-copy h2{font-family:'Archivo','Inter',system-ui,sans-serif;font-stretch:106%;font-weight:700;font-size:clamp(34px,3.5vw,52px);line-height:1.06;letter-spacing:-.015em;margin:0 0 28px;text-wrap:balance;}
+.ab-copy ul{list-style:none;margin:0;padding:0;display:grid;gap:14px;}
+.ab-copy li{display:flex;align-items:center;gap:12px;font-size:17px;line-height:1.35;color:#DCE3F5;}
+.ab-copy li svg{width:20px;height:20px;flex-shrink:0;color:#FFB020;}
+
+/* The form half. The colours are the home page's, so the app's own variables are set again here. */
+body:not(.nav-authed) .page.auth{--bg:#0A1130;--surface:#111B42;--surface2:#18244F;--border:#36457A;--text:#F1F4FB;--text2:#B7C1DC;--text3:#8D99BA;--accent:#9DB0FF;
+  --auth-btn:#FFB020;--auth-btn-ink:#1A1404;--auth-btn-h:#FFC14D;--auth-ring:rgba(157,176,255,.28);--auth-line:#1F2C5C;
+  max-width:none;margin:0 0 0 50%;padding:28px clamp(24px,4vw,56px) 40px;min-height:100vh;box-sizing:border-box;flex-direction:column;align-items:center;
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;}
+[data-theme="light"] body:not(.nav-authed) .page.auth{--bg:#fff;--surface:#fff;--surface2:#EEF1F7;--border:#C5CCDA;--text:#131A2C;--text2:#4A5468;--text3:#667085;--accent:#1B2A5C;
+  --auth-btn:#1B2A5C;--auth-btn-ink:#fff;--auth-btn-h:#26397A;--auth-ring:rgba(27,42,92,.16);--auth-line:#E4E8F1;}
+body:not(.nav-authed) .page.auth.active{display:flex;}
+
+body:not(.nav-authed) .page.auth .auth-top{order:-1;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;gap:18px;min-height:40px;margin:0;font-size:14.5px;color:var(--text2);text-align:left;}
+body:not(.nav-authed) .page.auth .auth-tools{display:flex;align-items:center;gap:4px;}
+body:not(.nav-authed) .page.auth .lang-switcher{height:auto;padding:0;gap:2px;background:none;border:0;}
+body:not(.nav-authed) .page.auth .lang-btn{height:30px;padding:0 9px;border-radius:7px;font-size:13px;font-weight:600;letter-spacing:0;color:var(--text3);}
+body:not(.nav-authed) .page.auth .lang-btn.active{background:var(--surface2);color:var(--text);box-shadow:none;}
+body:not(.nav-authed) .page.auth .lang-btn:not(.active):hover{background:none;color:var(--text);}
+body:not(.nav-authed) .page.auth .theme-toggle-btn{width:32px;height:32px;border:0;border-radius:7px;background:none;color:var(--text3);}
+body:not(.nav-authed) .page.auth .theme-toggle-btn:hover{background:var(--surface2);color:var(--text);}
+
+body:not(.nav-authed) .page.auth .form-card{width:100%;max-width:400px;margin:auto 0;padding:28px 0 12px;background:none;border:0;border-radius:0;box-shadow:none;}
+body:not(.nav-authed) .page.auth .form-card h2,
+body:not(.nav-authed) .page.auth #acceptInviteTitle{font-family:'Archivo','Inter',system-ui,sans-serif;font-stretch:106%;font-weight:700;font-size:34px;line-height:1.1;letter-spacing:-.015em;margin:0 0 8px;color:var(--text);text-wrap:balance;}
+body:not(.nav-authed) .page.auth #acceptInviteTitle{font-size:28px;}
+body:not(.nav-authed) .page.auth .form-card>h2+p,
+body:not(.nav-authed) .page.auth #acceptInviteSubtitle{font-size:16px;line-height:1.5;color:var(--text2);margin:0 0 26px;}
+body:not(.nav-authed) .page.auth .auth-inlogo{display:none;}
+
+body:not(.nav-authed) .page.auth .form-group{margin-bottom:18px;}
+body:not(.nav-authed) .page.auth .form-group label{font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:7px;}
+body:not(.nav-authed) .page.auth .form-group input:not([type="checkbox"]):not([type="radio"]),
+body:not(.nav-authed) .page.auth .form-group select{height:48px;padding:0 14px;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;font-size:15.5px;transition:border-color .15s,box-shadow .15s;}
+body:not(.nav-authed) .page.auth .form-group input:not([type="checkbox"]):not([type="radio"]):focus,
+body:not(.nav-authed) .page.auth .form-group select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--auth-ring);}
+body:not(.nav-authed) .page.auth .form-group input::placeholder{color:var(--text3);opacity:1;}
+body:not(.nav-authed) .page.auth .pw-wrap input{padding-right:44px;}
+body:not(.nav-authed) .page.auth .pw-toggle{right:13px;}
+body:not(.nav-authed) .page.auth .auth-pwrow{margin-bottom:7px;}
+body:not(.nav-authed) .page.auth .auth-pwrow label{margin:0;}
+body:not(.nav-authed) .page.auth .auth-pwrow .link-btn{font-size:13.5px;}
+body:not(.nav-authed) .page.auth .auth-remember{gap:10px;margin:2px 0 20px;}
+body:not(.nav-authed) .page.auth .auth-remember input{width:18px;height:18px;}
+body:not(.nav-authed) .page.auth .auth-remember label{font-size:14.5px;}
+
+body:not(.nav-authed) .page.auth .btn-primary{height:50px;border-radius:10px;background:var(--auth-btn);color:var(--auth-btn-ink);font-size:15.5px;transition:background .15s;}
+body:not(.nav-authed) .page.auth .btn-primary:hover{opacity:1;background:var(--auth-btn-h);}
+body:not(.nav-authed) .page.auth .btn-primary:focus-visible,
+body:not(.nav-authed) .page.auth .link-btn:focus-visible,
+body:not(.nav-authed) .page.auth .lang-btn:focus-visible,
+body:not(.nav-authed) .page.auth .theme-toggle-btn:focus-visible,
+body:not(.nav-authed) .page.auth .emp-hint a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px;}
+body:not(.nav-authed) .page.auth .link-btn,
+body:not(.nav-authed) .page.auth .emp-hint a{color:var(--accent);font-weight:600;text-decoration:none;}
+body:not(.nav-authed) .page.auth .link-btn:hover,
+body:not(.nav-authed) .page.auth .emp-hint a:hover{text-decoration:underline;}
+body:not(.nav-authed) .page.auth .auth-alt .link-btn{font-size:inherit;}
+
+body:not(.nav-authed) .page.auth .prov-box{max-width:none;}
+body:not(.nav-authed) .page.auth .prov-or{margin:22px 0;font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--text3);}
+body:not(.nav-authed) .page.auth .prov-or::before,
+body:not(.nav-authed) .page.auth .prov-or::after{background:var(--auth-line);}
+body:not(.nav-authed) .page.auth .divider{display:block;border:0;border-top:1px solid var(--auth-line);margin:26px 0 22px;}
+body:not(.nav-authed) .page.auth .emp-hint{margin:0;padding:0;border:0;border-radius:0;font-size:14.5px;line-height:1.65;}
+body:not(.nav-authed) .page.auth .emp-hint a{display:block;}
+body:not(.nav-authed) .page.auth .btn-primary+.emp-hint{margin-top:24px;}
+body:not(.nav-authed) .page.auth .auth-sec{font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text);margin-bottom:14px;}
+body:not(.nav-authed) .page.auth #codeInput::placeholder{font-family:'Inter',system-ui,sans-serif;font-size:15.5px;letter-spacing:normal;}
+body:not(.nav-authed) .page.auth .auth-hold{margin:14px 0 0;}
+body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weight:500;color:var(--text3);}
+
+/* Phone and upright tablet: the navy half is a band with the logo; the form comes under it. */
+@media(max-width:1023px){
+  #authBrand{position:static;width:auto;height:64px;padding:0 20px;flex-direction:row;align-items:center;}
+  .ab-copy,.ab-ring{display:none;}
+  .ab-logo{font-size:18px;gap:10px;}
+  .ab-logo .crew-mark{width:32px;height:32px;border-radius:8px;}
+  /* The phone menu of the grey bar had "Clock In/Out": on a clock-in tablet or phone it stays reachable here
+     (navigate() takes the "hidden" mark off there; for anyone else the entry only led back to this page). */
+  .ab-clock{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.24);border-radius:8px;background:none;color:#DCE3F5;font-family:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer;}
+  .ab-clock[hidden]{display:none;}
+  .ab-clock:hover{border-color:rgba(255,255,255,.5);color:#fff;}
+  .ab-clock:focus-visible{outline:2px solid #FFB020;outline-offset:2px;}
+  .ab-clock svg{width:16px;height:16px;}
+  body:not(.nav-authed) .page.auth{margin:0;padding:14px 20px 40px;min-height:calc(100vh - 64px);}
+  body:not(.nav-authed) .page.auth .auth-top{align-self:center;width:100%;max-width:400px;justify-content:space-between;}
+  body:not(.nav-authed) .page.auth .form-card{margin:14px 0 auto;padding-top:14px;}
+  body:not(.nav-authed) .page.auth .form-card h2{font-size:29px;}
+  body:not(.nav-authed) .page.auth #acceptInviteTitle{font-size:25px;}
+}
+@media(max-width:420px){
+  body:not(.nav-authed) .page.auth .auth-alt .auth-q{display:none;}
+  .ab-logo{font-size:17px;}
+}
+@media(max-width:380px){
+  /* too narrow for the words: the clock alone, its name kept for screen readers */
+  .ab-clock{position:relative;width:38px;padding:0;justify-content:center;}
+  .ab-clock span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+}
+}
 </style>
 <script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 <body class="nav-sidebar">
@@ -2941,6 +3089,24 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
   <div style="margin-top:auto"></div>
 </aside>
 
+<!-- ═══════════════ SIGN-IN PAGES: THE NAVY HALF ═══════════════
+     One element for the five pages marked "auth" (sign-in, registration, forgotten password, set password,
+     invitation). The style sheet shows it while one of them is open and nobody is signed in. On a phone it is the
+     band with the logo; on a clock-in tablet it keeps the "Clock In/Out" entry that the phone menu of the grey bar had. -->
+<aside id="authBrand">
+  <div class="ab-logo" title="PunchClock Crew"><svg class="crew-mark" aria-hidden="true"><use href="#i-crew-mark"/></svg><span>PunchClock Crew</span></div>
+  <button type="button" class="ab-clock" hidden onclick="navigate('punch')"><svg aria-hidden="true"><use href="#i-nav-clock"/></svg><span data-i18n="nav.clockInOut">Clock In/Out</span></button>
+  <svg class="ab-ring" viewBox="0 0 600 600" aria-hidden="true"><circle cx="300" cy="300" r="280" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 36.652"/><circle cx="160" cy="57.5" r="12" fill="#FFB020"/></svg>
+  <div class="ab-copy">
+    <h2 data-i18n="auth.bTitle">Your crew’s hours, ready for payroll.</h2>
+    <ul>
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="auth.b1">Clock in at the door or on the phone</span></li>
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="auth.b2">One flat price for the whole crew</span></li>
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="auth.b3">In English and French</span></li>
+    </ul>
+  </div>
+</aside>
+
 <!-- ═══════════════ PUNCH PAGE ═══════════════ -->
 <div class="page active" id="page-punch">
   <div class="punch-wrap">
@@ -3056,39 +3222,41 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
 </div>
 
 <!-- ═══════════════ LOGIN ═══════════════ -->
-<div class="page" id="page-login">
-  <div class="form-card" style="margin-top:50px">
-    <h2 data-i18n="login.title">Admin Login</h2><p data-i18n="login.subtitle">Sign in to access the admin dashboard.</p>
+<div class="page auth" id="page-login">
+  <div class="form-card">
+    <h2 data-i18n="login.title">Log in</h2><p data-i18n="login.subtitle">For owners, admins and managers.</p>
     <div id="loginMsg"></div>
-    <div class="form-group"><label data-i18n="login.email">Email</label><input type="email" id="loginEmail" name="email" autocomplete="username" placeholder="admin@company.com"></div>
+    <!-- Google and Apple sign-in: shown by providerMount() (not on a clock-in tablet, not in the demo) -->
+    <div class="prov-box" id="provBox-login" style="display:none">
+      <div class="prov-google" id="provGoogle-login"></div>
+      <button type="button" class="prov-apple" onclick="providerApple('login')"><svg aria-hidden="true"><use href="#i-apple"/></svg><span data-i18n="auth.apple">Continue with Apple</span></button>
+      <div class="prov-or"><span data-i18n="auth.orEmail">or use your email</span></div>
+    </div>
+    <div class="form-group"><label data-i18n="login.email">Email</label><input type="email" id="loginEmail" name="email" autocomplete="username" placeholder="you@company.com"></div>
     <div class="form-group">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-        <label style="font-size:12px;font-weight:500;color:var(--text2)" data-i18n="login.password">Password</label>
-        <button class="link-btn" style="font-size:12px" onclick="navigate('forgot')" data-i18n="login.forgot">Forgot password?</button>
+      <div class="auth-pwrow">
+        <label data-i18n="login.password">Password</label>
+        <button class="link-btn" onclick="navigate('forgot')" data-i18n="login.forgot">Forgot password?</button>
       </div>
       <div class="pw-wrap"><input type="password" id="loginPass" name="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" class="pw-toggle" onclick="togglePw('loginPass',this)" tabindex="-1" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-      <input type="checkbox" id="rememberMe" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer">
-      <label for="rememberMe" style="font-size:13px;color:var(--text2);cursor:pointer" data-i18n="login.rememberMe">Stay logged in</label>
+    <div class="auth-remember">
+      <input type="checkbox" id="rememberMe">
+      <label for="rememberMe" data-i18n="login.rememberMe">Stay logged in</label>
     </div>
-    <button class="btn-primary" onclick="withBusy(this,doLogin)" data-i18n="login.signIn">Sign In</button>
-    <!-- Google and Apple sign-in: shown by providerMount() (not on a clock-in tablet, not in the demo) -->
-    <div class="prov-box" id="provBox-login" style="display:none">
-      <div class="prov-or"><span data-i18n="auth.or">or</span></div>
-      <div class="prov-google" id="provGoogle-login"></div>
-      <button type="button" class="prov-apple" onclick="providerApple('login')"><svg aria-hidden="true"><use href="#i-apple"/></svg><span data-i18n="auth.apple">Continue with Apple</span></button>
-    </div>
-    <div class="emp-hint" style="margin:14px 0 18px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);font-size:13px;color:var(--text2);text-align:center;line-height:1.5"><span data-i18n="login.empHint">Employee? This is the admin sign-in.</span> <a href="employee.html" style="color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap" data-i18n="login.empLink">Open the employee portal &rarr;</a></div>
+    <button class="btn-primary" onclick="withBusy(this,doLogin)" data-i18n="login.signIn">Log in</button>
     <hr class="divider">
-    <p style="text-align:center;color:var(--text2);font-size:13px"><span data-i18n="login.noAccount">No account?</span> <button class="link-btn" onclick="navigate('register')" data-i18n="login.register">Register</button></p>
-    <p style="text-align:center;margin-top:6px"><button class="link-btn" style="font-size:12px" onclick="showBillingLinkForm('loginMsg')" data-i18n="login.billingHold">Account on hold after a failed payment?</button></p>
+    <div class="emp-hint"><span data-i18n="login.empHint">Employee? This is the admin sign-in.</span> <a href="employee.html" data-i18n="login.empLink">Open the employee portal</a></div>
+    <p class="auth-hold"><button class="link-btn" onclick="showBillingLinkForm('loginMsg')" data-i18n="login.billingHold">Account on hold after a failed payment?</button></p>
   </div>
+  <!-- Top row of the frame: language, light or dark, and the way to the other page. Written after the form so the form is first for the keyboard. -->
+  <div class="auth-top"><div class="auth-tools"><div class="lang-switcher"><button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div><button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button></div>
+    <p class="auth-alt"><span class="auth-q" data-i18n="login.noAccount">No account?</span> <button class="link-btn" onclick="navigate('register')" data-i18n="login.register">Start for free</button></p></div>
 </div>
 
 <!-- ═══════════════ SET PASSWORD (invited co-admins) ═══════════════ -->
-<div class="page" id="page-setpassword">
-  <div class="form-card" style="margin-top:50px">
+<div class="page auth" id="page-setpassword">
+  <div class="form-card">
     <h2 data-i18n="setpass.title">Welcome to PunchClock Crew</h2>
     <p data-i18n="setpass.desc">You've been invited as a co-admin. Please set your password to activate your account.</p>
     <div id="setpassMsg"></div>
@@ -3096,17 +3264,19 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
     <div class="form-group"><label data-i18n="pw.confirm">Confirm Password</label><div class="pw-wrap"><input type="password" id="setpassConfirm" placeholder="Repeat password" data-i18n="pw.repeat" onkeydown="if(event.key==='Enter')doSetInvitePassword()"><button type="button" class="pw-toggle" onclick="togglePw('setpassConfirm',this)" tabindex="-1" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
     <button class="btn-primary" onclick="doSetInvitePassword()" data-i18n="setpass.activate">Activate Account</button>
   </div>
+  <!-- Top row of the frame: language, light or dark. Written after the form so the form is first for the keyboard. -->
+  <div class="auth-top"><div class="auth-tools"><div class="lang-switcher"><button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div><button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button></div></div>
 </div>
 
 <!-- ═══════════════ FORGOT PASSWORD ═══════════════ -->
-<div class="page" id="page-forgot">
-  <div class="form-card" style="margin-top:50px">
+<div class="page auth" id="page-forgot">
+  <div class="form-card">
     <h2 data-i18n="forgot.title">Reset Password</h2><p data-i18n="forgot.subtitle">Enter your email and we'll send you a 6-digit reset code.</p>
     <div id="forgotMsg"></div>
     <div id="forgotStep1">
-      <div class="form-group"><label data-i18n="col.email">Email</label><input type="email" id="forgotEmail" placeholder="admin@company.com" onkeydown="if(event.key==='Enter')sendResetCode()"></div>
+      <div class="form-group"><label data-i18n="col.email">Email</label><input type="email" id="forgotEmail" placeholder="you@company.com" onkeydown="if(event.key==='Enter')sendResetCode()"></div>
       <button class="btn-primary" onclick="sendResetCode()" data-i18n="forgot.sendCode">Send Reset Code</button>
-      <div class="emp-hint" style="margin:14px 0 18px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);font-size:13px;color:var(--text2);text-align:center;line-height:1.5"><span data-i18n="login.empHint">Employee? This is the admin sign-in.</span> <a href="employee.html" style="color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap" data-i18n="login.empLink">Open the employee portal &rarr;</a></div>
+      <div class="emp-hint"><span data-i18n="login.empHint">Employee? This is the admin sign-in.</span> <a href="employee.html" data-i18n="login.empLink">Open the employee portal</a></div>
       <p style="text-align:center;color:var(--text2);font-size:13px;margin-top:14px"><button class="link-btn" onclick="navigate('login')" data-i18n="forgot.backToLogin">← Back to login</button></p>
     </div>
     <div id="forgotStep2" style="display:none">
@@ -3122,16 +3292,16 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
       <button class="btn-primary" onclick="doPasswordReset()" data-i18n="forgot.setPassword">Set New Password</button>
     </div>
   </div>
+  <!-- Top row of the frame: language, light or dark. Written after the form so the form is first for the keyboard. -->
+  <div class="auth-top"><div class="auth-tools"><div class="lang-switcher"><button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div><button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button></div></div>
 </div>
 
 <!-- ═══════════════ ACCEPT INVITE ═══════════════ -->
-<div class="page" id="page-accept-invite">
-  <div class="form-card" style="margin-top:50px;max-width:440px">
-    <div style="text-align:center;margin-bottom:20px">
-      <div style="font-size:22px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px"><svg style="width:22px;height:22px"><use href="#i-nav-clock"/></svg>PunchClock Crew</div>
-    </div>
-    <h2 id="acceptInviteTitle" style="font-size:20px;font-weight:700;margin:0 0 8px" data-i18n="invite.title">You've been invited</h2>
-    <p id="acceptInviteSubtitle" style="font-size:14px;color:var(--text2);margin:0 0 22px"></p>
+<div class="page auth" id="page-accept-invite">
+  <div class="form-card">
+    <div class="auth-inlogo"><svg><use href="#i-nav-clock"/></svg>PunchClock Crew</div>
+    <h2 id="acceptInviteTitle" data-i18n="invite.title">You've been invited</h2>
+    <p id="acceptInviteSubtitle"></p>
     <div id="acceptInviteMsg" style="margin-bottom:10px"></div>
     <div class="form-group"><label data-i18n="reg.firstName">First Name</label><input type="text" id="acceptFirstName" placeholder="Jane" autocomplete="off"></div>
     <div class="form-group"><label data-i18n="reg.lastName">Last Name</label><input type="text" id="acceptLastName" placeholder="Smith" autocomplete="off"></div>
@@ -3149,6 +3319,8 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
     </div>
     <button class="btn-primary" onclick="doAcceptInvite()" style="margin-top:8px" data-i18n="invite.create">Create Account</button>
   </div>
+  <!-- Top row of the frame: language, light or dark. Written after the form so the form is first for the keyboard. -->
+  <div class="auth-top"><div class="auth-tools"><div class="lang-switcher"><button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div><button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button></div></div>
 </div>
 
 <!-- ═══════════════ CHURN FEEDBACK SURVEY ═══════════════ -->
@@ -3202,8 +3374,8 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
 </div>
 
 <!-- ═══════════════ REGISTER ═══════════════ -->
-<div class="page" id="page-register">
-  <div class="form-card" style="margin-top:50px;max-width:520px">
+<div class="page auth" id="page-register">
+  <div class="form-card">
     <h2 data-i18n="reg.title">Create Account</h2><p data-i18n="reg.subtitle">Set up your PunchClock Crew admin account.</p>
     <div id="registerMsg"></div>
 
@@ -3225,10 +3397,10 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
         <div class="form-group"><label data-i18n="reg.firstName">First Name</label><input type="text" id="regFirstName" placeholder="Jane"></div>
         <div class="form-group"><label data-i18n="reg.lastName">Last Name</label><input type="text" id="regLastName" placeholder="Smith"></div>
       </div>
-      <div class="form-group" id="regEmailGroup"><label data-i18n="login.email">Email</label><input type="email" id="regEmail" placeholder="admin@company.com"></div>
+      <div class="form-group" id="regEmailGroup"><label data-i18n="login.email">Email</label><input type="email" id="regEmail" placeholder="you@company.com"></div>
       <div class="form-group" id="regPassGroup"><label data-i18n="login.password">Password</label><div class="pw-wrap"><input type="password" id="regPass" placeholder="Min 8 characters" data-i18n="pw.min6"><button type="button" class="pw-toggle" onclick="togglePw('regPass',this)" tabindex="-1" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <hr class="divider">
-        <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="reg.companyInfo">Company Information</p>
+        <p class="auth-sec" data-i18n="reg.companyInfo">Company Information</p>
         <div class="form-group"><label data-i18n="reg.companyName">Company Name</label><input type="text" id="regCompany" placeholder="Acme Corp"></div>
         <div class="form-group"><label for="regTimezone" data-i18n="tz.label">Time zone</label><select id="regTimezone"></select></div>
         <div class="form-group"><label for="regHeard" data-i18n="reg.heardLabel">How did you hear about us? (optional)</label><select id="regHeard"><option value="" data-i18n="reg.heardNone">Choose…</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="google" data-i18n="reg.heardGoogle">Google search</option><option value="friend" data-i18n="reg.heardFriend">A friend or colleague</option><option value="accountant" data-i18n="reg.heardAccountant">My accountant or bookkeeper</option><option value="other" data-i18n="reg.heardOther">Other</option></select></div>
@@ -3251,9 +3423,10 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
       <p style="text-align:center;font-size:12px;color:var(--text2);margin-top:14px"><span data-i18n="reg.noCode">Didn't receive it?</span> <button class="link-btn" style="font-size:12px" onclick="resendVerificationCode()" data-i18n="reg.resend">Resend code</button></p>
     </div>
 
-    <hr class="divider">
-    <p style="text-align:center;color:var(--text2);font-size:13px"><span data-i18n="login.alreadyReg">Already registered?</span> <button class="link-btn" onclick="navigate('login')" data-i18n="login.signIn">Sign in</button></p>
   </div>
+  <!-- Top row of the frame: language, light or dark, and the way to the other page. Written after the form so the form is first for the keyboard. -->
+  <div class="auth-top"><div class="auth-tools"><div class="lang-switcher"><button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div><button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button></div>
+    <p class="auth-alt"><span class="auth-q" data-i18n="login.alreadyReg">Already registered?</span> <button class="link-btn" onclick="navigate('login')" data-i18n="login.signIn">Log in</button></p></div>
 </div>
 
 <!-- ═══════════════ ADMIN PAGE ═══════════════ -->
@@ -7474,6 +7647,8 @@ function navigate(page){
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('page-'+page);
   if(el){el.classList.add('active');currentPage=page;}
+  // Sign-in pages on a clock-in tablet or phone: the navy band keeps the way back to the clock-in screen.
+  { const ac=document.querySelector('.ab-clock'); if(ac) ac.hidden=!(window._kioskUrlMode||window._currentKioskSiteId||Ctx.get()); }
   if(page==='login'||page==='register'){ providerSyncRegister(); providerMount(page); }   // Google and Apple buttons
   if(page==='punch')loadPunchPage();
   else if(page==='dashboard')renderDashboard();
@@ -22590,11 +22765,11 @@ en:{
 'sn.manage':'Manage','sn.team':'Team','sn.backToTabs':'Back to top tabs','sn.trySidebar':'Try the new sidebar','sn.useTabs':'Use classic top tabs','sn.switched':'Sidebar navigation enabled — switch back anytime from your profile menu.','sn.reverted':'Back to the classic top tabs.',
 'nav.companies':'Companies','nav.sites':'Sites','nav.activity':'Activity','nav.schedule':'Schedule','nav.dd.help':'Help','nav.dd.support':'Support',
 'nav.login':'Admin Login','nav.logout':'✕ Logout',
-'login.title':'Admin Login','login.subtitle':'Sign in to access the admin dashboard.',
+'login.title':'Log in','login.subtitle':'For owners, admins and managers.',
 'login.email':'Email','login.password':'Password','login.forgot':'Forgot password?',
-'login.empHint':'Employee? This is the admin sign-in.','login.empLink':'Open the employee portal →','login.signIn':'Sign In','login.noAccount':'No account?','login.register':'Register',
+'login.empHint':'Employee? This is the admin sign-in.','login.empLink':'Open the employee portal','login.signIn':'Log in','login.noAccount':'No account?','login.register':'Start for free',
 'login.alreadyReg':'Already registered?',
-'auth.or':'or','auth.orEmail':'or use your email','auth.apple':'Continue with Apple','auth.checking':'Checking…',
+'auth.or':'or','auth.orEmail':'or use your email','auth.bTitle':'Your crew’s hours, ready for payroll.','auth.b1':'Clock in at the door or on the phone','auth.b2':'One flat price for the whole crew','auth.b3':'In English and French','auth.apple':'Continue with Apple','auth.checking':'Checking…',
 'auth.twoStepNotHere':'This account is protected by two-step sign-in, which this page cannot complete yet. Please write to support@punchclock.ca.',
 'auth.signupVia.google':'Signing up with your Google account:','auth.signupVia.apple':'Signing up with your Apple account:','auth.signupOther':'Use a different account',
 'auth.signupIntro':'No PunchClock Crew account uses this {p} account yet. Check your name, add your company name, and your account is ready.',
@@ -23901,11 +24076,11 @@ fr:{
 'sn.manage':'Gestion','sn.team':'Équipe','sn.backToTabs':'Revenir aux onglets','sn.trySidebar':'Essayer le nouveau menu latéral','sn.useTabs':'Utiliser les onglets classiques','sn.switched':'Menu latéral activé — vous pouvez revenir en arrière depuis votre menu de profil.','sn.reverted':'Retour aux onglets classiques.',
 'nav.companies':'Compagnies','nav.sites':'Sites','nav.activity':'Activité','nav.schedule':'Horaires','nav.dd.help':'Aide','nav.dd.support':'Soutien',
 'nav.login':'Connexion Admin','nav.logout':'✕ Déconnexion',
-'login.title':'Connexion Admin','login.subtitle':'Connectez-vous pour accéder au tableau de bord.',
+'login.title':'Connexion','login.subtitle':'Pour les propriétaires, administrateurs et gestionnaires.',
 'login.email':'Courriel','login.password':'Mot de passe','login.forgot':'Mot de passe oublié?',
-'login.empHint':'Employé? Ceci est la connexion administrateur.','login.empLink':'Ouvrir le portail employé →','login.signIn':'Se connecter','login.noAccount':'Pas de compte?','login.register':'S\'inscrire',
+'login.empHint':'Employé? Ceci est la connexion administrateur.','login.empLink':'Ouvrir le portail employé','login.signIn':'Se connecter','login.noAccount':'Pas de compte?','login.register':'Commencer gratuitement',
 'login.alreadyReg':'Déjà inscrit?',
-'auth.or':'ou','auth.orEmail':'ou utilisez votre courriel','auth.apple':'Continuer avec Apple','auth.checking':'Vérification…',
+'auth.or':'ou','auth.orEmail':'ou utilisez votre courriel','auth.bTitle':'Les heures de votre équipe, prêtes pour la paie.','auth.b1':'Pointage à l’entrée ou sur le téléphone','auth.b2':'Un seul prix fixe pour toute l’équipe','auth.b3':'En français et en anglais','auth.apple':'Continuer avec Apple','auth.checking':'Vérification…',
 'auth.twoStepNotHere':'Ce compte est protégé par la connexion en deux étapes, que cette page ne peut pas encore compléter. Écrivez à support@punchclock.ca.',
 'auth.signupVia.google':'Inscription avec votre compte Google :','auth.signupVia.apple':'Inscription avec votre compte Apple :','auth.signupOther':'Utiliser un autre compte',
 'auth.signupIntro':'Aucun compte PunchClock Crew n\'utilise encore ce compte {p}. Vérifiez votre nom, ajoutez le nom de votre entreprise, et votre compte est prêt.',
