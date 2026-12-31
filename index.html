@@ -225,7 +225,7 @@ if (window.top !== window.self) {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&family=Archivo:wdth,wght@62..125,400..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- PWA support -->
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0f1117">
@@ -1564,11 +1564,217 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 .tt-icon{width:17px;height:17px}
 .ic{width:1em;height:1em;vertical-align:-0.15em;flex-shrink:0;}
 .ic-lg{width:1.15em;height:1.15em;vertical-align:-0.2em;flex-shrink:0;}
+/* ══ PUBLIC HOME PAGE: NAVY AND AMBER LOOK ══════════════════════════════════════════════════════════════════════
+   Everything here is scoped to .landing (the public home page), so the signed-in app, the sign-in pages and the
+   kiosk keep their own colours and fonts. It sits last in the sheet on purpose: the older landing rules above stay
+   as they are and these win by order. Colours: navy #1B2A5C, deep navy #0F1A40, amber #FFB020. Headlines are in
+   Archivo, text in Inter. The menu bar, the first screen and the footer are navy in both themes; the sections in
+   between follow the light / dark switch through the variables below. */
+.landing{--deep:#0F1A40;--navy:#1B2A5C;--amb:#FFB020;--amb-ink:#1A1404;--disp:'Archivo','Inter',system-ui,sans-serif;
+  --bg:#0A1130;--surface:#111B42;--surface2:#18244F;--surface3:#1F2C5C;--border:#283563;--border2:#36457A;
+  --text:#F1F4FB;--text2:#B7C1DC;--text3:#8D99BA;--accent:#9DB0FF;--accent2:#9DB0FF;--accent-soft:rgba(157,176,255,.12);
+  --green:#3DDC97;--shadow:0 4px 24px rgba(0,0,0,.35);--shadow-lg:0 24px 60px rgba(0,0,0,.5);
+  --on-accent:#0B1230;--btn-bg:#FFB020;--btn-ink:#1A1404;--l-tint:rgba(157,176,255,.07);--l-tint-line:rgba(157,176,255,.28);
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;}
+[data-theme="light"] .landing{--bg:#F4F6FA;--surface:#fff;--surface2:#EEF1F7;--surface3:#E4E8F1;--border:#DDE2EC;--border2:#C5CCDA;
+  --text:#131A2C;--text2:#4A5468;--text3:#667085;--accent:#1B2A5C;--accent2:#1B2A5C;--accent-soft:rgba(27,42,92,.07);
+  --green:#12805C;--shadow:0 4px 16px rgba(16,26,64,.07);--shadow-lg:0 30px 70px rgba(16,26,64,.14);
+  --on-accent:#fff;--btn-bg:#1B2A5C;--btn-ink:#fff;--l-tint:rgba(27,42,92,.04);--l-tint-line:rgba(27,42,92,.2);}
+.landing button,.landing input,.landing select,.landing textarea{font-family:inherit;}
+.landing h1,.landing h2,.landing .land-apps h3{font-family:var(--disp);font-stretch:106%;letter-spacing:-.02em;}
+.landing .land-section h2{font-size:36px;line-height:1.1;text-wrap:balance;}
+.landing .land-section .sub{font-size:17px;line-height:1.55;}
+.landing .land-shot-url{font-family:inherit;}
+.landing .land-dot{background:var(--border2)!important;}
+.landing :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+/* Buttons and small filled labels: navy on white, amber on navy. */
+.landing .land-btn-primary,.landing .btn-primary,.landing .price-cta.accent{background:var(--btn-bg);color:var(--btn-ink);}
+.landing .land-btn-primary,.landing .land-btn-secondary{border-radius:10px;}
+.landing .land-btn-secondary{border-width:1px;border-color:var(--border2);}
+.landing .land-way-btn[aria-pressed="true"],.landing .popular-badge,.landing .plan-tag,.landing .lang-btn.active{background:var(--accent);color:var(--on-accent);box-shadow:none;}
+.landing .price-card.popular{background:var(--l-tint);}
+.landing .land-ways{margin-top:72px;}
+
+/* Notices above the menu bar (holiday greeting, referral offer): one slim navy strip. */
+.landing .holiday-banner,.landing .ref-banner{background:var(--navy)!important;border:0!important;color:#E6EBF8!important;}
+.landing .holiday-banner svg,.landing .ref-banner svg{color:var(--amb)!important;}
+.landing .holiday-banner .link-btn,.landing .ref-banner .link-btn{color:#B4BEDA!important;}
+.landing .ref-banner .btn-primary{background:var(--amb);color:var(--amb-ink);}
+
+/* MENU BAR */
+.landing .land-nav{height:72px;padding:0 max(24px,calc((100% - 1160px)/2));background:rgba(15,26,64,.97);border-bottom:1px solid rgba(255,255,255,.06);justify-content:flex-start;gap:28px;}
+.landing .land-logo{gap:11px;color:#fff;}
+.landing .land-logo .crew-mark{width:36px;height:36px;border-radius:9px;}
+.landing .land-wordmark,.landing .land-wordmark span{font-family:var(--disp);font-stretch:104%;font-weight:700;font-size:20px;letter-spacing:-.01em;color:#fff;}
+.landing .land-nav-links{flex:1;justify-content:space-between;gap:12px;}
+.landing .land-nav-sections{gap:2px;}
+.landing .land-nav-links a{font-size:15px;color:#C6CFE6;padding:7px 10px;}
+.landing .land-nav-links a:hover{color:#fff;background:rgba(255,255,255,.08);}
+.landing .land-nav-actions{gap:6px;margin-left:auto;}
+.landing .land-nav .theme-toggle-btn{background:none;border-color:transparent;color:#AEB9D6;}
+.landing .land-nav .theme-toggle-btn:hover{color:#fff;background:rgba(255,255,255,.08);}
+.landing .land-nav .lang-switcher{background:none;border:0;padding:0;margin-right:6px;}
+.landing .land-nav .lang-btn{height:30px;padding:0 9px;border-radius:7px;font-size:13px;font-weight:600;letter-spacing:0;color:#8E9ABB;}
+.landing .land-nav .lang-btn:not(.active):hover{color:#fff;background:rgba(255,255,255,.08);}
+.landing .land-nav .lang-btn.active{background:rgba(255,255,255,.12);color:#fff;}
+.landing .lnb{height:40px;font-size:15px;border-radius:9px!important;}
+.landing .lnb-ghost{background:none;border:0;color:#C6CFE6!important;font-weight:500!important;padding:0 10px!important;}
+.landing .lnb-ghost:hover{color:#fff!important;background:rgba(255,255,255,.08);}
+.landing .lnb-cta,.landing .lnb-cta:hover{background:var(--amb)!important;color:var(--amb-ink)!important;margin-left:8px;padding:0 18px!important;}
+.landing .lnb-cta:hover{opacity:1;filter:brightness(1.06);}
+.landing .land-menu-btn{width:40px;height:40px;margin-left:6px;border-radius:10px;border-color:rgba(255,255,255,.22);background:none;color:#fff;}
+.landing .land-menu-btn:hover,.landing .land-menu-btn[aria-expanded="true"]{border-color:rgba(255,255,255,.5);color:#fff;}
+.landing .land-menu{background:var(--deep);border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 18px 40px rgba(3,8,30,.45);max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px);}
+.landing .lm-item{color:#E6EBF8;}
+.landing .lm-item:hover{background:rgba(255,255,255,.07);}
+.landing .lm-item svg{color:#AEB9D6;}
+.landing .lm-sep{background:rgba(255,255,255,.12);}
+.landing .lm-cta,.landing .lm-cta:hover{background:var(--amb);color:var(--amb-ink)!important;}
+
+/* FIRST SCREEN */
+.landing .land-hero{max-width:none;margin:0;padding:0;text-align:left;background:var(--deep);color:#fff;position:relative;overflow:hidden;}
+.lh-wrap{max-width:1240px;margin:0 auto;padding:0 40px;position:relative;}
+.lh-grid{display:grid;grid-template-columns:minmax(0,620px) minmax(0,1fr);gap:28px;align-items:center;padding-top:64px;}
+.landing .apps-strip{display:inline-flex;justify-content:flex-start;gap:10px;max-width:100%;padding:5px 6px 5px 6px;margin-bottom:26px;background:none;border:1px solid rgba(255,255,255,.16);border-radius:999px;color:#D5DCEF;font-size:14px;line-height:1.35;text-align:left;}
+.landing .apps-strip[hidden]{display:none;}
+/* One notice at a time: while a strip shows above the menu bar, the apps notice steps aside. */
+.landing:has(.holiday-banner,.ref-banner) .apps-strip{display:none;}
+.landing .apps-strip b{background:var(--amb);color:var(--amb-ink);font-size:12px;font-weight:700;padding:2px 9px;}
+.landing .apps-strip a{display:inline-flex;align-items:center;gap:8px;color:#D5DCEF;font-weight:400;text-decoration:none;white-space:normal;border-radius:6px;}
+.landing .apps-strip a:hover{color:#fff;}
+.landing .apps-strip a svg{width:14px;height:14px;flex-shrink:0;}
+.landing .apps-strip button{position:static;transform:none;width:26px;height:26px;border-radius:50%;color:#8E9ABB;font-size:16px;flex-shrink:0;}
+.landing .apps-strip button:hover{color:#fff;background:rgba(255,255,255,.1);}
+.landing .land-hero h1{font-size:clamp(36px,4.2vw,60px);line-height:1.05;letter-spacing:-.028em;margin:0;text-wrap:balance;}
+.landing .land-hero h1 span{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:currentColor;color:inherit;}
+.landing .land-hero .lh-sub{font-size:19px;line-height:1.55;color:#C6CFE6;max-width:30em;margin:22px 0 0;}
+.landing .land-cta-group{justify-content:flex-start;margin-top:32px;}
+.landing .land-hero .land-btn-primary,.landing .land-hero .land-btn-secondary,.lf-cta button{height:52px;padding:0 26px;font-size:16px;font-weight:600;border-radius:10px;white-space:nowrap;cursor:pointer;transition:filter .15s,border-color .15s,background .15s;}
+.landing .land-hero .land-btn-primary,.lf-cta .lf-go{background:var(--amb);color:var(--amb-ink);border:1px solid var(--amb);}
+.landing .land-hero .land-btn-primary:hover,.lf-cta .lf-go:hover{opacity:1;transform:none;filter:brightness(1.06);}
+.landing .land-hero .land-btn-secondary,.lf-cta .lf-demo{background:none;color:#fff;border:1px solid rgba(255,255,255,.3);}
+.landing .land-hero .land-btn-secondary:hover,.lf-cta .lf-demo:hover{color:#fff;border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.06);}
+.landing .land-hero :focus-visible,.landing .land-nav :focus-visible,.land-foot :focus-visible{outline-color:var(--amb);}
+.landing .land-hero .lh-fine,.land-foot .lh-fine{font-size:14px;line-height:1.5;color:#98A4C4;margin:16px 0 0;max-width:none;}
+.landing .land-hero .lh-portal{display:none;font-size:14px;margin:10px 0 0;}
+.lh-portal a{color:#C6CFE6;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px;}
+.lh-stage{position:relative;width:100%;height:560px;color:#fff;}
+.lh-ring{position:absolute;left:50%;top:50%;width:600px;height:600px;transform:translate(-50%,-50%);}
+.lh-board{position:absolute;right:0;top:56px;width:424px;max-width:100%;background:#fff;color:#131A2C;border-radius:16px;overflow:hidden;box-shadow:0 30px 70px rgba(3,8,30,.5),0 0 0 1px rgba(255,255,255,.06);font-variant-numeric:tabular-nums;}
+.lhb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 14px;}
+.lhb-head b{display:block;font-size:17px;font-weight:600;}
+.lhb-head small{display:block;font-size:13px;color:#667085;margin-top:1px;}
+.lhb-pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:#E3F4EC;color:#12805C;white-space:nowrap;}
+.lhb-pill i{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.lhb-row{display:flex;align-items:center;gap:12px;padding:11px 22px;border-top:1px solid #E2E6EE;}
+.lhb-av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;flex-shrink:0;background:#DFF3E8;color:#13744F;}
+.lhb-av.v{background:#EDE4FA;color:#6336B0;}
+.lhb-who{flex:1;min-width:0;}
+.lhb-who b{display:block;font-size:14.5px;font-weight:600;line-height:1.25;}
+.lhb-who small{font-size:12.5px;color:#667085;}
+.lhb-time{font-size:14.5px;font-weight:600;white-space:nowrap;}
+.lhb-foot{padding:9px 22px;font-size:12.5px;font-weight:600;color:#667085;background:#F4F6FA;border-top:1px solid #E2E6EE;text-align:right;}
+.lh-phone{position:absolute;left:34px;top:330px;width:200px;background:#0B1230;border-radius:30px;padding:9px;box-shadow:0 24px 50px rgba(3,8,30,.55),0 0 0 1px rgba(255,255,255,.1);}
+.lhp-screen{background:#fff;border-radius:22px;color:#131A2C;padding:16px 14px 18px;text-align:center;}
+.lhp-ok{width:44px;height:44px;border-radius:50%;background:#E3F4EC;color:#12805C;display:grid;place-items:center;margin:6px auto 10px;}
+.lhp-ok svg{width:22px;height:22px;}
+.lhp-screen b{display:block;font-size:14px;font-weight:600;}
+.lhp-time{font-family:var(--disp);font-stretch:108%;font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:2px 0 8px;font-variant-numeric:tabular-nums;}
+.lhp-loc{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#4A5468;background:#F4F6FA;border-radius:999px;padding:4px 10px;white-space:nowrap;}
+.lhp-loc svg{width:13px;height:13px;flex-shrink:0;}
+.lh-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.12);margin-top:44px;position:relative;}
+.lh-facts div{padding:22px 24px 26px 0;font-size:15px;line-height:1.4;color:#C6CFE6;}
+.lh-facts div+div{padding-left:24px;border-left:1px solid rgba(255,255,255,.12);}
+.lh-facts b{display:block;color:#fff;font-weight:600;font-size:15.5px;margin-bottom:2px;}
+
+/* FOOTER */
+.land-foot{background:var(--deep);color:#fff;}
+.lf-wrap{max-width:1240px;margin:0 auto;padding:0 40px;}
+.lf-end{display:flex;align-items:center;justify-content:space-between;gap:40px;flex-wrap:wrap;padding:72px 0;border-bottom:1px solid rgba(255,255,255,.12);}
+.landing .lf-end h2{font-size:40px;line-height:1.08;max-width:13em;margin:0;text-wrap:balance;}
+.lf-cta{display:flex;gap:12px;flex-wrap:wrap;}
+.lf-cols{display:grid;grid-template-columns:1.35fr 1fr 1.15fr 1.25fr 1fr;gap:32px;padding:56px 0 40px;}
+.lf-brand p{color:#98A4C4;font-size:14.5px;line-height:1.55;margin-top:14px;max-width:22em;}
+.lf-cols h3{font-family:inherit;font-stretch:100%;letter-spacing:0;font-size:13.5px;font-weight:600;color:#fff;margin:0 0 14px;}
+.lf-cols a{display:block;color:#B4BEDA;font-size:14.5px;line-height:1.4;text-decoration:none;cursor:pointer;padding:4px 0;margin-bottom:1px;}
+.lf-cols a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px;}
+.lf-legal{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 0 28px;border-top:1px solid rgba(255,255,255,.12);font-size:13.5px;color:#8E9ABB;}
+.lf-lang{display:flex;gap:4px;}
+.lf-lang a{color:#8E9ABB;font-weight:600;text-decoration:none;padding:5px 10px;border-radius:7px;}
+.lf-lang a:hover{color:#fff;}
+html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="fr"]{color:#fff;background:rgba(255,255,255,.12);}
+
+@media(max-width:1240px){
+  .landing .land-hero .lh-portal{display:block;}
+}
+@media(max-width:1180px){
+  /* Narrower than the full drawing needs: the list alone, in the second column. */
+  .lh-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;padding-top:52px;}
+  .lh-stage{height:auto;}
+  .lh-ring{width:520px;height:520px;}
+  .lh-board{position:relative;top:0;width:auto;}
+  .lh-phone{display:none;}
+  .lh-facts{margin-top:72px;}
+}
+@media(max-width:1100px){
+  .lf-cols{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .lf-brand{grid-column:1/-1;}
+}
+@media(max-width:900px){
+  .lh-grid{grid-template-columns:minmax(0,1fr);gap:0;padding-top:44px;}
+  .lh-stage{max-width:520px;margin:132px auto 0;}
+  .lh-ring{width:480px;height:480px;}
+  .lh-facts{margin-top:112px;}
+}
+@media(max-width:860px){
+  .lh-facts{grid-template-columns:1fr 1fr;}
+  .lh-facts div:nth-child(3){padding-left:0;border-left:0;}
+  .lh-facts div:nth-child(n+3){border-top:1px solid rgba(255,255,255,.12);}
+  .lf-end{padding:56px 0;}
+  .landing .lf-end h2{font-size:32px;}
+}
+@media(max-width:760px){
+  .landing .land-nav{height:60px;padding:0 16px;gap:10px;}
+  .landing .land-logo .crew-mark{width:32px!important;height:32px!important;}
+  .landing .land-wordmark,.landing .land-wordmark span{font-size:17px;}
+  .landing .land-menu{max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px);}
+  .lh-wrap,.lf-wrap{padding:0 20px;}
+  .lh-grid{padding-top:26px;}
+  .landing .apps-strip{font-size:13px;margin-bottom:20px;border-radius:18px;flex-wrap:nowrap;gap:8px;}
+  .landing .land-hero .lh-sub{font-size:16.5px;margin-top:16px;}
+  .landing .land-cta-group{flex-direction:column;gap:10px;margin-top:24px;}
+  .landing .land-hero .lh-fine,.landing .land-hero .lh-portal{text-align:center;font-size:13px;}
+  .lh-stage{margin-top:96px;}
+  .lh-ring{width:410px;height:410px;}
+  .lhb-head{padding:14px 16px 12px;}.lhb-row{padding:10px 16px;}.lhb-foot{padding:8px 16px;}
+  .lh-facts{margin-top:84px;}
+  .lh-facts div{padding:16px 14px 16px 0;font-size:13.5px;}
+  .lh-facts div+div{padding-left:14px;}
+  .lh-facts b{font-size:14.5px;}
+  .landing .land-ways{margin-top:48px;}
+  .landing .land-section h2{font-size:28px;}
+  .landing .land-section .sub{font-size:16px;}
+  .lf-end{display:block;padding:44px 0;}
+  .landing .lf-end h2{font-size:30px;margin-bottom:24px;}
+  .lf-cta{flex-direction:column;}
+  .land-foot .lh-fine{text-align:center;font-size:13px;}
+  .lf-cols{grid-template-columns:1fr 1fr;gap:28px 20px;padding:40px 0 28px;}
+  .lf-cols a{padding:7px 0;}
+  .lf-legal{flex-direction:column-reverse;align-items:flex-start;}
+}
+@media(max-width:380px){
+  .landing .land-wordmark{display:inline;}
+  .landing .land-wordmark,.landing .land-wordmark span{font-size:15px;}
+  .landing .land-nav{gap:6px;padding:0 12px;}
+  .landing .land-nav .lang-btn{padding:0 6px;}
+}
+@media (prefers-reduced-motion:reduce){.landing .land-hero button,.lf-cta button{transition:none;}}
 </style>
 <script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 <body class="nav-sidebar">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-crew-mark" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#1B2A5C"/><rect x=".75" y=".75" width="118.5" height="118.5" rx="27.25" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.5"/><circle cx="60" cy="26" r="8" fill="#FFB020"/><circle cx="77" cy="30.6" r="5.5" fill="#fff"/><circle cx="89.4" cy="43" r="5.5" fill="#fff"/><circle cx="94" cy="60" r="5.5" fill="#fff"/><circle cx="89.4" cy="77" r="5.5" fill="#fff"/><circle cx="77" cy="89.4" r="5.5" fill="#fff"/><circle cx="60" cy="94" r="5.5" fill="#fff"/><circle cx="43" cy="89.4" r="5.5" fill="#fff"/><circle cx="30.6" cy="77" r="5.5" fill="#fff"/><circle cx="26" cy="60" r="5.5" fill="#fff"/><circle cx="30.6" cy="43" r="5.5" fill="#fff"/><circle cx="43" cy="30.6" r="5.5" fill="#fff"/><path d="M60 60V43" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></symbol>
+<symbol id="i-crew-ring" viewBox="0 0 600 600" fill="currentColor"><circle cx="300" cy="12" r="9" fill="#FFB020"/><circle cx="330.1" cy="13.6" r="3" opacity="0.13"/><circle cx="359.9" cy="18.3" r="3" opacity="0.13"/><circle cx="389" cy="26.1" r="3" opacity="0.13"/><circle cx="417.1" cy="36.9" r="3" opacity="0.13"/><circle cx="444" cy="50.6" r="6" opacity="0.22"/><circle cx="469.3" cy="67" r="3" opacity="0.13"/><circle cx="492.7" cy="86" r="3" opacity="0.13"/><circle cx="514" cy="107.3" r="3" opacity="0.13"/><circle cx="533" cy="130.7" r="3" opacity="0.13"/><circle cx="549.4" cy="156" r="6" opacity="0.22"/><circle cx="563.1" cy="182.9" r="3" opacity="0.13"/><circle cx="573.9" cy="211" r="3" opacity="0.13"/><circle cx="581.7" cy="240.1" r="3" opacity="0.13"/><circle cx="586.4" cy="269.9" r="3" opacity="0.13"/><circle cx="588" cy="300" r="6" opacity="0.22"/><circle cx="586.4" cy="330.1" r="3" opacity="0.13"/><circle cx="581.7" cy="359.9" r="3" opacity="0.13"/><circle cx="573.9" cy="389" r="3" opacity="0.13"/><circle cx="563.1" cy="417.1" r="3" opacity="0.13"/><circle cx="549.4" cy="444" r="6" opacity="0.22"/><circle cx="533" cy="469.3" r="3" opacity="0.13"/><circle cx="514" cy="492.7" r="3" opacity="0.13"/><circle cx="492.7" cy="514" r="3" opacity="0.13"/><circle cx="469.3" cy="533" r="3" opacity="0.13"/><circle cx="444" cy="549.4" r="6" opacity="0.22"/><circle cx="417.1" cy="563.1" r="3" opacity="0.13"/><circle cx="389" cy="573.9" r="3" opacity="0.13"/><circle cx="359.9" cy="581.7" r="3" opacity="0.13"/><circle cx="330.1" cy="586.4" r="3" opacity="0.13"/><circle cx="300" cy="588" r="6" opacity="0.22"/><circle cx="269.9" cy="586.4" r="3" opacity="0.13"/><circle cx="240.1" cy="581.7" r="3" opacity="0.13"/><circle cx="211" cy="573.9" r="3" opacity="0.13"/><circle cx="182.9" cy="563.1" r="3" opacity="0.13"/><circle cx="156" cy="549.4" r="6" opacity="0.22"/><circle cx="130.7" cy="533" r="3" opacity="0.13"/><circle cx="107.3" cy="514" r="3" opacity="0.13"/><circle cx="86" cy="492.7" r="3" opacity="0.13"/><circle cx="67" cy="469.3" r="3" opacity="0.13"/><circle cx="50.6" cy="444" r="6" opacity="0.22"/><circle cx="36.9" cy="417.1" r="3" opacity="0.13"/><circle cx="26.1" cy="389" r="3" opacity="0.13"/><circle cx="18.3" cy="359.9" r="3" opacity="0.13"/><circle cx="13.6" cy="330.1" r="3" opacity="0.13"/><circle cx="12" cy="300" r="6" opacity="0.22"/><circle cx="13.6" cy="269.9" r="3" opacity="0.13"/><circle cx="18.3" cy="240.1" r="3" opacity="0.13"/><circle cx="26.1" cy="211" r="3" opacity="0.13"/><circle cx="36.9" cy="182.9" r="3" opacity="0.13"/><circle cx="50.6" cy="156" r="6" opacity="0.22"/><circle cx="67" cy="130.7" r="3" opacity="0.13"/><circle cx="86" cy="107.3" r="3" opacity="0.13"/><circle cx="107.3" cy="86" r="3" opacity="0.13"/><circle cx="130.7" cy="67" r="3" opacity="0.13"/><circle cx="156" cy="50.6" r="6" opacity="0.22"/><circle cx="182.9" cy="36.9" r="3" opacity="0.13"/><circle cx="211" cy="26.1" r="3" opacity="0.13"/><circle cx="240.1" cy="18.3" r="3" opacity="0.13"/><circle cx="269.9" cy="13.6" r="3" opacity="0.13"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></symbol>
 <symbol id="i-nav-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></symbol>
@@ -1664,36 +1870,31 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 <symbol id="i-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></symbol>
 </defs></svg>
   <nav class="land-nav">
-    <!-- Mark only, no wordmark: the text cost ~170px and pushed the nav links into the controls.
-         The footer still carries the full lockup. -->
-    <div class="land-logo" title="PunchClock Crew"><svg class="crew-mark" aria-hidden="true"><use href="#i-crew-mark"/></svg><span class="land-wordmark">PunchClock <span>Crew</span></span></div>
+    <div class="land-logo" title="PunchClock Crew"><svg class="crew-mark" aria-hidden="true"><use href="#i-crew-mark"/></svg><span class="land-wordmark">PunchClock Crew</span></div>
     <div class="land-nav-links">
-      <!-- Section anchors collapse first when space runs out; the actions below always stay. -->
+      <!-- Four section links on a wide screen; below 1240px they move into the menu button, which also holds the rest. -->
       <div class="land-nav-sections">
-        <a onclick="document.getElementById('landingFeatures').scrollIntoView({behavior:'smooth'})" data-i18n="land.features">Features</a>
-        <a onclick="document.getElementById('landingGeofencing').scrollIntoView({behavior:'smooth'})" data-i18n="land.geoNav">Geofencing</a>
+        <a onclick="document.getElementById('landingFeatures').scrollIntoView({behavior:'smooth'})" data-i18n="land.navFeatures">Features</a>
         <a onclick="document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})" data-i18n="land.pricing">Pricing</a>
-        <a onclick="document.getElementById('landingHowItWorks').scrollIntoView({behavior:'smooth'})" data-i18n="land.howNav">How It Works</a>
-        <a onclick="document.getElementById('landingFAQ').scrollIntoView({behavior:'smooth'})" data-i18n="land.faqNav">FAQ</a>
+        <a onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" data-i18n="land.appsNav">Apps</a>
         <a href="/en/guide/" onclick="event.preventDefault();location.href=(_appLang==='fr'?'/fr/guide/':'/en/guide/')" data-i18n="land.guideNav">How-to guide</a>
-        <a onclick="document.getElementById('landingContact').scrollIntoView({behavior:'smooth'})" data-i18n="land.contactNav">Contact</a>
       </div>
       <div class="land-nav-actions">
         <button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button>
         <div class="lang-switcher"><button class="lang-btn active" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div>
-        <a class="lnb lnb-ghost lnb-portal" href="employee.html" data-i18n="land.portalLogin">Employee Portal</a>
-        <a class="lnb lnb-ghost" onclick="hideLanding();navigate('login')" data-i18n="nav.login">Login</a>
-        <a class="lnb lnb-cta" onclick="hideLanding();navigate('register')" data-i18n="land.getStarted">Get Started Free</a>
+        <a class="lnb lnb-ghost lnb-portal" href="employee.html" data-i18n="land.navPortal">Employee portal</a>
+        <a class="lnb lnb-ghost" onclick="hideLanding();navigate('login')" data-i18n="land.navLogin">Log in</a>
+        <a class="lnb lnb-cta" onclick="hideLanding();navigate('register')" data-i18n="land.navCta">Start for free</a>
         <button class="land-menu-btn" id="landMenuBtn" type="button" onclick="toggleLandMenu()" aria-expanded="false" aria-controls="landMenu" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
       </div>
     </div>
     <div class="land-menu" id="landMenu">
       <button type="button" class="lm-item" onclick="landMenuGo('landingFeatures')" data-i18n="land.features">Features</button>
-      <button type="button" class="lm-item" onclick="landMenuGo('landingGeofencing')" data-i18n="land.geoNav">Geofencing</button>
       <button type="button" class="lm-item" onclick="landMenuGo('landingPricing')" data-i18n="land.pricing">Pricing</button>
+      <button type="button" class="lm-item" onclick="landMenuGo('landingApps')" data-i18n="land.appsNav">Apps</button>
       <button type="button" class="lm-item" onclick="landMenuGo('landingHowItWorks')" data-i18n="land.howNav">How It Works</button>
-      <button type="button" class="lm-item" onclick="landMenuGo('landingFAQ')" data-i18n="land.faqNav">FAQ</button>
       <button type="button" class="lm-item" onclick="closeLandMenu();location.href=(_appLang==='fr'?'/fr/guide/':'/en/guide/')" data-i18n="land.guideNav">How-to guide</button>
+      <button type="button" class="lm-item" onclick="landMenuGo('landingFAQ')" data-i18n="land.faqNav">FAQ</button>
       <button type="button" class="lm-item" onclick="landMenuGo('landingContact')" data-i18n="land.contactNav">Contact</button>
       <div class="lm-sep"></div>
       <a class="lm-item" href="employee.html" data-i18n="land.portalLogin">Employee Portal</a>
@@ -1703,19 +1904,47 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
   </nav>
 
-  <div class="apps-strip" id="appsStrip" hidden><b data-i18n="la.new">New</b><span><span data-i18n="la.strip">Our apps are here: iPhone, Android and Apple Watch.</span> <a role="button" tabindex="0" onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" onkeydown="if(event.key==='Enter')this.click()" data-i18n="la.stripCta">See the apps</a></span><button type="button" onclick="appsBannerHide('home')" data-i18n-title="apps.dismiss" aria-label="Hide">×</button></div>
-
-  <!-- HERO -->
+  <!-- FIRST SCREEN. The list and the phone card are a drawing with the demo company's sample names, not live data:
+       it is hidden from screen readers. Today's headline text is kept (land.heroTitle). -->
   <div class="land-hero">
-    <h1 data-i18n-html="land.heroTitle">The punch clock app that <span>actually works</span> for shift workers</h1>
-    <p data-i18n="land.heroSub">Clock in at the door or on the phone. Hours ready for payroll. One flat price for the whole crew, from $0, in English and French.</p>
-    <div class="land-cta-group">
-      <button class="land-btn-primary" onclick="hideLanding();navigate('register')" data-i18n="land.ctaFree">Start for free — no credit card</button>
-      <button class="land-btn-secondary" onclick="startDemo()" data-i18n="land.ctaDemo">▶ See a live demo — no signup</button>
-      <!-- Sign in lives in the nav; a third hero CTA only competed with the two that matter. -->
+    <div class="lh-wrap">
+      <div class="lh-grid">
+        <div class="lh-copy">
+          <div class="apps-strip" id="appsStrip" hidden><b data-i18n="la.new">New</b><a role="button" tabindex="0" onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" onkeydown="if(event.key==='Enter')this.click()"><span data-i18n="la.strip">Our apps are here: iPhone, Android and Apple Watch.</span><svg aria-hidden="true"><use href="#i-chev-right"/></svg></a><button type="button" onclick="appsBannerHide('home')" data-i18n-title="apps.dismiss" aria-label="Hide">×</button></div>
+          <h1 data-i18n-html="land.heroTitle">The punch clock app that <span>actually works</span> for shift workers</h1>
+          <p class="lh-sub" data-i18n="land.heroSub">Clock in at the door or on the phone. Hours ready for payroll. One flat price for the whole crew, from $0, in English and French.</p>
+          <div class="land-cta-group">
+            <button class="land-btn-primary" onclick="hideLanding();navigate('register')" data-i18n="land.heroCta">Start for free</button>
+            <button class="land-btn-secondary" onclick="startDemo()" data-i18n="land.heroDemo">See the live demo</button>
+            <!-- Sign in lives in the menu bar; a third button here only competed with the two that matter. -->
+          </div>
+          <p class="lh-fine" data-i18n="land.heroFine">No credit card. Free forever for 1 site and up to 10 employees.</p>
+          <p class="lh-portal"><a href="employee.html" data-i18n="land.portalHint">Employee? Open the employee portal &rarr;</a></p>
+        </div>
+        <div class="lh-stage" aria-hidden="true">
+          <svg class="lh-ring" viewBox="0 0 600 600"><use href="#i-crew-ring"/></svg>
+          <div class="lh-board">
+            <div class="lhb-head"><div><b data-i18n="land.hbTitle">Working now</b><small data-i18n="land.hbDate">Thursday, 14:55</small></div><span class="lhb-pill"><i></i><span data-i18n="land.hbIn">3 in</span></span></div>
+            <div class="lhb-row"><span class="lhb-av">SR</span><div class="lhb-who"><b>Sofia Ricci</b><small>Plateau</small></div><div class="lhb-time" data-i18n="land.hbS1">since 08:18</div></div>
+            <div class="lhb-row"><span class="lhb-av">DP</span><div class="lhb-who"><b>David Pham</b><small>Plateau</small></div><div class="lhb-time" data-i18n="land.hbS2">since 09:09</div></div>
+            <div class="lhb-row"><span class="lhb-av v">JT</span><div class="lhb-who"><b>Jean Tremblay</b><small>Vieux-Port</small></div><div class="lhb-time" data-i18n="land.hbS3">since 09:27</div></div>
+            <div class="lhb-foot" data-i18n="land.hbDone">Done for today: 3 shifts, 23 h 12</div>
+          </div>
+          <div class="lh-phone"><div class="lhp-screen">
+            <div class="lhp-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17.5 19 7.5"/></svg></div>
+            <b data-i18n="land.hpOk">Clocked in</b>
+            <div class="lhp-time">08:18</div>
+            <span class="lhp-loc"><svg><use href="#i-map-pin"/></svg><span data-i18n="land.hpLoc">Plateau, at the site</span></span>
+          </div></div>
+        </div>
+      </div>
+      <div class="lh-facts">
+        <div><b data-i18n="land.hf1t">One flat price</b><span data-i18n="land.hf1d">For the whole crew, not per employee.</span></div>
+        <div><b data-i18n="land.hf2t">English and French</b><span data-i18n="land.hf2d">Every screen, every email, and support.</span></div>
+        <div><b data-i18n="land.hf3t">Your own tablet or their phones</b><span data-i18n="land.hf3d">Use one, or both together.</span></div>
+        <div><b data-i18n="land.hf4t">Apps included</b><span data-i18n="land.hf4d">iPhone and Android, with every paid plan.</span></div>
+      </div>
     </div>
-    <p style="font-size:12px;color:var(--text3);margin-top:16px" data-i18n="land.freeNote">Free forever: 1 site · up to 10 employees · PIN clock-in on your own tablet or computer</p>
-    <p style="font-size:13px;margin-top:10px"><a href="employee.html" style="color:var(--text2);text-decoration:none;border-bottom:1px solid var(--border);padding-bottom:1px" data-i18n="land.portalHint">Employee? Open the employee portal &rarr;</a></p>
   </div>
 
   <!-- TWO WAYS TO CLOCK IN. Real screenshots (data-shot swaps the language). setLandWay() flips the panels. -->
@@ -1883,7 +2112,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <div style="font-weight:700;margin-bottom:5px;font-size:14px" data-i18n="land.howA7Title">Set Up Geofencing</div>
         <p style="font-size:12px;color:var(--text2);line-height:1.55" data-i18n="land.howA7Desc">In Admin → Sites, edit any site, toggle Geofence ON, tap "Use my current location," set the radius, and save. Punches from outside that boundary are blocked automatically — no extra setup on each device.</p>
       </div>
-      <div style="text-align:center;padding:22px 14px;background:var(--surface2);border:1px solid rgba(79,142,247,.25);border-radius:var(--r-lg)">
+      <div style="text-align:center;padding:22px 14px;background:var(--surface2);border:1px solid var(--l-tint-line);border-radius:var(--r-lg)">
         <div style="margin-bottom:10px;color:var(--accent)"><svg class="ic" style="width:34px;height:34px"><use href="#i-tablet"/></svg></div>
         <div style="font-weight:700;margin-bottom:5px;font-size:14px" data-i18n="land.howA8Title">Create Kiosk Shortcuts</div>
         <p style="font-size:12px;color:var(--text2);line-height:1.55" data-i18n="land.howA8Desc">Click "Kiosk Shortcut" on any site card to get a direct URL, QR code, or install the PunchClock app on that device. Employees tap the icon and land directly on the punch page — no login required. Set up once, works forever.</p>
@@ -1891,13 +2120,13 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
 
     <!-- Scheduling add-on callout in How It Works -->
-    <div style="margin-top:44px;background:linear-gradient(135deg,rgba(124,92,191,.1),rgba(79,142,247,.06));border:1.5px solid rgba(124,92,191,.3);border-radius:var(--r-lg);padding:28px 32px;max-width:760px;margin-left:auto;margin-right:auto">
+    <div style="margin-top:44px;background:var(--l-tint);border:1.5px solid var(--l-tint-line);border-radius:var(--r-lg);padding:28px 32px;max-width:760px;margin-left:auto;margin-right:auto">
       <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
         <div style="color:var(--accent)"><svg class="ic" style="width:36px;height:36px"><use href="#i-calendar"/></svg></div>
         <div style="flex:1;min-width:200px">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
             <strong style="font-size:15px" data-i18n="land.howSchedTitle">Employee Scheduling</strong>
-            <span style="font-size:10px;font-weight:700;background:#7c5cbf;color:#fff;padding:2px 8px;border-radius:var(--r-md)" data-i18n="land.pillAddon">Included in Growth</span>
+            <span style="font-size:10px;font-weight:700;background:var(--accent);color:var(--on-accent);padding:2px 8px;border-radius:var(--r-md)" data-i18n="land.pillAddon">Included in Growth</span>
           </div>
           <p style="font-size:13px;color:var(--text2);margin:0;line-height:1.6" data-i18n="land.howSchedDesc">Once your team is set up, turn on Scheduling to build weekly shift schedules right inside PunchClock. Assign shifts per site, send schedules by email, and let employees see their upcoming shifts on the clock-in page or in their own Google, Apple or Outlook calendar — included in Growth and Business, or $14.95/mo added to Starter.</p>
         </div>
@@ -2059,7 +2288,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
 
     <!-- SCHEDULING ADD-ON -->
-    <div style="margin-top:40px;border:1.5px solid rgba(124,92,191,.4);border-radius:var(--r-xl);padding:28px 32px;background:linear-gradient(135deg,rgba(124,92,191,.07),rgba(79,142,247,.04));max-width:800px;margin-left:auto;margin-right:auto">
+    <div style="margin-top:40px;border:1.5px solid var(--l-tint-line);border-radius:var(--r-xl);padding:28px 32px;background:var(--l-tint);max-width:800px;margin-left:auto;margin-right:auto">
       <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--accent2);text-transform:uppercase;margin-bottom:16px" data-i18n="land.addonLabel">Add-on for Starter · included in Growth and Business</div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px">
         <div style="flex:1;min-width:220px">
@@ -2096,8 +2325,8 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <h3><span data-i18n="land.feat15Title">Remote Clock-In — For Distributed Teams</span> <span class="plan-tag" data-i18n="land.starterBadge">STARTER+</span></h3>
         <p data-i18n="land.feat15Desc">No shared site to put a tablet at? Turn on remote clock-in and authorize specific employees (or a whole site's roster at once) to punch in and out from their own phone or computer through their Employee Portal — no shared kiosk, nothing to install. Every punch records the phone\'s GPS location, with a map pin in your Activity log, so you can see where each shift started and finished. For crews on the road, you can require location on every punch without tying anyone to one address. Included on every paid plan (Starter and up).</p>
       </div>
-      <div class="feature-card" style="border-color:rgba(34,197,94,.3);background:linear-gradient(135deg,rgba(34,197,94,.06),rgba(79,142,247,.04))">
-        <div class="feature-icon"><svg style="color:#22c55e"><use href="#i-shield-pin"/></svg></div>
+      <div class="feature-card" style="border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.05)">
+        <div class="feature-icon"><svg style="color:var(--green)"><use href="#i-shield-pin"/></svg></div>
         <h3><span data-i18n="land.feat10Title">Geofencing — Location-Locked Punching</span> <span class="plan-tag" data-i18n="land.starterBadge">STARTER+</span></h3>
         <p data-i18n="land.feat10Desc">Set a GPS boundary per site (as tight as 25 m). Employees outside that radius are blocked from clocking in — no matter what device they use or where they are. Each site has its own radius, so a small restaurant uses 25m while a large warehouse uses 200m.</p>
       </div>
@@ -2111,9 +2340,9 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <h3><span data-i18n="land.feat5Title">Overtime Tracking</span> <span class="plan-tag" data-i18n="land.starterBadge">STARTER+</span></h3>
         <p data-i18n="land.feat5Desc">Automatically flags daily (>8h) and weekly (>40h) overtime in reports. Toggle on or off per company.</p>
       </div>
-      <div class="feature-card" style="border-color:rgba(124,92,191,.35);background:linear-gradient(135deg,rgba(124,92,191,.08),rgba(79,142,247,.05))">
-        <div class="feature-icon"><svg style="color:#a78bfa"><use href="#i-calendar-clock"/></svg></div>
-        <h3><span data-i18n="land.feat9Title">Employee Scheduling</span> <span style="font-size:10px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap" data-i18n="land.addonBadge">ADD-ON</span></h3>
+      <div class="feature-card" style="border-color:var(--l-tint-line);background:var(--l-tint)">
+        <div class="feature-icon"><svg style="color:var(--accent)"><use href="#i-calendar-clock"/></svg></div>
+        <h3><span data-i18n="land.feat9Title">Employee Scheduling</span> <span style="font-size:10px;font-weight:700;background:var(--accent);color:var(--on-accent);padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap" data-i18n="land.addonBadge">ADD-ON</span></h3>
         <p data-i18n="land.feat9Desc">Build weekly schedules, assign shifts to employees per site, and let your team see their upcoming shifts — all inside PunchClock. Employees can add their shifts to Google Calendar, Apple Calendar or Outlook. Included in Growth and Business, or a $14.95/mo add-on on Starter.</p>
       </div>
       <div class="feature-card land-feat-more">
@@ -2156,14 +2385,14 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
         <h3><span data-i18n="land.feat12Title">Employee Self-Service Portal</span> <span class="plan-tag" data-i18n="land.starterBadge">STARTER+</span></h3>
         <p data-i18n="land.feat12Desc">Every employee gets their own secure login — from a phone, tablet or computer, no app to install. They can check their schedule, review their hours for the current pay period, request time off, and set their availability if you allow it, without calling or texting you. With Scheduling, they can also add their shifts to their own Google, Apple or Outlook calendar. Included on every paid plan (Starter and up).</p>
       </div>
-      <div class="feature-card land-feat-more" style="border-color:rgba(124,92,191,.35);background:linear-gradient(135deg,rgba(124,92,191,.08),rgba(79,142,247,.05))">
-        <div class="feature-icon"><svg style="color:#a78bfa"><use href="#i-pause"/></svg></div>
-        <h3><span data-i18n="land.feat13Title">Lunch &amp; Break Tracking</span> <span style="font-size:10px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap" data-i18n="land.growthBadge">GROWTH+</span></h3>
+      <div class="feature-card land-feat-more" style="border-color:var(--l-tint-line);background:var(--l-tint)">
+        <div class="feature-icon"><svg style="color:var(--accent)"><use href="#i-pause"/></svg></div>
+        <h3><span data-i18n="land.feat13Title">Lunch &amp; Break Tracking</span> <span style="font-size:10px;font-weight:700;background:var(--accent);color:var(--on-accent);padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap" data-i18n="land.growthBadge">GROWTH+</span></h3>
         <p data-i18n="land.feat13Desc">A dedicated Break button on the clock-in screen, separate from clocking out — so staff never confuse a lunch break with leaving for the day. Turn it on per company; break time shows up as its own line in reports. Pay part of a break automatically — say 30 of 60 minutes — with Paid Break Minutes. Included on the Growth plan and above.</p>
       </div>
-      <div class="feature-card land-feat-more" style="border-color:rgba(124,92,191,.35);background:linear-gradient(135deg,rgba(124,92,191,.08),rgba(79,142,247,.05))">
-        <div class="feature-icon"><svg style="color:#a78bfa"><use href="#i-users"/></svg></div>
-        <h3><span data-i18n="land.feat14Title">Visitor Check-In</span> <span style="font-size:10px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap" data-i18n="land.growthBadge">GROWTH+</span></h3>
+      <div class="feature-card land-feat-more" style="border-color:var(--l-tint-line);background:var(--l-tint)">
+        <div class="feature-icon"><svg style="color:var(--accent)"><use href="#i-users"/></svg></div>
+        <h3><span data-i18n="land.feat14Title">Visitor Check-In</span> <span style="font-size:10px;font-weight:700;background:var(--accent);color:var(--on-accent);padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap" data-i18n="land.growthBadge">GROWTH+</span></h3>
         <p data-i18n="land.feat14Desc">A Visitor Check In button right on the kiosk — no PIN, no employee record. Visitors log their name, company, phone and email, and check themselves out later. Know exactly who's in the building alongside your staff, for emergency preparedness and front-desk sign-in alike. Included on the Growth plan and above.</p>
       </div>
     </div>
@@ -2171,7 +2400,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
   </div>
 
   <!-- GEOFENCING SECTION -->
-  <div class="land-section" id="landingGeofencing" style="background:linear-gradient(135deg,rgba(34,197,94,.04),rgba(79,142,247,.05));border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:70px 24px">
+  <div class="land-section" id="landingGeofencing" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:70px 24px">
     <div style="max-width:960px;margin:0 auto">
       <div style="text-align:center;margin-bottom:52px">
         <div style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--green);text-transform:uppercase;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);border-radius:var(--r-xl);padding:4px 14px;margin-bottom:14px" data-i18n="land.geoBadge">Location Security — Built Right In</div>
@@ -2264,61 +2493,86 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
     </div>
   </div>
 
-  <!-- FOOTER -->
-  <div style="border-top:1px solid var(--border);padding:36px 32px;">
-    <div class="land-footer-inner">
-      <div>
-        <div class="land-logo" style="margin-bottom:6px"><svg class="crew-mark" aria-hidden="true"><use href="#i-crew-mark"/></svg><span class="land-wordmark">PunchClock <span>Crew</span></span></div>
-        <p data-i18n="land.footerTagline">Time & attendance software for modern shift workforces.</p>
+  <!-- FOOTER: a closing call to action, then every link in four columns. The topic and industry links are real
+       addresses (search engines follow them); each language shows its own list (.ft-en / .ft-fr). -->
+  <footer class="land-foot">
+    <div class="lf-wrap">
+      <div class="lf-end">
+        <h2 data-i18n="land.howSub">Up and running in under 10 minutes.</h2>
+        <div>
+          <div class="lf-cta">
+            <button type="button" class="lf-go" onclick="hideLanding();navigate('register')" data-i18n="land.heroCta">Start for free</button>
+            <button type="button" class="lf-demo" onclick="startDemo()" data-i18n="land.heroDemo">See the live demo</button>
+          </div>
+          <p class="lh-fine" data-i18n="land.heroFine">No credit card. Free forever for 1 site and up to 10 employees.</p>
+        </div>
       </div>
-      <div class="land-footer-links">
-        <a onclick="document.getElementById('landingContact').scrollIntoView({behavior:'smooth'})" data-i18n="land.contactNav">Contact</a>
-        <a onclick="document.getElementById('landingFAQ').scrollIntoView({behavior:'smooth'})" data-i18n="land.faqNav">FAQ</a>
-        <a onclick="document.getElementById('landingHowItWorks').scrollIntoView({behavior:'smooth'})" data-i18n="land.howNav">How It Works</a>
-        <a onclick="showLegal('tos')" data-i18n="land.tos">Terms of Service</a>
-        <a onclick="showLegal('privacy')" data-i18n="land.privacyPolicy">Privacy Policy</a>
-        <a onclick="hideLanding();navigate('login')" data-i18n="land.adminLogin">Admin Login</a>
-        <a href="employee.html" data-i18n="land.portalLogin">Employee Portal</a>
+      <div class="lf-cols">
+        <div class="lf-brand">
+          <div class="land-logo"><svg class="crew-mark" aria-hidden="true"><use href="#i-crew-mark"/></svg><span class="land-wordmark">PunchClock Crew</span></div>
+          <p data-i18n="land.footerTagline">Time & attendance software for modern shift workforces.</p>
+        </div>
+        <div>
+          <h3 data-i18n="land.ftProduct">Product</h3>
+          <a onclick="document.getElementById('landingFeatures').scrollIntoView({behavior:'smooth'})" data-i18n="land.features">Features</a>
+          <a class="ft-en" href="/en/pricing/" onclick="event.preventDefault();document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})">Pricing</a>
+          <a class="ft-fr" href="/fr/tarifs/" onclick="event.preventDefault();document.getElementById('landingPricing').scrollIntoView({behavior:'smooth'})">Tarifs</a>
+          <a onclick="document.getElementById('landingApps').scrollIntoView({behavior:'smooth'})" data-i18n="land.appsNav">Apps</a>
+          <a onclick="document.getElementById('landingHowItWorks').scrollIntoView({behavior:'smooth'})" data-i18n="land.ftHow">How it works</a>
+          <a class="ft-en" href="/en/guide/">How-to guide (videos)</a>
+          <a class="ft-fr" href="/fr/guide/">Guide pratique (vidéos)</a>
+          <a onclick="document.getElementById('landingFAQ').scrollIntoView({behavior:'smooth'})" data-i18n="land.faqNav">FAQ</a>
+        </div>
+        <div>
+          <h3 data-i18n="land.ftIndustry">By industry</h3>
+          <div class="ft-en" lang="en">
+            <a href="/en/time-clock-for-restaurants/">Restaurants and cafés</a>
+            <a href="/en/time-clock-for-retail-stores/">Retail stores</a>
+            <a href="/en/time-clock-for-manufacturing/">Factories and workshops</a>
+            <a href="/en/time-clock-for-field-crews/">Field crews</a>
+          </div>
+          <div class="ft-fr" lang="fr">
+            <a href="/fr/pointage-restaurant/">Restaurants et cafés</a>
+            <a href="/fr/pointage-commerce-de-detail/">Commerces de détail</a>
+            <a href="/fr/pointage-usine-manufacturier/">Usines et ateliers</a>
+            <a href="/fr/punch-chantier-equipes-mobiles/">Chantiers et équipes mobiles</a>
+          </div>
+        </div>
+        <div>
+          <h3 data-i18n="land.ftTopics">Topics</h3>
+          <div class="ft-en" lang="en">
+            <a href="/en/time-clock-app-quebec/">Punch clock app for Québec</a>
+            <a href="/en/gps-geofencing-time-clock/">GPS and geofencing</a>
+            <a href="/en/free-time-clock-app/">Free time clock app</a>
+            <a href="/en/employee-scheduling-app/">Employee scheduling</a>
+            <a href="/en/time-and-attendance-software-canada/">Time and attendance software</a>
+            <a href="/en/online-punch-clock/">Online punch clock</a>
+          </div>
+          <div class="ft-fr" lang="fr">
+            <a href="/fr/">Application de punch pour employés</a>
+            <a href="/fr/application-pointage-quebec/">Application de pointage au Québec</a>
+            <a href="/fr/pointage-gps-georeperage/">Pointage GPS et géorepérage</a>
+            <a href="/fr/application-pointage-gratuite/">Application de pointage gratuite</a>
+            <a href="/fr/logiciel-horaires-employes/">Logiciel d’horaires</a>
+            <a href="/fr/logiciel-de-pointage/">Logiciel de pointage</a>
+            <a href="/fr/pointeuse-en-ligne/">Pointeuse en ligne</a>
+          </div>
+        </div>
+        <div>
+          <h3 data-i18n="land.ftCompany">Company</h3>
+          <a onclick="document.getElementById('landingContact').scrollIntoView({behavior:'smooth'})" data-i18n="land.contactNav">Contact</a>
+          <a onclick="showLegal('tos')" data-i18n="land.tos">Terms of Service</a>
+          <a onclick="showLegal('privacy')" data-i18n="land.privacyPolicy">Privacy Policy</a>
+          <a onclick="hideLanding();navigate('login')" data-i18n="land.ftAdmin">Admin login</a>
+          <a href="employee.html" data-i18n="land.navPortal">Employee portal</a>
+        </div>
       </div>
-      <div class="land-footer-topics ft-en" lang="en">
-        <a href="/en/guide/">How-to guide (videos)</a>
-        <a href="/en/time-clock-app-quebec/">Punch clock app for Québec</a>
-        <a href="/en/gps-geofencing-time-clock/">GPS and geofencing</a>
-        <a href="/en/free-time-clock-app/">Free time clock app</a>
-        <a href="/en/employee-scheduling-app/">Employee scheduling</a>
-        <a href="/en/time-and-attendance-software-canada/">Time and attendance software</a>
-        <a href="/en/online-punch-clock/">Online punch clock</a>
-        <a href="/en/pricing/">Pricing</a>
-        <a href="/fr/" hreflang="fr">Français</a>
-      </div>
-      <div class="land-footer-topics ft-en" lang="en">
-        <span>By industry:</span>
-        <a href="/en/time-clock-for-restaurants/">Restaurants and cafés</a>
-        <a href="/en/time-clock-for-retail-stores/">Retail stores</a>
-        <a href="/en/time-clock-for-manufacturing/">Factories and workshops</a>
-        <a href="/en/time-clock-for-field-crews/">Field crews</a>
-      </div>
-      <div class="land-footer-topics ft-fr" lang="fr">
-        <a href="/fr/guide/">Guide pratique (vidéos)</a>
-        <a href="/fr/">Application de punch pour employés</a>
-        <a href="/fr/application-pointage-quebec/">Application de pointage au Québec</a>
-        <a href="/fr/pointage-gps-georeperage/">Pointage GPS et géorepérage</a>
-        <a href="/fr/application-pointage-gratuite/">Application de pointage gratuite</a>
-        <a href="/fr/logiciel-horaires-employes/">Logiciel d’horaires</a>
-        <a href="/fr/logiciel-de-pointage/">Logiciel de pointage</a>
-        <a href="/fr/pointeuse-en-ligne/">Pointeuse en ligne</a>
-        <a href="/fr/tarifs/">Tarifs</a>
-      </div>
-      <div class="land-footer-topics ft-fr" lang="fr">
-        <span>Par secteur :</span>
-        <a href="/fr/pointage-restaurant/">Restaurants et cafés</a>
-        <a href="/fr/pointage-commerce-de-detail/">Commerces de détail</a>
-        <a href="/fr/pointage-usine-manufacturier/">Usines et ateliers</a>
-        <a href="/fr/punch-chantier-equipes-mobiles/">Chantiers et équipes mobiles</a>
+      <div class="lf-legal">
+        <span data-i18n="land.copyright">© 2026 PunchClock Crew. All rights reserved.</span>
+        <div class="lf-lang"><a data-l="en" href="/" hreflang="en" onclick="event.preventDefault();setLang('en')">English</a><a data-l="fr" href="/fr/" hreflang="fr" onclick="event.preventDefault();setLang('fr')">Français</a></div>
       </div>
     </div>
-    <p style="text-align:center;font-size:11px;color:var(--text3);padding-bottom:8px" data-i18n="land.copyright">© 2026 PunchClock Crew. All rights reserved.</p>
-  </div>
+  </footer>
 </div>
 
 <!-- ═══════ TERMS OF SERVICE ═══════ -->
@@ -22637,6 +22891,11 @@ en:{
 'land.footerTagline':'Time & attendance software for modern shift workforces.',
 'land.tos':'Terms of Service','land.privacyPolicy':'Privacy Policy','land.adminLogin':'Admin Login','land.portalLogin':"Employee Portal",'land.portalHint':"Employee? Open the employee portal →",
 'land.copyright':'© 2026 PunchClock Crew. All rights reserved.',
+'land.navFeatures':'Features','land.appsNav':'Apps','land.navPortal':'Employee portal','land.navLogin':'Log in','land.ftHow':'How it works','land.ftAdmin':'Admin login','land.navCta':'Start for free',
+'land.heroCta':'Start for free','land.heroDemo':'See the live demo','land.heroFine':'No credit card. Free forever for 1 site and up to 10 employees.',
+'land.hbTitle':'Working now','land.hbDate':'Thursday, 14:55','land.hbIn':'3 in','land.hbS1':'since 08:18','land.hbS2':'since 09:09','land.hbS3':'since 09:27','land.hbDone':'Done for today: 3 shifts, 23 h 12','land.hpOk':'Clocked in','land.hpLoc':'Plateau, at the site',
+'land.hf1t':'One flat price','land.hf1d':'For the whole crew, not per employee.','land.hf2t':'English and French','land.hf2d':'Every screen, every email, and support.','land.hf3t':'Your own tablet or their phones','land.hf3d':'Use one, or both together.','land.hf4t':'Apps included','land.hf4d':'iPhone and Android, with every paid plan.',
+'land.ftProduct':'Product','land.ftIndustry':'By industry','land.ftTopics':'Topics','land.ftCompany':'Company',
 'msg.deleteConfirm1':'Are you sure you want to delete','msg.deleteConfirm2':'This cannot be undone.',
 'msg.deleteEmpPunches':'This also permanently deletes their {n} punch records — payroll history you may be required to keep.',
 'msg.deleteEmpHint':'If they have left, choose "No longer works here" instead: they can no longer clock in, their seat is freed, and their hours are kept.','msg.deleteEmpInactive':'They are already inactive: they cannot clock in and do not use a seat.','msg.deleteFailed':'Could not delete.','toast.empLeft':'{name} is now inactive. Their hours are kept.',
@@ -23938,6 +24197,11 @@ fr:{
 'land.footerTagline':'Logiciel de pointage pour les équipes de travail modernes.',
 'land.tos':'Conditions d\'utilisation','land.privacyPolicy':'Politique de confidentialité','land.adminLogin':'Connexion Admin','land.portalLogin':"Portail employé",'land.portalHint':"Employé? Ouvrez le portail employé →",
 'land.copyright':'© 2026 PunchClock Crew. Tous droits réservés.',
+'land.navFeatures':'Fonctions','land.appsNav':'Applications','land.navPortal':'Portail employé','land.navLogin':'Connexion','land.ftHow':'Comment ça marche','land.ftAdmin':'Connexion admin','land.navCta':'Commencer',
+'land.heroCta':'Commencer gratuitement','land.heroDemo':'Voir la démo','land.heroFine':'Sans carte de crédit. Gratuit pour toujours pour 1 site et jusqu’à 10 employés.',
+'land.hbTitle':'Au travail','land.hbDate':'Jeudi, 14 h 55','land.hbIn':'3 présents','land.hbS1':'depuis 8 h 18','land.hbS2':'depuis 9 h 09','land.hbS3':'depuis 9 h 27','land.hbDone':'Terminé aujourd’hui : 3 quarts, 23 h 12','land.hpOk':'Entrée enregistrée','land.hpLoc':'Plateau, sur le site',
+'land.hf1t':'Un seul prix fixe','land.hf1d':'Pour toute l’équipe, pas par employé.','land.hf2t':'Français et anglais','land.hf2d':'Chaque écran, chaque courriel, et le soutien.','land.hf3t':'Votre tablette ou leurs téléphones','land.hf3d':'L’un, l’autre, ou les deux.','land.hf4t':'Applications incluses','land.hf4d':'iPhone et Android, avec tous les forfaits payants.',
+'land.ftProduct':'Produit','land.ftIndustry':'Par secteur','land.ftTopics':'Sujets','land.ftCompany':'Entreprise',
 'msg.deleteConfirm1':'Voulez-vous vraiment supprimer','msg.deleteConfirm2':'Cette action est irréversible.',
 'msg.deleteEmpPunches':'Cela supprime aussi définitivement ses {n} pointages — un historique de paie que vous devez possiblement conserver.',
 'msg.deleteEmpHint':'Si cette personne est partie, choisissez plutôt « Ne travaille plus ici » : elle ne pourra plus pointer, sa place se libère et ses heures sont conservées.','msg.deleteEmpInactive':'Cette personne est déjà inactive : elle ne peut pas pointer et n\'occupe pas de place.','msg.deleteFailed':'Suppression impossible.','toast.empLeft':'C\'est noté : {name} ne travaille plus ici. Ses heures sont conservées.',

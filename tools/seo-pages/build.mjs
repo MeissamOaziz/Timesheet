@@ -13,6 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHROME_HEAD, CHROME_CSS, FOOT_PAGES, chromeHeader, chromeFooter } from './chrome.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = 'https://www.punchclock.ca';
@@ -814,17 +815,15 @@ const urlOf = (lang, slug) => `${SITE}/${lang}/${slug}/`;
 const homeUrl = lang => (lang === 'fr' ? `${SITE}/fr/` : `${SITE}/`);
 const pageUrl = (page, lang) => (page.home ? homeUrl(lang) : urlOf(lang, page[lang].slug));
 const T = {
-  en: { tagline: 'Punch, schedules and time off in one Canadian app', start: 'Start free', demo: 'Try the live demo', faq: 'Questions', more: 'More about PunchClock Crew', other: 'Français', home: 'Home', updated: 'Updated', plansH: 'Plans', addonH: 'Add-on' },
-  fr: { tagline: 'Pointage, horaires et congés dans une seule application québécoise', start: 'Commencer gratuitement', demo: 'Essayer la démo', faq: 'Questions', more: 'En savoir plus', other: 'English', home: 'Accueil', updated: 'Mis à jour le', plansH: 'Plans', addonH: 'Module' },
+  en: { tagline: 'Punch, schedules and time off in one Canadian app', start: 'Start free', demo: 'Try the live demo', faq: 'Questions', plansH: 'Plans', addonH: 'Add-on' },
+  fr: { tagline: 'Pointage, horaires et congés dans une seule application québécoise', start: 'Commencer gratuitement', demo: 'Essayer la démo', faq: 'Questions', plansH: 'Plans', addonH: 'Module' },
 };
 
 function render(page, lang) {
   const p = page[lang], o = page[lang === 'en' ? 'fr' : 'en'], other = lang === 'en' ? 'fr' : 'en';
   const t = T[lang];
-  const home = homeUrl(lang);
   const signup = lang === 'fr' ? `${SITE}/?signup=1&lang=fr` : `${SITE}/?signup=1`;
   const demo = lang === 'fr' ? `${SITE}/?demo=1&lang=fr` : `${SITE}/?demo=1`;
-  const related = PAGES.filter(x => x !== page).map(x => `<li><a href="${urlOf(lang, x[lang].slug)}">${esc(x[lang].h1)}</a></li>`).join('');
   const shots = SHOTS[page.home ? 'home' : page.pair] || [];
   const fig = i => {
     if (!shots[i]) return '';
@@ -866,30 +865,26 @@ function render(page, lang) {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+${CHROME_HEAD}
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--text:#1a1d27;--muted:#5b6275;--line:#e4e8f1;--accent:#3d7be0;--accentText:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1117;--card:#181b24;--text:#e8eaf0;--muted:#a3aabb;--line:#2a2f3c;--accent:#5b93ef;--accentText:#fff}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-a{color:var(--accent)}header,main,footer{max-width:820px;margin:0 auto;padding:0 20px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px;padding-bottom:18px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:700;font-size:18px}
-.brand img{width:34px;height:34px;border-radius:8px}nav a{margin-left:14px;font-size:14px}
+:root{--bg:#F4F6FA;--card:#fff;--text:#131A2C;--muted:#4A5468;--line:#DDE2EC;--accent:#1B2A5C;--btn:#1B2A5C;--btnText:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0A1130;--card:#111B42;--text:#F1F4FB;--muted:#B7C1DC;--line:#283563;--accent:#9DB0FF;--btn:#FFB020;--btnText:#1A1404}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--accent)}main{max-width:820px;margin:28px auto 56px}
+h1,h2{font-family:Archivo,Inter,system-ui,sans-serif;font-stretch:106%;letter-spacing:-.01em}
 main{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px clamp(20px,5vw,48px)}
 h1{font-size:clamp(26px,4.5vw,36px);line-height:1.2;margin:0 0 12px}h2{font-size:21px;margin:30px 0 8px}h3{font-size:17px;margin:20px 0 4px}
 .lead{font-size:18px;color:var(--muted);margin:0 0 22px}.tag{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:600}
 .cta{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 6px}.btn{display:inline-block;padding:11px 20px;border-radius:10px;font-weight:700;text-decoration:none}
-.btn.primary{background:var(--accent);color:var(--accentText)}.btn.ghost{border:1px solid var(--line);color:var(--text)}
+.btn.primary{background:var(--btn);color:var(--btnText)}.btn.ghost{border:1px solid var(--line);color:var(--text)}
 ul{padding-left:20px}li{margin:4px 0}.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .plan{border:1px solid var(--line);border-radius:12px;padding:16px}.plan h3{margin:0}.price{font-size:20px;font-weight:800;margin:4px 0}.price small{font-size:13px;font-weight:600;color:var(--muted)}.lim{font-weight:600;font-size:14px}.plan p{font-size:14px;margin:6px 0 0}
 figure{margin:26px 0}figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg)}figcaption{font-size:13px;color:var(--muted);margin-top:8px}
-footer{padding-top:24px;padding-bottom:40px;font-size:14px;color:var(--muted)}footer ul{list-style:none;padding:0}
+${CHROME_CSS}
 </style>
 </head>
 <body>
-<header>
-  <a class="brand" href="${home}"><img src="/icon-192.png" alt="" width="34" height="34">PunchClock Crew</a>
-  <nav><a href="${home}">${t.home}</a><a href="${urlOf(lang, PAGES.find(x => x.pair === 'pricing')[lang].slug)}">${lang === 'fr' ? 'Tarifs' : 'Pricing'}</a><a href="${pageUrl(page, other)}" hreflang="${other}">${t.other}</a></nav>
-</header>
+${chromeHeader(lang, pageUrl(page, other))}
 <main>
   <p class="tag">${esc(t.tagline)}</p>
   <h1>${esc(p.h1)}</h1>
@@ -903,11 +898,7 @@ ${fig(1)}
 ${faq}
   <div class="cta"><a class="btn primary" href="${signup}">${t.start}</a></div>
 </main>
-<footer>
-  <p><strong>${t.more}</strong></p>
-  <ul>${related}</ul>
-  <p>PunchClock Crew · 9317-3516 Québec Inc. · <a href="mailto:support@punchclock.ca">support@punchclock.ca</a> · ${t.updated} ${UPDATED}</p>
-</footer>
+${chromeFooter(lang, pageUrl(page, other), pageUrl(page, lang), UPDATED)}
 </body>
 </html>
 `;
@@ -942,6 +933,12 @@ ${PAGES.map(x => line('fr', x)).join('\n')}
 - [Create a free account](${SITE}/?signup=1)
 - [Live demo with sample data](${SITE}/?demo=1)
 `;
+}
+
+// The footer of every page lists every topic page: a page missing from that list would be linked from nowhere.
+for (const lang of ['en', 'fr']) {
+  const listed = new Set([...FOOT_PAGES[lang].industry, ...FOOT_PAGES[lang].topics].map(x => x[0]).concat(FOOT_PAGES[lang].pricing));
+  for (const page of PAGES) if (!listed.has(page[lang].slug)) throw new Error(`add /${lang}/${page[lang].slug}/ to FOOT_PAGES in tools/seo-pages/chrome.mjs`);
 }
 
 const written = [];

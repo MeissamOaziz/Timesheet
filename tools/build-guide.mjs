@@ -2,6 +2,7 @@
 // Videos and posters: assets/videos/howto/<id>-<lang>.mp4|jpg, copied from tools/_videos/<id>-<lang>-wide.mp4. Every plan label from claims.md.
 import fs from 'node:fs';
 import path from 'node:path';
+import { CHROME_HEAD, chromeHeader, chromeFooter } from './seo-pages/chrome.mjs';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const DATE = '2026-12-15';
 // Upload day of the videos added after the first nine (search engines read it).
@@ -142,13 +143,11 @@ for (const [lc, t] of Object.entries(L)) {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
+${CHROME_HEAD}
 ${css}
 </head>
 <body>
-<header>
-  <a class="brand" href="https://www.punchclock.ca/"><img src="/icon-192.png" alt="" width="34" height="34">PunchClock Crew</a>
-  <nav><a href="https://www.punchclock.ca/${lc === 'fr' ? 'fr/' : ''}">${t.home}</a><a href="https://www.punchclock.ca${t.pricingHref}">${t.pricing}</a><a href="https://www.punchclock.ca${t.other}" hreflang="${lc === 'fr' ? 'en' : 'fr'}">${t.otherName}</a></nav>
-</header>
+${chromeHeader(lc, `https://www.punchclock.ca${t.other}`)}
 <main>
   <p class="tag">${esc(t.tag)}</p>
   <h1>${esc(t.h1)}</h1>
@@ -160,9 +159,7 @@ ${body}
   <p>${esc(t.moreText)} <a href="mailto:support@punchclock.ca">support@punchclock.ca</a></p>
   <div class="cta"><a class="btn primary" href="https://www.punchclock.ca/?demo=1&amp;lang=${lc}">${t.demo}</a></div>
 </main>
-<footer>
-  <p>PunchClock Crew · 9317-3516 Québec Inc. · <a href="mailto:support@punchclock.ca">support@punchclock.ca</a> · ${t.footer} ${DATE}</p>
-</footer>
+${chromeFooter(lc, `https://www.punchclock.ca${t.other}`, `https://www.punchclock.ca${t.path}`, DATE)}
 </body>
 </html>
 `;

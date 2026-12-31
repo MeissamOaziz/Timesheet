@@ -257,6 +257,46 @@ console.log('\n── homepage header and menu, 320 px and up ─────');
   }
 }
 
+// The footer is where the topic and guide pages are linked from. A page missing there is linked from nowhere.
+{
+  console.log('\n── footer and static pages ───────────────');
+  const { readdirSync, existsSync } = await import('node:fs');
+  const SITE = 'https://www.punchclock.ca';
+  const staticPages = lang => readdirSync(join(ROOT, lang), { withFileTypes: true })
+    .filter(d => d.isDirectory() && existsSync(join(ROOT, lang, d.name, 'index.html'))).map(d => `/${lang}/${d.name}/`);
+  const pg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const e3 = []; pg.on('pageerror', e => e3.push(e.message));
+  await pg.goto(`http://127.0.0.1:${server.address().port}/index.html`, { waitUntil: 'networkidle' });
+  for (const lang of ['en', 'fr']) {
+    await pg.evaluate(l => setLang(l), lang); await pg.waitForTimeout(150);
+    const shown = await pg.evaluate(() => [...document.querySelectorAll('#landingPage .land-foot a[href]')].filter(a => a.offsetParent !== null).map(a => a.getAttribute('href')));
+    const missing = staticPages(lang).filter(h => !shown.includes(h));
+    ok(`${lang}: the home page footer links to every topic and guide page`, staticPages(lang).length >= 12 && missing.length === 0, missing.join(' ') || shown.length + ' links');
+  }
+  await pg.evaluate(() => setLang('en')); await pg.waitForTimeout(100);
+  await pg.click('#landingPage .lf-lang a[hreflang="fr"]'); await pg.waitForTimeout(200);
+  ok('the footer language switch turns the page to French without leaving it',
+    await pg.evaluate(() => document.documentElement.lang.startsWith('fr') && /index\.html$/.test(location.pathname)));
+  ok('footer: no page errors', e3.length === 0, e3.join(' / '));
+  await pg.close();
+
+  for (const lang of ['en', 'fr']) {
+    const all = staticPages(lang);
+    const bad = all.filter(h => { const s = readFileSync(join(ROOT, h, 'index.html'), 'utf8');
+      return !s.includes('class="tp-bar"') || !s.includes('class="tp-foot"') || all.some(o => !s.includes(`href="${SITE}${o}"`)); });
+    ok(`${lang}: every static page has the shared header and footer, and links to all the others`, bad.length === 0, bad.join(' '));
+  }
+  const ph = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  await ph.goto(`http://127.0.0.1:${server.address().port}/en/pricing/index.html`, { waitUntil: 'domcontentloaded' });
+  const closed = await ph.evaluate(() => ({ btn: document.querySelector('.tp-menu summary').getBoundingClientRect().right <= innerWidth, side: document.documentElement.scrollWidth > innerWidth + 1 }));
+  ok('static page on a phone: the menu button is on screen, no sideways scroll', closed.btn && !closed.side, JSON.stringify(closed));
+  await ph.click('.tp-menu summary'); await ph.waitForTimeout(150);
+  const opened = await ph.evaluate(() => ({ open: document.querySelector('.tp-menu').open,
+    links: [...document.querySelectorAll('.tp-panel a')].filter(a => { const r = a.getBoundingClientRect(); return r.height > 0 && r.left >= 0 && r.right <= innerWidth + 1; }).length }));
+  ok('static page on a phone: the menu opens with its six links', opened.open && opened.links === 6, JSON.stringify(opened));
+  await ph.close();
+}
+
 ok('no page errors', errs.length===0, errs.join(' / '));
 await page.close();
 await browser.close(); server.close();
