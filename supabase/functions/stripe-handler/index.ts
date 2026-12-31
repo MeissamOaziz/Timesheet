@@ -371,6 +371,8 @@ async function setAccountStatus(adminId: string, status: "active" | "suspended")
 // 2026-12-31). Voiding cannot be undone, so everything else is left alone: a payment that is not a renewal or moved
 // no money, a paid invoice that is not the newest, an invoice Stripe still retries, one that is partly paid, a plan
 // change, an invoice made by hand, drafts.
+// At most once in 12 months per account (his decision too). What was
+// cancelled in the last 7 days is the same hold (a plan and its seats fail together), so it does not count.
 // Never throws; what could not be cancelled is said in the owner's email. Returns the lines for that email.
 async function cancelOlderInvoices(invoice: any, adminId: string): Promise<Array<[string, string]>> {
   try {
@@ -384,16 +386,22 @@ async function cancelOlderInvoices(invoice: any, adminId: string): Promise<Array
       && Number(i.created) > 0 && Number(i.created) < paidAt && !i.next_payment_attempt && Number(i.amount_paid) === 0);
     if (!older.length) return [];
     if (invoiceIdOf(await stripeGetQuick(`subscriptions/${subId}`)) !== invoice.id) return [];
+    const sum = (list: any[]) => `${String(invoice.currency ?? "cad").toUpperCase()} ${(list.reduce((t: number, i: any) => t + (Number(i.amount_due) || 0), 0) / 100).toFixed(2)}`;
+    const daysAgo = (d: number) => new Date(Date.now() - d * 24 * HOUR).toISOString();
+    const { count, error } = await supabase.from("audit_log").select("id", { count: "exact", head: true })
+      .eq("admin_id", adminId).eq("event", "older_invoices_cancelled").gt("at", daysAgo(365)).lt("at", daysAgo(7));
+    if (error || typeof count !== "number") throw new Error("yearly limit not readable");
+    if (count > 0) return [["Older unpaid invoices", `${older.length} still open (${sum(older)}): already cancelled once in the last 12 months, your call in Stripe`]];
     const done = await Promise.allSettled(older.map((i: any) => stripePostQuick(`invoices/${i.id}/void`, {}, `void-older-${i.id}-${Math.floor(Date.now() / 60_000)}`)));
     const ok = older.filter((_: any, n: number) => done[n].status === "fulfilled" && (done[n] as any).value?.status === "void");
     const left = older.length - ok.length;
     // unconfirmed = Stripe did not answer in time or refused: it may be cancelled or still open.
-    await auditBilling(adminId, "older_invoices_cancelled", { paid: invoice.id, cancelled: ok.map((i: any) => i.id),
+    const saved = await auditBilling(adminId, "older_invoices_cancelled", { paid: invoice.id, cancelled: ok.map((i: any) => i.id),
       ...(left ? { unconfirmed: older.filter((i: any) => !ok.includes(i)).map((i: any) => i.id) } : {}) });
+    if (!saved) console.error("older invoices: record for the yearly limit not saved");
     if (left) console.error(`older invoices: ${left} not cancelled for ${subId}`);
-    const total = ok.reduce((t: number, i: any) => t + (Number(i.amount_due) || 0), 0);
     return [
-      ...(ok.length ? [["Older unpaid invoices", `${ok.length} cancelled (${String(invoice.currency ?? "cad").toUpperCase()} ${(total / 100).toFixed(2)})`] as [string, string]] : []),
+      ...(ok.length ? [["Older unpaid invoices", `${ok.length} cancelled (${sum(ok)})`] as [string, string]] : []),
       ...(left ? [["Older unpaid invoices", `${left} not confirmed as cancelled, check in Stripe`] as [string, string]] : []),
     ];
   } catch (e) {

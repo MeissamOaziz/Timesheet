@@ -42,7 +42,7 @@ const tables = {
   audit_log: [],
 };
 const updates = [];
-let lookupError = null, applyUpdates = false;   // applyUpdates: the fake database really changes (the customer stories)
+let auditReadFails = false, lookupError = null, applyUpdates = false;   // applyUpdates: the fake database really changes (the customer stories)
 let processedFails = false, updateFails = false, resendMode = 'ok';
 const field = (x, k) => { const m = /^(\w+)->>(\w+)$/.exec(k); return m ? (x[m[1]] ?? {})[m[2]] : x[k]; };
 const makeBuilder = (name) => {
@@ -55,6 +55,7 @@ const makeBuilder = (name) => {
     in(k, arr) { preds.push(x => arr.includes(x[k])); return b; },
     ilike(k, pat) { const lit = pat.replace(/\\(.)/g, '$1'); preds.push(x => typeof x[k] === 'string' && x[k].toLowerCase() === lit.toLowerCase()); return b; },
     gt(k, v) { preds.push(x => x[k] > v); return b; },
+    lt(k, v) { preds.push(x => x[k] < v); return b; },
     limit() { return b; },
     update(p) { op = 'update'; patch = p; return b; }, upsert(r) { if (name === 'processed_webhook_events' && !processedFails) (tables[name] = tables[name] || []).push(r); return b; },
     insert(r) { op = 'insert'; row = r; return b; },
@@ -62,6 +63,7 @@ const makeBuilder = (name) => {
     then(res, rej) {
       if (op === 'update') { updates.push({ name, patch, conds }); if (applyUpdates && !updateFails) for (const x of (tables[name] || []).filter(x => preds.every(p => p(x)))) Object.assign(x, patch); return Promise.resolve({ data: null, error: updateFails ? { message: 'boom' } : null }).then(res, rej); }
       if (op === 'insert') { (tables[name] = tables[name] || []).push({ ...row, at: new Date().toISOString() }); return Promise.resolve({ data: null, error: null }).then(res, rej); }
+      if (name === 'audit_log' && auditReadFails) return Promise.resolve({ data: null, count: null, error: { message: 'down' } }).then(res, rej);
       const rows = (tables[name] || []).filter(x => preds.every(p => p(x)));
       return Promise.resolve({ data: rows, count: rows.length, error: null }).then(res, rej);
     },
@@ -688,6 +690,18 @@ updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan ch
   v = await held([S('sub_PF1', 'active', 'in_NEW'), S('sub_SEAT', 'unpaid', 'in_SEAT', SEAT)]); ok('...with a seat still unpaid: stays on hold, only the plan invoice is cancelled', !opened(v) && voids(v) === 'in_O1' && v.mail[0].html.includes('still suspended'));
   v = await held(null); ok('...Stripe not answering at the reopening step: 500 before anything is cancelled', v.status === 500 && voids(v) === '' && v.mail.length === 0);
   stripePosts = {};
+  // At most once in 12 months per account.
+  const past = async (days, admin = 'pf1', event = 'older_invoices_cancelled') => {
+    const keep = tables.audit_log; tables.audit_log = [{ admin_id: admin, event, detail: {}, at: new Date(Date.now() - days * 86400000).toISOString() }];
+    const w = await pay([old('in_O1')]); tables.audit_log = keep; return w;
+  };
+  for (const d of [8, 31, 200, 364]) { v = await past(d); ok(`already cancelled ${d} days ago: the older invoice stays open and the email says so`, v.status === 200 && voids(v) === '' && v.mail.length === 1 && v.mail[0].html.includes('1 still open (CAD 19.49)')); }
+  v = await past(366); ok('...more than 12 months ago: cancelled again', voids(v) === 'in_O1');
+  v = await past(3); ok('...a few days ago is the same hold (plan, then seat): cancelled', voids(v) === 'in_O1');
+  v = await past(31, 'someone-else'); ok("...another account's does not count", voids(v) === 'in_O1');
+  v = await past(31, 'pf1', 'billing_link_used'); ok('...nor another kind of record', voids(v) === 'in_O1');
+  auditReadFails = true; v = await pay([old('in_O1')]); auditReadFails = false;
+  ok('the limit cannot be read: nothing cancelled, 200, the email says to look', v.status === 200 && voids(v) === '' && v.mail[0].html.includes('Could not be checked'));
   v = await pay([]); ok('an ordinary renewal: nothing cancelled, no extra line', voids(v) === '' && !v.mail[0].html.includes('Older unpaid'));
 }
 
