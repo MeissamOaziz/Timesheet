@@ -135,13 +135,19 @@ function ok() {
   });
 }
 // ── DB helpers ────────────────────────────────────────────────────────────────
-async function getAdminByCustomerId(customerId) {
-  const { data } = await supabase.from("admins").select("id, plan, status, extra_seats, scheduling_addon, stripe_subscription_id").eq("stripe_customer_id", customerId).is("parent_admin_id", null).maybeSingle();
+// A lookup that FAILED is not "no account": it throws, and the webhook answers 500 so Stripe sends the event again.
+// PGRST116 (several rows) and 22P02 (an id that is not one) stay "not found", as before: retrying would never help.
+function lookupResult(data: any, error: any) {
+  if (error && error.code !== "PGRST116" && error.code !== "22P02") throw new Error(`account lookup failed (${error.code ?? "no code"})`);
   return data;
 }
+async function getAdminByCustomerId(customerId) {
+  const { data, error } = await supabase.from("admins").select("id, plan, status, extra_seats, scheduling_addon, stripe_subscription_id").eq("stripe_customer_id", customerId).is("parent_admin_id", null).maybeSingle();
+  return lookupResult(data, error);
+}
 async function getAdminById(adminId) {
-  const { data } = await supabase.from("admins").select("id, plan, extra_seats, scheduling_addon, stripe_customer_id, stripe_subscription_id").eq("id", adminId).maybeSingle();
-  return data;
+  const { data, error } = await supabase.from("admins").select("id, plan, status, extra_seats, scheduling_addon, stripe_customer_id, stripe_subscription_id").eq("id", adminId).maybeSingle();
+  return lookupResult(data, error);
 }
 // ── Who is calling? (checkout and portal) ─────────────────────────────────────────────────────
 // These two actions used to trust an `adminId` (and a `priceId`) sent by the browser, so anyone who
@@ -224,6 +230,7 @@ function paymentEmailHtml(opts: {
   amount: string; currency: string; reason: string; customerLabel: string;
   email: string; planLabel: string; stripeCustomerId: string;
   failed?: { rows: Array<[string, string]>; note: string };   // set = the "Payment failed" version of the same card
+  heldNote?: string;   // a payment came in, but the account stays on hold
 }): string {
   const title = opts.failed
     ? `<div style="font-size:18px;font-weight:700;color:#dc2626">&#9888;&#65039; Payment failed</div>`
@@ -231,9 +238,10 @@ function paymentEmailHtml(opts: {
   const extraRows = (opts.failed?.rows ?? []).map(([k, v]) =>
     `
       <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">${escHtml(k)}</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right">${escHtml(v)}</td></tr>`).join("");
-  const note = opts.failed
+  const noteText = opts.failed?.note ?? opts.heldNote;
+  const note = noteText
     ? `
-    <div style="margin-top:18px;padding:12px 14px;background:#fef2f2;border-radius:8px;font-size:13px;line-height:1.5;color:#1e293b">${escHtml(opts.failed.note)}</div>`
+    <div style="margin-top:18px;padding:12px 14px;background:#fef2f2;border-radius:8px;font-size:13px;line-height:1.5;color:#1e293b">${escHtml(noteText)}</div>`
     : "";
   return `<!DOCTYPE html><html><body style="margin:0;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:28px 16px"><tr><td align="center">
@@ -274,7 +282,7 @@ async function sendMail(to: string, subject: string, html: string, idempotencyKe
 async function sendOwnerEmail(subject: string, html: string, idempotencyKey?: string): Promise<void> {
   await sendMail(OWNER_INBOX, subject, html, idempotencyKey);
 }
-async function notifyPayment(invoice: any, adminId: string): Promise<void> {
+async function notifyPayment(invoice: any, adminId: string, stillHeld = false): Promise<void> {
   // A $0 invoice (100%-off coupon, a credit-balance top-up) is not a payment — nothing moved.
   if (!invoice.amount_paid || invoice.amount_paid <= 0) return;
   const [contact, companies] = await Promise.all([getAdminContact(adminId), getCompanyNames(adminId)]);
@@ -287,21 +295,21 @@ async function notifyPayment(invoice: any, adminId: string): Promise<void> {
   const html = paymentEmailHtml({
     amount, currency, reason, customerLabel,
     email: contact?.email ?? "", planLabel, stripeCustomerId: String(invoice.customer ?? ""),
+    ...(stillHeld ? { heldNote: "The account is still suspended: another subscription invoice of this customer is unpaid. It reopens by itself once the newest invoice of each unpaid subscription is paid." } : {}),
   });
   await sendOwnerEmail(`💰 Payment received — ${currency} ${amount} (${customerLabel})`, html);
 }
 // A charge that did not go through: the owner hears at once, for every attempt (Stripe sends one event per try).
 // account: what the webhook really did, so the email never claims a suspension that was not saved.
 // The event id is the send key: a redelivery that slips past processed_webhook_events still mails only once.
-type FailedAccount = "open" | "suspended" | "suspended_free" | "update_failed" | "not_found";
+type FailedAccount = "open" | "suspended" | "left" | "update_failed" | "not_found";
 const FAILED_ACCOUNT_TEXT: Record<FailedAccount, { state: string; note: string }> = {
   open: { state: "Still open",
     note: "Nothing changed for the customer: the account stays open while Stripe retries. It is suspended only if the last retry fails." },
   suspended: { state: "Suspended",
-    note: "The account is suspended: the owner cannot sign in, and co-admins and managers are blocked. Tablets and employee apps keep recording hours. It reopens by itself once the invoice is paid." },
-  // Free plan with a paid add-on: the invoice.payment_succeeded branch reopens paid plans only.
-  suspended_free: { state: "Suspended",
-    note: "The account is suspended: the owner cannot sign in, and co-admins and managers are blocked. Tablets and employee apps keep recording hours. It is on the Free plan with a paid add-on, so it does NOT reopen by itself after payment: reopen it by hand." },
+    note: "The account is suspended: the owner cannot sign in, and co-admins and managers are blocked. Tablets and employee apps keep recording hours. It reopens by itself once the newest invoice of each unpaid subscription is paid." },
+  left: { state: "Not changed",
+    note: "Nothing changed for the customer: this was the first payment of a new purchase, or the subscription is not overdue (already paid or cancelled)." },
   update_failed: { state: "NOT changed (error)",
     note: "The account should have been suspended, but saving that failed. Check it in the admin." },
   not_found: { state: "No account found",
@@ -333,6 +341,30 @@ async function notifyPaymentFailed(invoice: any, adminId: string | null, account
   // A line break in a subject makes the mail service refuse the whole email.
   const subjectLabel = customerLabel.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").slice(0, 120);
   await sendOwnerEmail(`⚠️ Payment failed — ${currency} ${amount} (${subjectLabel})`, html, `payment-failed-${eventId}`);
+}
+// ── On hold or not? ──────────────────────────────────────────────────────────
+// One rule for every event: an account on hold reopens only when none of the customer's subscriptions is "unpaid",
+// and a failed payment puts it on hold only when that subscription is really overdue. Read from Stripe at that moment,
+// because events can arrive late or in another order. Both throw when Stripe does not answer: the webhook then
+// returns 500 before changing or sending anything, and Stripe delivers the event again.
+const invoiceIdOf = (s: any) => typeof s?.latest_invoice === "string" ? s.latest_invoice : s?.latest_invoice?.id;
+// paidInvoiceId: a subscription whose NEWEST invoice was just paid is settled, even if Stripe still lists it as unpaid.
+async function nothingUnpaid(customer: unknown, paidInvoiceId?: unknown): Promise<boolean> {
+  if (typeof customer !== "string" || !/^cus_[A-Za-z0-9]+$/.test(customer)) throw new Error("no customer id");
+  const subs = await stripeGetQuick(`subscriptions?customer=${customer}&status=all&limit=100`);
+  if (!Array.isArray(subs?.data)) throw new Error("no subscription list");
+  return !subs.data.some((s: any) => s?.status === "unpaid" && !(paidInvoiceId && invoiceIdOf(s) === paidInvoiceId));
+}
+async function failedInvoiceIsOverdue(invoice: any): Promise<boolean> {
+  if (invoice?.billing_reason === "subscription_create") return false;   // a new purchase that was declined, nothing is owed
+  const subId = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription;
+  if (typeof subId !== "string" || !/^sub_[A-Za-z0-9]+$/.test(subId)) return true;   // an invoice without a subscription: as before
+  const sub = await stripeGetQuick(`subscriptions/${subId}`);
+  return sub?.status === "past_due" || sub?.status === "unpaid";
+}
+async function setAccountStatus(adminId: string, status: "active" | "suspended"): Promise<void> {
+  const { error } = await supabase.from("admins").update({ status }).eq("id", adminId);
+  if (error) throw new Error(`account status not saved: ${error.message}`);
 }
 // ── Idempotency helper ───────────────────────────────────────────────────────
 async function isAlreadyProcessed(eventId: string): Promise<boolean> {
@@ -825,7 +857,7 @@ async function stripeGetQuick(path: string) {
 }
 type BillingOwner = { id: string; email: string; lang: string; customer: string; invoice: string | null; unpaid: boolean };
 async function eligibleOwner(by: { email?: string; id?: string }): Promise<BillingOwner | null> {
-  let q = supabase.from("admins").select("id, email, lang, verified, status, parent_admin_id, stripe_customer_id");
+  let q = supabase.from("admins").select("id, email, lang, verified, status, parent_admin_id, stripe_customer_id, stripe_subscription_id");
   // Addresses are unique regardless of case (as password reset compares them); % _ \ are matched literally.
   q = by.id ? q.eq("id", by.id) : q.ilike("email", (by.email as string).replace(/[\\%_]/g, (c) => "\\" + c));
   const { data, error } = await q.is("parent_admin_id", null).eq("status", "suspended").eq("verified", true).limit(2);
@@ -835,7 +867,9 @@ async function eligibleOwner(by: { email?: string; id?: string }): Promise<Billi
   const subs = await stripeGetQuick(`subscriptions?customer=${a.stripe_customer_id}&status=all&limit=100`);
   const late = (subs?.data || []).filter((s: any) => PAYMENT_PROBLEM.has(String(s?.status)));
   if (!late.length) return null;
-  const pick = late.map((s: any) => ({ inv: typeof s.latest_invoice === "string" ? s.latest_invoice : s.latest_invoice?.id, unpaid: s.status === "unpaid" }))
+  // Unpaid first (that is what keeps the account on hold), and the plan before a seat or an add-on.
+  const rank = (s: any) => (s.status === "unpaid" ? 0 : s.status === "past_due" ? 2 : 4) + (s.id === a.stripe_subscription_id ? 0 : 1);
+  const pick = [...late].sort((x: any, y: any) => rank(x) - rank(y)).map((s: any) => ({ inv: invoiceIdOf(s), unpaid: s.status === "unpaid" }))
     .find((x: any) => typeof x.inv === "string" && /^in_[A-Za-z0-9]+$/.test(x.inv));
   return { id: String(a.id), email: String(a.email), lang: a.lang === "fr" ? "fr" : "en", customer: a.stripe_customer_id, invoice: pick?.inv ?? null, unpaid: pick?.unpaid === true };
 }
@@ -916,7 +950,7 @@ async function handleBillingLinkOpen(req: Request, body: any): Promise<Response>
     // Read first, use up the link only once there is a page to give (a Stripe hiccup here leaves the link alive).
     const owner = await eligibleOwner({ id: tok.a });
     if (!owner) return json({ error: "expired" }, 410);   // paid meanwhile, no longer suspended, or not a payment hold
-    let url: string | null = null;
+    let url: string | null = null, finalized = false;
     if (owner.invoice) {
       let inv = await stripeGetQuick(`invoices/${owner.invoice}`);
       // Past the next renewal date: while a subscription is "unpaid" Stripe leaves each new invoice as a draft, which
@@ -924,12 +958,15 @@ async function handleBillingLinkOpen(req: Request, body: any): Promise<Response>
       // when the owner opens the link. auto_advance=false: Stripe charges nothing by itself, the owner pays on the page.
       // A failure throws (503) before the link is used up. Never for past_due: Stripe finalizes and charges those itself.
       if (inv?.status === "draft" && owner.unpaid && inv?.customer === owner.customer) {
-        inv = await stripePostQuick(`invoices/${owner.invoice}/finalize`, { auto_advance: false }, `billing-link-finalize-${tok.n}`);
+        inv = await stripePostQuick(`invoices/${owner.invoice}/finalize`, { auto_advance: false },
+          `billing-link-finalize-${tok.n}-${Math.floor(Date.now() / 60_000)}`);   // per minute: Stripe replays a stored failure for the same key
+        finalized = true;
+        console.log(`billing_link_open: draft ${owner.invoice} finalized`);
       }
       if (inv?.status === "open" && inv?.customer === owner.customer && typeof inv?.hosted_invoice_url === "string"
           && /^https:\/\/invoice\.stripe\.com\//.test(inv.hosted_invoice_url)) url = inv.hosted_invoice_url;
     }
-    if (!(await auditBilling(tok.a, "billing_link_used", { n: tok.n }))) return json({ error: "unavailable" }, 503);
+    if (!(await auditBilling(tok.a, "billing_link_used", { n: tok.n, ...(finalized ? { finalized: owner.invoice } : {}) }))) return json({ error: "unavailable" }, 503);
     if (!url) {
       // No open invoice to show: the portal, opened on its "update payment method" flow only.
       const session = await stripePost("billing_portal/sessions", {
@@ -1081,6 +1118,11 @@ async function handleWebhook(req: Request) {
     console.log(`Skipping already-processed event: ${event.id}`);
     return ok();
   }
+  // Used where the account's state could not be read or saved: not recorded as processed, so Stripe sends it again.
+  const tryLater = (e: unknown) => {
+    console.error(`${event.type}: to be retried by Stripe:`, (e as Error).message);
+    return new Response("Try again later", { status: 500, headers: corsHeaders });
+  };
 
   if (event.type === "checkout.session.completed") {
     const s = event.data.object;
@@ -1138,9 +1180,29 @@ async function handleWebhook(req: Request) {
     const admin = sub.metadata?.adminId ? await getAdminById(sub.metadata.adminId) : await getAdminByCustomerId(sub.customer);
     // past_due = Stripe is still retrying the card: the account keeps its status AND its plan (an upgrade that was not
     // paid is not granted; Stripe sends this event again as "active" once it is). The last failed retry suspends the
-    // account, in invoice.payment_failed below.
-    if (admin && sub.status !== "past_due" && resolvedPlan && resolvedPlan !== "extra_seat" && resolvedPlan !== "scheduling_addon") {
-      const status = sub.status === "active" || sub.status === "trialing" ? "active" : "suspended";
+    // account, in invoice.payment_failed below. incomplete / incomplete_expired = a new purchase whose first payment
+    // never went through: nothing was bought, so nothing changes either.
+    const running = sub.status === "active" || sub.status === "trialing";
+    if (admin && (resolvedPlan === "extra_seat" || resolvedPlan === "scheduling_addon")) {
+      // A seat or an add-on has its own subscription: unpaid holds the account, settled again may reopen it.
+      const was = event.data.previous_attributes?.status;
+      try {
+        if (sub.status === "unpaid" && admin.status !== "suspended") {
+          // Asked again: a late delivery of an old event must not close an account that has paid since.
+          if (!(await nothingUnpaid(sub.customer))) await setAccountStatus(admin.id, "suspended");
+        }
+        else if (running && (was === "unpaid" || was === "past_due") && admin.status === "suspended" && await nothingUnpaid(sub.customer)) await setAccountStatus(admin.id, "active");
+      } catch (e) { return tryLater(e); }
+    } else if (admin && !["past_due", "incomplete", "incomplete_expired"].includes(sub.status) && resolvedPlan) {
+      let status = running ? "active" : "suspended";
+      if (running && admin.status === "suspended") {
+        try { if (!(await nothingUnpaid(sub.customer))) status = "suspended"; }
+        catch (e) { return tryLater(e); }
+      } else if (sub.status === "unpaid" && admin.status !== "suspended") {
+        // Same check as above, against a late delivery.
+        try { if (await nothingUnpaid(sub.customer)) status = admin.status ?? "active"; }
+        catch (e) { return tryLater(e); }
+      }
       const updateFields: Record<string, unknown> = {
         plan: resolvedPlan,
         status,
@@ -1150,7 +1212,8 @@ async function handleWebhook(req: Request) {
       if (resolvedPlan === "business") {
         updateFields.extra_seats = 0;
       }
-      await supabase.from("admins").update(updateFields).eq("id", admin.id);
+      const { error } = await supabase.from("admins").update(updateFields).eq("id", admin.id);
+      if (error) return tryLater(error);
       if (status === "active" && SCHEDULING_INCLUDED_PLANS.has(resolvedPlan)) {
         await endSchedulingAddonSafely(sub.customer, `plan change ${resolvedPlan}`);
       }
@@ -1161,6 +1224,12 @@ async function handleWebhook(req: Request) {
     const resolvedPlan = (priceId ? KNOWN_PRICE_TO_PLAN[priceId] : undefined) ?? sub.metadata?.plan;
     const admin = sub.metadata?.adminId ? await getAdminById(sub.metadata.adminId) : await getAdminByCustomerId(sub.customer);
     if (!admin) return ok();
+    // An unpaid seat or add-on that is cancelled no longer holds the account. First, because a retry must not take
+    // a second seat away.
+    if ((resolvedPlan === "scheduling_addon" || resolvedPlan === "extra_seat") && admin.status === "suspended") {
+      try { if (await nothingUnpaid(sub.customer)) await setAccountStatus(admin.id, "active"); }
+      catch (e) { return tryLater(e); }
+    }
     if (resolvedPlan === "scheduling_addon") {
       await supabase.from("admins").update({
         scheduling_addon: false
@@ -1170,11 +1239,18 @@ async function handleWebhook(req: Request) {
         extra_seats: Math.max(0, (Number(admin.extra_seats) || 0) - 1)
       }).eq("id", admin.id);
     } else {
-      await supabase.from("admins").update({
+      // Free reopens the account, unless a seat or an add-on of it is still unpaid.
+      let status = "active";
+      if (admin.status === "suspended") {
+        try { if (!(await nothingUnpaid(sub.customer))) status = "suspended"; }
+        catch (e) { return tryLater(e); }
+      }
+      const { error } = await supabase.from("admins").update({
         plan: "free",
-        status: "active",
+        status,
         stripe_subscription_id: null
       }).eq("id", admin.id);
+      if (error) return tryLater(error);
     }
   } else if (event.type === "invoice.payment_failed") {
     const invoice = event.data.object;
@@ -1183,13 +1259,17 @@ async function handleWebhook(req: Request) {
     // Suspended only when Stripe has no further retry scheduled (Meissam's decision, 2026-12-31).
     const willRetry = Number(invoice.next_payment_attempt) > 0;
     if (admin && willRetry) {
-      account = admin.status !== "suspended" ? "open" : admin.plan === "free" ? "suspended_free" : "suspended";
+      account = admin.status !== "suspended" ? "open" : "suspended";
     } else if (admin) {
-      const { error } = await supabase.from("admins").update({
-        status: "suspended"
-      }).eq("id", admin.id);
-      if (error) console.error("payment_failed: suspension not saved:", error.message);
-      account = error ? "update_failed" : admin.plan === "free" ? "suspended_free" : "suspended";
+      let overdue: boolean;
+      try { overdue = await failedInvoiceIsOverdue(invoice); }
+      catch (e) { return tryLater(e); }
+      if (!overdue) account = admin.status === "suspended" ? "suspended" : "left";
+      else {
+        const { error } = await supabase.from("admins").update({ status: "suspended" }).eq("id", admin.id);
+        if (error) console.error("payment_failed: suspension not saved:", error.message);
+        account = error ? "update_failed" : "suspended";
+      }
     }
     // Never allowed to fail the webhook (see the note on notifyPayment below).
     try { await notifyPaymentFailed(invoice, admin?.id ?? null, account, event.id); }
@@ -1197,17 +1277,21 @@ async function handleWebhook(req: Request) {
   } else if (event.type === "invoice.payment_succeeded") {
     const invoice = event.data.object;
     const admin = await getAdminByCustomerId(invoice.customer);
-    if (admin && admin.plan !== "free") {
-      await supabase.from("admins").update({
-        status: "active"
-      }).eq("id", admin.id);
+    // Paying ONE invoice is not enough: an older one, or a seat's, leaves an unpaid plan unpaid, and Stripe never
+    // charges an unpaid subscription again by itself.
+    let stillHeld = false;
+    if (admin && admin.status === "suspended") {
+      try {
+        if (await nothingUnpaid(invoice.customer, invoice.id)) await setAccountStatus(admin.id, "active");
+        else stillHeld = true;
+      } catch (e) { return tryLater(e); }
     }
     // Every successful charge on any subscription for this customer — main plan or add-on,
     // first payment or renewal — gets a real-time email. Failures here must never fail the
     // webhook: Stripe retries a non-2xx response, and re-processing state changes on a retry
     // would be a correctness bug, not just a missed email.
     if (admin) {
-      try { await notifyPayment(invoice, admin.id); }
+      try { await notifyPayment(invoice, admin.id, stillHeld); }
       catch (e) { console.error("notifyPayment failed:", (e as Error).message); }
       // Referral program: this payment may be month one or month two of a referred account (a half of the
       // referrer's reward is earned), and the payer may hold referral credits that were waiting for them to be
@@ -1249,7 +1333,13 @@ serve(async (req)=>{
     "billing_link_open"
   ];
   const action = knownActions.includes(lastSegment) ? lastSegment : url.searchParams.get("action") ?? null;
-  if (action === "webhook") return handleWebhook(req);
+  if (action === "webhook") {
+    try { return await handleWebhook(req); }
+    catch (e) {   // not recorded as processed: Stripe sends the event again
+      console.error("webhook failed, to be retried by Stripe:", (e as Error).message);
+      return new Response("Try again later", { status: 500, headers: corsHeaders });
+    }
+  }
   try {
     const body = await req.json().catch(() => ({}));
     if (action === "checkout") return handleCheckout(body);

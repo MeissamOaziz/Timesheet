@@ -42,6 +42,7 @@ const tables = {
   audit_log: [],
 };
 const updates = [];
+let lookupError = null, applyUpdates = false;   // applyUpdates: the fake database really changes (the customer stories)
 let processedFails = false, updateFails = false, resendMode = 'ok';
 const field = (x, k) => { const m = /^(\w+)->>(\w+)$/.exec(k); return m ? (x[m[1]] ?? {})[m[2]] : x[k]; };
 const makeBuilder = (name) => {
@@ -57,9 +58,9 @@ const makeBuilder = (name) => {
     limit() { return b; },
     update(p) { op = 'update'; patch = p; return b; }, upsert(r) { if (name === 'processed_webhook_events' && !processedFails) (tables[name] = tables[name] || []).push(r); return b; },
     insert(r) { op = 'insert'; row = r; return b; },
-    async maybeSingle() { const r = (tables[name] || []).filter(x => conds.every(([k, v]) => x[k] === v)); return { data: r[0] ?? null }; },
+    async maybeSingle() { if (name === 'admins' && lookupError) return { data: null, error: lookupError }; const r = (tables[name] || []).filter(x => conds.every(([k, v]) => x[k] === v)); return { data: r[0] ?? null }; },
     then(res, rej) {
-      if (op === 'update') { updates.push({ name, patch, conds }); return Promise.resolve({ data: null, error: updateFails ? { message: 'boom' } : null }).then(res, rej); }
+      if (op === 'update') { updates.push({ name, patch, conds }); if (applyUpdates && !updateFails) for (const x of (tables[name] || []).filter(x => preds.every(p => p(x)))) Object.assign(x, patch); return Promise.resolve({ data: null, error: updateFails ? { message: 'boom' } : null }).then(res, rej); }
       if (op === 'insert') { (tables[name] = tables[name] || []).push({ ...row, at: new Date().toISOString() }); return Promise.resolve({ data: null, error: null }).then(res, rej); }
       const rows = (tables[name] || []).filter(x => preds.every(p => p(x)));
       return Promise.resolve({ data: rows, count: rows.length, error: null }).then(res, rej);
@@ -376,8 +377,8 @@ ok('webhook without a signature is still refused (not by the session gate)', w.s
 
 console.log('\n── moving to Growth or Business ends a paid Scheduling add-on (2026-11-26) ──');
 let evN = 0;
-async function webhook(type, obj, id = 'evt_' + (++evN) + '_' + Date.now()) {
-  const payload = JSON.stringify({ id, type, created: Math.floor(Date.now() / 1000), data: { object: obj } });
+async function webhook(type, obj, id = 'evt_' + (++evN) + '_' + Date.now(), prevAttrs) {
+  const payload = JSON.stringify({ id, type, created: Math.floor(Date.now() / 1000), data: { object: obj, ...(prevAttrs ? { previous_attributes: prevAttrs } : {}) } });
   const t = Math.floor(Date.now() / 1000);
   const key = await webcrypto.subtle.importKey('raw', new TextEncoder().encode('whsec_x'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = Buffer.from(await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${payload}`))).toString('hex');
@@ -515,7 +516,7 @@ updateFails = true; fw = await failHook(lastTry()); updateFails = false;
 ok('suspension not saved: the email says so instead of claiming it', fw.status === 200 && fw.mail.length === 1 && fw.mail[0].html.includes('NOT changed') && !fw.mail[0].html.includes('The account is suspended'));
 { const o = tables.admins.find(x => x.id === 'pf1'); o.plan = 'free';
   fw = await failHook(lastTry()); o.plan = 'starter'; }
-ok('Free account with a paid add-on: the email does not promise that it reopens by itself', suspends(fw) && fw.mail[0].html.includes('reopen it by hand') && !fw.mail[0].html.includes('It reopens by itself'));
+ok('Free account with a paid add-on: suspended like any other (and it now reopens after payment, see below)', suspends(fw) && fw.mail[0].html.includes('It reopens by itself'));
 fw = await failHook(failedInv({ customer: 'cus_NOBODY', customer_email: 'x"<i>@example.test' }));
 ok('unknown Stripe customer: nothing changed, still one (escaped) email', fw.status === 200 && fw.updates.length === 0 && fw.mail.length === 1 && fw.mail[0].html.includes('No account found') && !fw.mail[0].html.includes('<i>'));
 fw = await failHook(failedInv({ lines: undefined, currency: undefined, amount_due: undefined, attempt_count: undefined, next_payment_attempt: undefined }));
@@ -524,11 +525,143 @@ const subEv = (status) => webhook('customer.subscription.updated', { id: 'sub_PF
 const adminPatch = (w) => w.updates.find(u => u.name === 'admins')?.patch;
 let sw = await subEv('past_due');
 ok('subscription past due (Stripe retrying): nothing changes, so an unpaid upgrade is not granted either', sw.status === 200 && sw.updates.length === 0);
-for (const [st, want] of [['active', 'active'], ['trialing', 'active'], ['unpaid', 'suspended'], ['canceled', 'suspended'], ['incomplete', 'suspended'], ['paused', 'suspended']]) {
-  sw = await subEv(st); ok(`subscription ${st}: account ${want}, as before`, adminPatch(sw)?.status === want);
+for (const [st, want] of [['active', 'active'], ['trialing', 'active'], ['unpaid', 'suspended'], ['canceled', 'suspended'], ['paused', 'suspended']]) {
+  stripeObjs = { 'subscriptions?customer=cus_PF1&status=all&limit=100': { data: [{ id: 'sub_PF1', status: st, latest_invoice: 'in_PF1' }] } };
+  sw = await subEv(st); stripeObjs = {}; ok(`subscription ${st}: account ${want}, as before`, adminPatch(sw)?.status === want);
 }
-sw = await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'y' }));
-ok('a retry that succeeds sets the account active', adminPatch(sw)?.status === 'active');
+
+// ── Suspend only for a subscription that is really overdue ──
+const PF = tables.admins.find(x => x.id === 'pf1'); PF.stripe_subscription_id = 'sub_PF1';
+const listPF = 'subscriptions?customer=cus_PF1&status=all&limit=100';
+const S = (id, status, latest_invoice, price = 'price_1TM5NRIhFqyQNAEWBIazJeAo') => ({ id, status, latest_invoice, items: { data: [{ price: { id: price } }] } });
+const ofSub = (id) => ({ parent: { subscription_details: { subscription: id } } });
+const hold = async (fn, subs, extra = {}) => { PF.status = 'suspended'; stripeObjs = { [listPF]: subs && { data: subs }, ...extra }; mailCalls.length = 0; const w = await fn(); PF.status = 'active'; stripeObjs = {}; return { ...w, mail: [...mailCalls] }; };
+for (const st of ['past_due', 'unpaid']) {
+  stripeObjs = { 'subscriptions/sub_PF1': S('sub_PF1', st, 'in_PF1') };
+  fw = await failHook(lastTry(ofSub('sub_PF1'))); ok(`last retry fails, subscription ${st}: suspended`, suspends(fw));
+}
+for (const st of ['active', 'trialing', 'canceled', 'incomplete', 'incomplete_expired']) {
+  stripeObjs = { 'subscriptions/sub_PF1': S('sub_PF1', st, 'in_PF1') };
+  fw = await failHook(lastTry(ofSub('sub_PF1')));
+  ok(`a failure that arrives late or for something not owed (subscription ${st}): NOT suspended, and the email says so`, fw.status === 200 && fw.updates.length === 0 && fw.mail[0].html.includes('Not changed'));
+}
+stripeObjs = {};
+fw = await failHook(lastTry({ ...ofSub('sub_SEAT'), billing_reason: 'subscription_create' }));
+ok('a declined first payment of a new seat or add-on: a paying account is not suspended', fw.status === 200 && fw.updates.length === 0 && fw.mail.length === 1);
+stripeObjs = { 'subscriptions/sub_PF1': null };
+fw = await failHook(lastTry(ofSub('sub_PF1')), 'evt_pf_down');
+ok('Stripe not answering: 500, nothing changed, no email, not recorded, so Stripe sends it again', fw.status === 500 && fw.updates.length === 0 && fw.mail.length === 0 && !tables.processed_webhook_events.some(x => x.id === 'evt_pf_down'));
+stripeObjs = { 'subscriptions/sub_PF1': S('sub_PF1', 'unpaid', 'in_PF1') };
+fw = await failHook(lastTry(ofSub('sub_PF1')), 'evt_pf_down');
+ok('...and the second delivery does the work', fw.status === 200 && suspends(fw) && fw.mail.length === 1);
+stripeObjs = {};
+for (const st of ['incomplete', 'incomplete_expired']) { sw = await subEv(st); ok(`subscription ${st} (a purchase that never went through): nothing changes`, sw.status === 200 && sw.updates.length === 0); }
+
+// ── Reopen only when nothing is left unpaid ──
+const payEv = (id, evt) => () => webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id }), evt);
+const opened = (w) => adminPatch(w)?.status === 'active';
+sw = await hold(payEv('in_OLD'), [S('sub_PF1', 'active', 'in_OLD')]);
+ok('the overdue invoice is paid: the account reopens', sw.status === 200 && opened(sw));
+sw = await hold(payEv('in_NEW'), [S('sub_PF1', 'unpaid', 'in_NEW')]);
+ok('...also when Stripe still lists the subscription as unpaid but its newest invoice is the paid one', opened(sw));
+sw = await hold(payEv('in_OLD'), [S('sub_PF1', 'unpaid', 'in_NEW')]);
+ok('an OLDER invoice is paid, the plan stays unpaid: NOT reopened', sw.status === 200 && sw.updates.length === 0);
+ok('...and the owner email says that it is still suspended', sw.mail.length === 1 && sw.mail[0].html.includes('still suspended') && sw.mail[0].html.includes('Payment received'));
+sw = await hold(payEv('in_SEAT'), [S('sub_SEAT', 'active', 'in_SEAT', SEAT), S('sub_PF1', 'unpaid', 'in_NEW')]);
+ok('a seat invoice is paid while the plan is unpaid: NOT reopened', sw.updates.length === 0);
+sw = await hold(payEv('in_ZERO'), [S('sub_PF1', 'unpaid', { id: 'in_NEW' })]);
+ok('...the same when Stripe expands the newest invoice', sw.updates.length === 0);
+sw = await hold(payEv('in_OLD'), [S('sub_GONE', 'canceled', 'in_X'), S('sub_PF1', 'active', 'in_OLD')]);
+ok('an old cancelled subscription does not keep a paid account closed', opened(sw));
+PF.plan = 'free'; sw = await hold(payEv('in_AD'), [S('sub_AD', 'active', 'in_AD', ADDON)]); PF.plan = 'starter';
+ok('Free account with a paid add-on: reopens once paid', opened(sw));
+sw = await hold(payEv('in_OLD', 'evt_ps_down'), null);
+ok('Stripe not answering: 500, not reopened, no email, not recorded', sw.status === 500 && sw.updates.length === 0 && sw.mail.length === 0 && !tables.processed_webhook_events.some(x => x.id === 'evt_ps_down'));
+sw = await hold(payEv('in_OLD', 'evt_ps_down'), [S('sub_PF1', 'active', 'in_OLD')]);
+ok('...and the second delivery reopens it, one email', opened(sw) && sw.mail.length === 1);
+updateFails = true; sw = await hold(payEv('in_OLD', 'evt_ps_db'), [S('sub_PF1', 'active', 'in_OLD')]); updateFails = false;
+ok('reopening not saved: 500, so Stripe sends it again', sw.status === 500 && sw.mail.length === 0 && !tables.processed_webhook_events.some(x => x.id === 'evt_ps_db'));
+sw = await payEv('in_OK')();
+ok('an ordinary renewal of an open account: no account change, no extra subscription list', sw.status === 200 && !adminPatch(sw) && !sw.stripe.some(c => c.path.startsWith('subscriptions?')));
+sw = await hold(() => subEv('active'), [S('sub_PF1', 'active', 'in_NEW')]);
+ok('subscription active again: the account reopens', opened(sw));
+sw = await hold(() => subEv('active'), [S('sub_PF1', 'active', 'in_NEW'), S('sub_SEAT', 'unpaid', 'in_SEAT', SEAT)]);
+ok('plan active but a seat still unpaid: plan saved, account stays on hold', adminPatch(sw)?.status === 'suspended' && adminPatch(sw)?.plan);
+sw = await hold(() => subEv('active'), null);
+ok('...Stripe not answering: 500, nothing changed', sw.status === 500 && sw.updates.length === 0);
+const seatEv = (type, status, was) => () => webhook(type, { id: 'sub_SEAT', customer: 'cus_PF1', status, metadata: { adminId: 'pf1', plan: 'extra_seat' }, items: { data: [{ price: { id: SEAT } }] } }, undefined, was && { status: was });
+stripeObjs = { [listPF]: { data: [S('sub_SEAT', 'unpaid', 'in_SEAT', SEAT)] } };
+sw = await seatEv('customer.subscription.updated', 'unpaid', 'past_due')(); stripeObjs = {};
+ok('a seat becomes unpaid: the account is put on hold, its plan untouched', JSON.stringify(adminPatch(sw)) === '{"status":"suspended"}');
+sw = await hold(seatEv('customer.subscription.updated', 'active', 'unpaid'), [S('sub_SEAT', 'active', 'in_SEAT', SEAT), S('sub_PF1', 'active', 'in_NEW')]);
+ok('the seat is paid again and nothing else is unpaid: reopens', opened(sw));
+sw = await hold(seatEv('customer.subscription.updated', 'active', 'unpaid'), [S('sub_SEAT', 'active', 'in_SEAT', SEAT), S('sub_PF1', 'unpaid', 'in_NEW')]);
+ok('the seat is paid again but the plan is unpaid: stays on hold', sw.updates.length === 0);
+sw = await hold(seatEv('customer.subscription.updated', 'active'), [S('sub_SEAT', 'active', 'in_SEAT', SEAT)]);
+ok('a seat change that is not about payment never lifts a hold', sw.updates.length === 0 && sw.stripe.length === 0);
+sw = await hold(seatEv('customer.subscription.deleted', 'canceled'), [S('sub_SEAT', 'canceled', 'in_SEAT', SEAT), S('sub_PF1', 'active', 'in_NEW')]);
+ok('the unpaid seat is cancelled: reopens, one seat fewer', opened(sw) && sw.updates.filter(u => 'extra_seats' in u.patch).length === 1);
+sw = await hold(seatEv('customer.subscription.deleted', 'canceled'), null);
+ok('...Stripe not answering: 500, no seat taken away twice', sw.status === 500 && sw.updates.length === 0);
+
+// ── Late deliveries, a failing database, a cancelled plan ──
+stripeObjs = { [listPF]: { data: [S('sub_PF1', 'active', 'in_NEW')] } };
+sw = await subEv('unpaid'); ok('an old "unpaid" event delivered after the payment: the account stays open', adminPatch(sw)?.status === 'active');
+sw = await seatEv('customer.subscription.updated', 'unpaid', 'past_due')(); ok('...the same for a seat', sw.updates.length === 0);
+stripeObjs = { [listPF]: null };
+sw = await subEv('unpaid'); ok('...Stripe not answering: 500, nothing changed', sw.status === 500 && sw.updates.length === 0);
+stripeObjs = {};
+for (const [type, obj] of [['invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949 })], ['invoice.payment_failed', lastTry()],
+  ['customer.subscription.updated', { id: 'sub_PF1', customer: 'cus_PF1', status: 'active', metadata: { adminId: 'pf1' }, items: { data: [] } }], ['customer.subscription.deleted', { id: 'sub_PF1', customer: 'cus_PF1', status: 'canceled', items: { data: [] } }]]) {
+  lookupError = { code: '08006', message: 'secret detail' }; mailCalls.length = 0; const evt = 'evt_db_' + type; sw = await webhook(type, obj, evt); lookupError = null;
+  ok(`database down during ${type}: 500, no change, no email, not recorded`, sw.status === 500 && sw.updates.length === 0 && mailCalls.length === 0 && !tables.processed_webhook_events.some(x => x.id === evt));
+}
+for (const [code, what] of [['PGRST116', 'several accounts for one customer'], ['22P02', 'an account id that is not one']]) {
+  lookupError = { code, message: 'x' }; sw = await payEv('in_OK')(); lookupError = null;
+  ok(`${what}: answered 200 as before, not retried for days`, sw.status === 200 && !adminPatch(sw));
+}
+lookupError = { code: '08006', message: 'x' }; sw = await webhook('checkout.session.completed', { customer: 'cus_PF1', metadata: { adminId: 'pf1', plan: 'extra_seat' } }, 'evt_db_seat'); lookupError = null;
+ok('database down while a new seat is granted: 500, no seat yet', sw.status === 500 && sw.updates.length === 0);
+sw = await webhook('checkout.session.completed', { customer: 'cus_PF1', metadata: { adminId: 'pf1', plan: 'extra_seat' } }, 'evt_db_seat');
+ok('...and the second delivery grants exactly one', sw.updates.length === 1 && sw.updates[0].patch.extra_seats === 1);
+const planGone = () => webhook('customer.subscription.deleted', { id: 'sub_PF1', customer: 'cus_PF1', status: 'canceled', metadata: { adminId: 'pf1' }, items: { data: [{ price: { id: 'price_1TM5NRIhFqyQNAEWBIazJeAo' } }] } });
+sw = await hold(planGone, [S('sub_PF1', 'canceled', 'in_NEW')]); ok('the unpaid plan is cancelled, nothing else owed: Free and open', adminPatch(sw)?.plan === 'free' && opened(sw));
+sw = await hold(planGone, [S('sub_PF1', 'canceled', 'in_NEW'), S('sub_AD', 'unpaid', 'in_AD', ADDON)]); ok('the plan is cancelled but the add-on is unpaid: Free, still on hold', adminPatch(sw)?.plan === 'free' && adminPatch(sw)?.status === 'suspended');
+updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan change not saved: 500, so Stripe sends it again', sw.status === 500);
+
+// ── Whole customer stories: the fake database really changes, Stripe's list follows ──
+{
+  applyUpdates = true;
+  const seen = []; const step = async (type, obj, subs, prev) => { stripeObjs = { [listPF]: { data: subs }, ...Object.fromEntries(subs.map(x => ['subscriptions/' + x.id, x])) }; const w = await webhook(type, obj, undefined, prev); stripeObjs = {}; seen.push(PF.status === 'active' ? 'O' : 'H'); if (w.status !== 200) seen.push('!' + w.status); };
+  const plan = (st, inv) => S('sub_PF1', st, inv), seat = (st, inv) => S('sub_SEAT', st, inv, SEAT);
+  const upd = (s, was) => ['customer.subscription.updated', { ...s, customer: 'cus_PF1', metadata: { adminId: 'pf1', ...(s.id === 'sub_SEAT' ? { plan: 'extra_seat' } : {}) } }, was];
+  const failP = (n, more) => failedInv({ id: 'in_1', attempt_count: n, ...ofSub('sub_PF1'), ...(more ? {} : { next_payment_attempt: null }) });
+  const paidI = (id) => failedInv({ id, status: 'paid', amount_paid: 1949 });
+  const story = async (name, want, steps) => { seen.length = 0; PF.status = 'active'; PF.plan = 'starter'; for (const [t, o, subs, was] of steps) await step(t, o, subs, was && { status: was }); ok(`${name}: ${want}`, seen.join('') === want, seen.join('') === want ? '' : 'got ' + seen.join('')); };
+  const U = (s, was, subs) => { const [t, o, w] = upd(s, was); return [t, o, subs, w]; };
+  const F = (n, more, subs) => ['invoice.payment_failed', failP(n, more), subs], P = (id, subs) => ['invoice.payment_succeeded', paidI(id), subs];
+  const pd = [plan('past_due', 'in_1')], un = [plan('unpaid', 'in_1')], un2 = [plan('unpaid', 'in_2')], good = (i) => [plan('active', i)];
+  await story('O=open H=on hold. Card fails, a retry works', 'OOOO', [F(1, true, pd), U(pd[0], 'active', pd), P('in_1', good('in_1')), U(good('in_1')[0], 'past_due', good('in_1'))]);
+  await story('all retries fail, the customer pays', 'OHHOO', [F(1, true, pd), F(2, false, pd), U(un[0], 'past_due', un), P('in_1', good('in_1')), U(good('in_1')[0], 'unpaid', good('in_1'))]);
+  await story('...the same with the last two events swapped', 'HHOO', [U(un[0], 'past_due', un), F(2, false, un), U(good('in_1')[0], 'unpaid', good('in_1')), P('in_1', good('in_1'))]);
+  await story('pays the old invoice after a renewal date, then the newest', 'HHHOO', [F(2, false, pd), U(un[0], 'past_due', un), P('in_1', un2), P('in_2', good('in_2')), U(good('in_2')[0], 'unpaid', good('in_2'))]);
+  await story('plan and seat unpaid: pays the seat, then the plan', 'HHHO', [U(un[0], 'past_due', [...un, seat('unpaid', 'in_S')]), P('in_S', [...un, seat('active', 'in_S')]), U(seat('active', 'in_S'), 'unpaid', [...un, seat('active', 'in_S')]), P('in_1', [...good('in_1'), seat('active', 'in_S')])]);
+  await story('pays, then the old failure and the old "unpaid" arrive late', 'HOOO', [F(2, false, un), P('in_1', good('in_1')), F(2, false, good('in_1')), U(un[0], 'past_due', good('in_1'))]);
+  await story('a good customer whose new seat is declined', 'OO', [['invoice.payment_failed', failedInv({ id: 'in_S', ...ofSub('sub_SEAT'), billing_reason: 'subscription_create', next_payment_attempt: null }), [...good('in_1'), seat('incomplete', 'in_S')]], U(seat('incomplete_expired', 'in_S'), 'incomplete', [...good('in_1'), seat('incomplete_expired', 'in_S')])]);
+  applyUpdates = false; PF.status = 'active'; PF.plan = 'starter'; PF.stripe_subscription_id = 'sub_PF1';
+}
+
+// ── The billing link shows the invoice that matters ──
+{
+  const id = 'aaaaaaaa-0000-4000-8000-000000000006', o = tables.admins.find(x => x.id === id); o.stripe_subscription_id = 'sub_plan';
+  const inv = (n) => ({ id: 'in_' + n, status: 'open', customer: 'cus_NOINV', hosted_invoice_url: 'https://invoice.stripe.com/i/acct_x/' + n });
+  const open = async (subs) => { stripeObjs = { [subsPath]: { data: subs }, ...Object.fromEntries(['PLAN', 'SEAT', 'INC'].map(n => ['invoices/in_' + n, inv(n)])) }; const x = await call('billing_link_open', { token: await mint(id) }, ip()); stripeObjs = {}; return x.json?.url?.split('/').pop(); };
+  ok('plan and seat unpaid, the seat listed first: the plan invoice', await open([S('sub_seat', 'unpaid', 'in_SEAT'), S('sub_plan', 'unpaid', 'in_PLAN')]) === 'PLAN');
+  ok('an unfinished purchase listed first: still the unpaid plan', await open([S('sub_inc', 'incomplete', 'in_INC'), S('sub_plan', 'unpaid', 'in_PLAN')]) === 'PLAN');
+  ok('plan being retried, seat unpaid: the seat, which is what holds the account', await open([S('sub_plan', 'past_due', 'in_PLAN'), S('sub_seat', 'unpaid', 'in_SEAT')]) === 'SEAT');
+  ok('only the seat is unpaid: the seat invoice', await open([S('sub_plan', 'active', 'in_PLAN'), S('sub_seat', 'unpaid', 'in_SEAT')]) === 'SEAT');
+}
+ok('a finalized draft leaves a trace in the audit log', tables.audit_log.some(x => x.event === 'billing_link_used' && x.detail?.finalized === 'in_DRAFT1'));
 mailCalls.length = 0;
 await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'x' }));
 ok('the "Payment received" email now names the plan too, and is otherwise as before', mailCalls.length === 1 && mailCalls[0].html.includes('Starter ($19.49/mo)') && mailCalls[0].html.includes('Payment received') && !/Next retry|Payment failed/.test(mailCalls[0].html) && !mailCalls[0].idem);
