@@ -297,6 +297,92 @@ console.log('\n── homepage header and menu, 320 px and up ─────');
   await ph.close();
 }
 
+// Plan cards and comparison table hold the same facts in two places (index.html and tools/seo-pages/build.mjs).
+// Every number must equal PLANS, and every line of a card must be a row of the table on the pricing page.
+{
+  console.log('\n── plan cards and comparison table ───────────────');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const pg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const e4 = []; pg.on('pageerror', e => e4.push(e.message));
+  await pg.goto(`${base}/index.html`, { waitUntil: 'networkidle' });
+  const fin = n => (Number.isFinite(n) ? n : null);
+  const plans = (await pg.evaluate(() => ['free', 'starter', 'growth', 'business'].map(k => ({ k, price: PLANS[k].price, co: PLANS[k].maxCompanies,
+    sites: Number.isFinite(PLANS[k].maxSites) ? PLANS[k].maxSites : -1, emp: Number.isFinite(PLANS[k].maxEmployees) ? PLANS[k].maxEmployees : -1, adm: PLANS[k].maxCoAdmins }))))
+    .map(p => ({ ...p, sites: p.sites < 0 ? null : fin(p.sites), emp: p.emp < 0 ? null : fin(p.emp) }));
+  const norm = s => s.replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+  const tableOf = async path => {
+    const t = await browser.newPage(); await t.goto(base + path, { waitUntil: 'domcontentloaded' });
+    const r = await t.evaluate(() => ({ anchor: !!document.querySelector('h2#compare'),
+      head: [...document.querySelectorAll('.ct thead th')].slice(1).map(th => ({ name: th.childNodes[0].textContent.trim(), price: th.querySelector('small').textContent.trim() })),
+      rows: [...document.querySelectorAll('.ct tbody tr:not(.g)')].map(tr => ({ label: tr.querySelector('th').textContent.trim(),
+        cells: [...tr.querySelectorAll('td')].map(td => (td.querySelector('svg') ? 'yes' : td.querySelector('.no') ? 'no' : td.textContent.trim())) })) }));
+    await t.close(); return r;
+  };
+  const LANG = {
+    en: { path: '/en/pricing/index.html', link: '/en/pricing/#compare', unlimited: /unlimited/i, included: /^Included$/, export: 'Report export', sched: 'Employee scheduling', seat: 'Extra employee or admin', seatAmt: '4.90', addonAmt: '14.95' },
+    fr: { path: '/fr/tarifs/index.html', link: '/fr/tarifs/#compare', unlimited: /illimités/i, included: /^Incluse$/, export: 'Export des rapports', sched: 'Planification des horaires', seat: 'Employé ou admin supplémentaire', seatAmt: '4,90', addonAmt: '14,95' },
+  };
+  const shape = {};
+  for (const lang of ['en', 'fr']) {
+    const L = LANG[lang];
+    await pg.evaluate(l => setLang(l), lang); await pg.waitForTimeout(150);
+    const cards = await pg.evaluate(() => [...document.querySelectorAll('#landingPricing .price-card')].map(c => ({
+      plan: c.querySelector('.price-name').getAttribute('data-i18n').replace('plan.', ''),
+      amount: c.querySelector('.price-amount').firstChild.textContent.trim(),
+      limits: c.querySelector('.price-sub').innerText.trim(),
+      lines: [...c.querySelectorAll('.price-features li')].map(li => li.innerText.trim()),
+      dim: c.querySelectorAll('.price-features li.dim').length })));
+    ok(`${lang}: four cards, in plan order`, cards.map(c => c.plan).join() === plans.map(p => p.k).join(), cards.map(c => c.plan).join());
+    const badAmount = cards.filter((c, i) => c.amount !== '$' + plans[i].price).map(c => c.plan + ' ' + c.amount);
+    ok(`${lang}: each card shows the price the app charges`, badAmount.length === 0, badAmount.join(' | '));
+    const badLimits = cards.filter((c, i) => { const p = plans[i];
+      const want = [p.co, p.sites, p.emp, ...(p.k === 'free' ? [] : [p.adm])].filter(n => n !== null);
+      return (c.limits.match(/\d+/g) || []).map(Number).join() !== want.join() || ((p.sites === null) !== L.unlimited.test(c.limits)); }).map(c => c.plan + ': ' + c.limits);
+    ok(`${lang}: each card's limits line equals the app's plan limits`, badLimits.length === 0, badLimits.join(' | '));
+    ok(`${lang}: a card lists only what the plan has (no greyed lines)`, cards.every(c => c.dim === 0 && c.lines.length >= 2));
+    const note = await pg.evaluate(() => (document.querySelector('#landingPricing .plan-note') || {}).innerText || '');
+    ok(`${lang}: the note under the cards gives the extra seat and the scheduling add-on prices`, note.includes(L.seatAmt) && note.includes(L.addonAmt), note.replace(/\s+/g, ' ').slice(-150));
+    const link = await pg.evaluate(() => [...document.querySelectorAll('#landingPricing .plan-compare')].filter(a => a.offsetParent !== null).map(a => a.getAttribute('href')));
+    ok(`${lang}: one "compare the plans" link, to this language's pricing page`, link.length === 1 && link[0] === L.link, link.join(' '));
+
+    const tb = await tableOf(L.path);
+    ok(`${lang}: the pricing page has the comparison table, with its anchor and four plan columns`, tb.anchor && tb.head.length === 4 && tb.rows.length >= 20, tb.rows.length + ' rows');
+    const num = s => parseFloat(s.replace(',', '.').replace(/[^\d.]/g, ''));
+    ok(`${lang}: the table's prices equal the app's`, tb.head.every((h, i) => num(h.price) === plans[i].price), tb.head.map(h => h.price).join(' | '));
+    const lim = (row, key) => tb.rows[row].cells.every((c, i) => (plans[i][key] === null ? L.unlimited.test(c) : c === String(plans[i][key])));
+    ok(`${lang}: the table's companies, sites, employees and admins equal the app's`, lim(0, 'co') && lim(1, 'sites') && lim(2, 'emp') && lim(3, 'adm'), tb.rows.slice(0, 4).map(r => r.cells.join('/')).join(' | '));
+    const seat = tb.rows.find(r => r.label === L.seat), sched = tb.rows.find(r => r.label === L.sched), exp = tb.rows.find(r => r.label === L.export);
+    ok(`${lang}: extra seat and scheduling rows carry the prices`, !!seat && seat.cells[0] === 'no' && seat.cells.slice(1).every(c => c.includes(L.seatAmt))
+      && !!sched && sched.cells[0] === 'no' && sched.cells[1].includes(L.addonAmt) && L.included.test(sched.cells[2]) && L.included.test(sched.cells[3]), JSON.stringify([seat, sched]));
+    ok(`${lang}: once a plan has a feature, every larger plan has it`, tb.rows.every(r => r.cells.every((c, i) => c !== 'no' || r.cells.slice(0, i).every(x => x === 'no'))));
+    // Every card line is a table row, and the table gives it to that plan first.
+    const lost = [];
+    cards.forEach((c, i) => c.lines.forEach(line => {
+      if (/PDF/.test(line)) { if (!exp || !/PDF/.test(exp.cells[i]) || (i > 0) !== /Excel/.test(exp.cells[i])) lost.push(line); return; }
+      if (norm(line).startsWith(L.sched)) { if (!sched || !L.included.test(sched.cells[i])) lost.push(line); return; }
+      const row = tb.rows.find(r => norm(r.label) === norm(line));
+      if (!row || row.cells.findIndex(x => x !== 'no') !== i) lost.push(line);
+    }));
+    ok(`${lang}: every line of the cards is a row of the table, starting at the same plan`, lost.length === 0, lost.join(' | '));
+    shape[lang] = tb.rows.map(r => r.cells.map(c => (c === 'yes' || c === 'no' ? c : 'text')).join());
+  }
+  ok('the English and French tables have the same rows and the same answers', shape.en.length === shape.fr.length && shape.en.every((r, i) => r === shape.fr[i]));
+  await pg.evaluate(() => setLang('en'));
+
+  // The cards line up: same top for the four buttons on a wide screen, one column on a phone, table scrolls inside its box.
+  await pg.setViewportSize({ width: 1440, height: 900 }); await pg.waitForTimeout(200);
+  const tops = await pg.evaluate(() => [...document.querySelectorAll('#landingPricing .price-cta')].map(b => Math.round(b.getBoundingClientRect().top)));
+  ok('wide screen: the four plan buttons sit on one line', tops.length === 4 && tops.every(y => Math.abs(y - tops[0]) <= 1), tops.join(' '));
+  ok('plan cards: no page errors', e4.length === 0, e4.join(' / '));
+  await pg.close();
+  const ph = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  await ph.goto(`${base}/fr/tarifs/index.html`, { waitUntil: 'domcontentloaded' });
+  const sc = await ph.evaluate(() => { const w = document.querySelector('.ct-wrap'); const before = document.querySelector('.ct tbody th[scope=row]').getBoundingClientRect().left; w.scrollLeft = 200;
+    return { page: document.documentElement.scrollWidth <= innerWidth + 1, scrolls: w.scrollWidth > w.clientWidth + 1 && w.scrollLeft > 0, stuck: Math.abs(document.querySelector('.ct tbody th[scope=row]').getBoundingClientRect().left - before) <= 1 }; });
+  ok('phone: the table scrolls inside its box, the feature names stay in place, the page does not scroll sideways', sc.page && sc.scrolls && sc.stuck, JSON.stringify(sc));
+  await ph.close();
+}
+
 ok('no page errors', errs.length===0, errs.join(' / '));
 await page.close();
 await browser.close(); server.close();

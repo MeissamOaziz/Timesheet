@@ -1769,6 +1769,47 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
   .landing .land-nav .lang-btn{padding:0 6px;}
 }
 @media (prefers-reduced-motion:reduce){.landing .land-hero button,.lf-cta button{transition:none;}}
+
+/* ── Plan cards: short cards, one row per part so the four cards line up (website look, step 2) ── */
+.landing #landingPricing{max-width:1208px;}
+.landing .pricing-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:16px;row-gap:0;}
+.landing .price-card{display:grid;grid-template-rows:subgrid;grid-row:span 6;row-gap:0;align-content:start;margin-bottom:16px;
+  border:1px solid var(--border);border-radius:16px;padding:26px 24px;background:var(--surface);min-width:0;}
+.landing .price-card.popular{border:2px solid var(--accent);padding:25px 23px;background:var(--surface);box-shadow:var(--shadow-lg);}
+.landing .popular-badge{top:-13px;left:22px;transform:none;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 12px;}
+.landing .price-name{font-family:var(--disp);font-stretch:106%;font-weight:700;font-size:20px;letter-spacing:-.01em;text-transform:none;color:var(--text);margin:0;}
+.landing .price-amount{font-family:var(--disp);font-stretch:106%;font-weight:700;font-size:44px;letter-spacing:-.03em;line-height:1;margin:14px 0 0;
+  display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+.landing .price-amount span{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-stretch:100%;font-size:14px;font-weight:500;color:var(--text3);letter-spacing:0;}
+.landing .price-sub{font-size:14.5px;color:var(--text2);margin:12px 0 20px;min-height:0;line-height:1.45;}
+.landing .price-cta{align-self:start;padding:11px;border-radius:10px;font-size:14.5px;border:1px solid transparent;}
+.landing .price-cta.ghost{background:var(--surface);border:1px solid var(--border2);color:var(--text);}
+.landing .price-cta.ghost:hover{border-color:var(--accent);color:var(--accent);}
+.landing .price-inc{font-size:13px;font-weight:600;color:var(--text3);margin:22px 0 10px;}
+.landing .price-features{margin:0;display:grid;gap:9px;align-self:start;align-content:start;}
+.landing .price-features li{font-size:14.5px;line-height:1.4;color:var(--text);padding:0;border:0;gap:9px;}
+.landing .price-features li::before{content:'';width:16px;height:16px;margin-top:2px;background:var(--green);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;}
+.landing .plan-note{display:flex;justify-content:space-between;align-items:flex-start;gap:28px;margin:10px 0 0;font-size:14.5px;line-height:1.55;color:var(--text2);text-align:left;}
+.landing .plan-note p{margin:0 0 4px;max-width:86ch;}
+.landing .plan-compare{color:var(--accent);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:2px 0;}
+.landing .plan-compare:hover{text-decoration:underline;}
+.landing .plan-compare .ic{width:15px;height:15px;}
+@supports not (grid-template-rows:subgrid){
+  .landing .price-card{display:flex;flex-direction:column;}
+  .landing .price-sub{min-height:63px;}
+}
+@media (max-width:1100px){
+  .landing .pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:640px){
+  .landing .pricing-grid{grid-template-columns:minmax(0,1fr);}
+  .landing .price-card{padding:24px 20px;}
+  .landing .price-card.popular{padding:23px 19px;}
+  .landing .price-sub{min-height:0;}
+  .landing .plan-note{flex-direction:column;gap:12px;}
+}
 </style>
 <script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 <body class="nav-sidebar">
@@ -2167,102 +2208,80 @@ html:not([lang="fr"]) .lf-lang [data-l="en"],html[lang="fr"] .lf-lang [data-l="f
     <h2 data-i18n="land.priceTitle">Simple, transparent pricing</h2>
     <p class="sub" style="text-align:center;color:var(--text2);margin-bottom:50px;font-size:16px" data-i18n="land.priceSub">Start free. Upgrade as you grow. No hidden fees.</p>
     <div class="pricing-grid">
+      <!-- Each card lists only what the plan adds over the one before it. The full list is the comparison table
+           on /en/pricing/ and /fr/tarifs/ (tools/seo-pages/build.mjs). Prices and limits must equal PLANS. -->
       <!-- FREE -->
       <div class="price-card">
         <div class="price-name" data-i18n="plan.free">Free</div>
         <div class="price-amount">$0<span>/mo</span></div>
-        <div class="price-sub" data-i18n="land.freeSub">Perfect for trying it out</div>
-        <ul class="price-features">
-          <li data-i18n="land.f.free1">1 company</li>
-          <li data-i18n="land.f.free2">1 site · PIN clock-in on your own tablet</li>
-          <li data-i18n="land.f.free3">Up to 10 employees</li>
-          <li data-i18n="land.f.free4">Basic reports (PDF only)</li>
-          <li data-i18n="land.f.free5">Dashboard &amp; activity log</li>
-          <li class="dim" data-i18n="land.f.free6">Automated email reports</li>
-          <li class="dim" data-i18n="land.f.free9">Excel &amp; CSV export</li>
-          <li class="dim" data-i18n="land.f.free7">Overtime tracking</li>
-          <li class="dim" data-i18n="land.f.free12">Add, edit &amp; delete punches</li>
-          <li class="dim" data-i18n="land.f.free13">Evening hours report</li>
-          <li class="dim" data-i18n="land.f.free14">Geofencing</li>
-          <li class="dim" data-i18n="land.f.free17">Two-step sign-in</li>
-          <li class="dim" data-i18n="land.f.free15">Employee portal &amp; remote clock-in</li>
-          <li class="dim" data-i18n="land.f.free16">Time-off requests</li>
-          <li class="dim" data-i18n="land.f.free10">Lunch break tracking (Growth+)</li>
-          <li class="dim" data-i18n="land.f.free11">Visitor check-in (Growth+)</li>
-          <li class="dim" data-i18n="land.f.free18">Fixed paid time per shift (Growth+)</li>
-          <li class="dim" data-i18n="land.f.free19">Employees who work at more than one site (Growth+)</li>
-        </ul>
+        <div class="price-sub" data-i18n="land.limFree">1 company, 1 site and up to 10 employees. Perfect for trying it out.</div>
         <button class="price-cta ghost" onclick="hideLanding();navigate('register')" data-i18n="land.getStartedFree">Get started free</button>
+        <div class="price-inc" data-i18n="land.incFree">Included</div>
+        <ul class="price-features">
+          <li data-i18n="land.f.freePin">PIN clock-in on your own tablet</li>
+          <li data-i18n="land.f.free5">Dashboard &amp; activity log</li>
+          <li data-i18n="land.f.free4">Basic reports (PDF only)</li>
+        </ul>
       </div>
       <!-- STARTER -->
       <div class="price-card popular">
         <div class="popular-badge" data-i18n="land.mostPopular">Most Popular</div>
         <div class="price-name" data-i18n="plan.starter">Starter</div>
         <div class="price-amount">$19.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n-html="land.starterSub">1 company · 2 sites · 25 employees · 2 admins<br>+$4.90/mo per extra employee or admin</div>
+        <div class="price-sub" data-i18n="land.limStarter">1 company, 2 sites, 25 employees and 2 admins.</div>
+        <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
+        <div class="price-inc" data-i18n="land.incStarter">Everything in Free, plus</div>
         <ul class="price-features">
-          <li data-i18n="land.f.start1">1 company, 2 sites, 2 admins</li>
-          <li data-i18n="land.f.start2">Up to 25 employees</li>
-          <li data-i18n="land.f.start3">All Free features</li>
-          <li data-i18n="land.f.start4">Automated period email reports</li>
-          <li data-i18n="land.f.start5">Overtime tracking</li>
-          <li data-i18n="land.f.start6">Excel, CSV &amp; PDF export</li>
-          <li data-i18n="land.f.start11">Add, edit &amp; delete punches</li>
-          <li data-i18n="land.f.start12">Evening hours report</li>
+          <li data-i18n="land.f.start14">Employee portal &amp; remote clock-in</li>
           <li data-i18n="land.f.start13">Geofencing</li>
           <li data-i18n="land.f.apps">iPhone and Android apps, for you and your team</li>
-          <li data-i18n="land.f.start14">Employee portal &amp; remote clock-in</li>
+          <li data-i18n="land.f.start5">Overtime tracking</li>
+          <li data-i18n="land.f.start12">Evening hours report</li>
+          <li data-i18n="land.f.start6">Excel, CSV &amp; PDF export</li>
+          <li data-i18n="land.f.start4">Automated period email reports</li>
+          <li data-i18n="land.f.start11">Add, edit &amp; delete punches</li>
           <li data-i18n="land.f.start15">Time-off tracking &amp; requests</li>
           <li data-i18n="land.f.start16">Two-step sign-in (authenticator app or passkey)</li>
-          <li class="dim" data-i18n="land.f.startSched">Employee scheduling: $14.95/mo add-on (included in Growth+)</li>
-          <li data-i18n="land.f.start8">1 co-admin included</li>
-          <li class="dim" data-i18n="land.f.start9">Lunch break tracking (Growth+)</li>
-          <li class="dim" data-i18n="land.f.start10">Visitor check-in (Growth+)</li>
-          <li class="dim" data-i18n="land.f.start17">Fixed paid time per shift (Growth+)</li>
-          <li class="dim" data-i18n="land.f.free19">Employees who work at more than one site (Growth+)</li>
         </ul>
-        <button class="price-cta accent" onclick="isLoggedIn()?startCheckout('starter'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial">Get Starter</button>
       </div>
       <!-- GROWTH -->
       <div class="price-card">
         <div class="price-name" data-i18n="plan.growth">Growth</div>
         <div class="price-amount">$39.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n-html="land.growthSub">1 company · 6 sites · 60 employees · 4 admins<br>+$4.90/mo per extra employee or admin</div>
+        <div class="price-sub" data-i18n="land.limGrowth">1 company, 6 sites, 60 employees and 4 admins.</div>
+        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
+        <div class="price-inc" data-i18n="land.incGrowth">Everything in Starter, plus</div>
         <ul class="price-features">
-          <li data-i18n="land.f.grow1">1 company</li>
-          <li data-i18n="land.f.grow2">Up to 6 sites</li>
-          <li data-i18n="land.f.grow3">Up to 60 employees</li>
-          <li data-i18n="land.f.grow4">All Starter features</li>
           <li data-i18n="land.f.growSched">Employee scheduling included (a $14.95/mo add-on on Starter)</li>
-          <li data-i18n="land.f.grow5">Priority support</li>
-          <li data-i18n="land.f.appsWatch">Admin app on Apple Watch</li>
-          <li data-i18n="land.f.grow6">Up to 4 admins per account</li>
           <li data-i18n="land.f.grow7">Lunch break tracking</li>
           <li data-i18n="land.f.grow8">Visitor check-in</li>
           <li data-i18n="land.f.grow9">Fixed paid time per shift (e.g. 1:00 per delivery run)</li>
           <li data-i18n="land.f.grow10">Employees who work at more than one site: one PIN, one timesheet</li>
+          <li data-i18n="land.f.appsWatch">Admin app on Apple Watch</li>
+          <li data-i18n="land.f.grow5">Priority support</li>
         </ul>
-        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('growth'):(hideLanding(),navigate('register'))" data-i18n="land.freeTrial2">Get Growth</button>
       </div>
       <!-- BUSINESS -->
       <div class="price-card">
         <div class="price-name" data-i18n="plan.business">Business</div>
         <div class="price-amount">$79.49<span>/mo CAD</span></div>
-        <div class="price-sub" data-i18n-html="land.businessSub">1 company · unlimited sites &amp; employees · 6 admins<br>+$4.90/mo per extra admin</div>
+        <div class="price-sub" data-i18n="land.limBusiness">1 company, unlimited sites and employees, 6 admins.</div>
+        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('business'):(hideLanding(),navigate('register'))" data-i18n="land.contactUs">Get Business</button>
+        <div class="price-inc" data-i18n="land.incBusiness">Everything in Growth, plus</div>
         <ul class="price-features">
-          <li data-i18n="land.f.biz1">1 company</li>
-          <li data-i18n="land.f.biz2">Unlimited sites</li>
-          <li data-i18n="land.f.biz3">Unlimited employees</li>
-          <li data-i18n="land.f.biz4">All Growth features</li>
-          <li data-i18n="land.f.bizSched">Employee scheduling included</li>
-          <li data-i18n="land.f.biz5">Up to 6 admins per account</li>
           <li data-i18n="land.f.biz6">Dedicated support</li>
           <li data-i18n="land.f.biz7">Early access to new features</li>
         </ul>
-        <button class="price-cta ghost" onclick="isLoggedIn()?startCheckout('business'):(hideLanding(),navigate('register'))" data-i18n="land.contactUs">Get Business</button>
       </div>
     </div>
-    <p style="text-align:center;font-size:12px;color:var(--text3);margin-top:28px" data-i18n="land.trialNote">Start on the Free plan — free forever, no credit card. Upgrade only when you outgrow it.</p>
+    <div class="plan-note">
+      <div>
+        <p data-i18n="land.trialNote">Start on the Free plan — free forever, no credit card. Upgrade only when you outgrow it.</p>
+        <p data-i18n="land.planNote2">Need more room? Each extra employee or admin is $4.90/mo on paid plans. Employee scheduling is a $14.95/mo add-on on Starter.</p>
+      </div>
+      <a class="ft-en plan-compare" href="/en/pricing/#compare">Compare the plans<svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></a>
+      <a class="ft-fr plan-compare" href="/fr/tarifs/#compare" lang="fr">Comparer les forfaits<svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></a>
+    </div>
 
     <!-- HOW WE COMPARE -->
     <div style="max-width:760px;margin:44px auto 0">
@@ -22907,6 +22926,11 @@ en:{
 'land.footerTagline':'Time & attendance software for modern shift workforces.',
 'land.tos':'Terms of Service','land.privacyPolicy':'Privacy Policy','land.adminLogin':'Admin Login','land.portalLogin':"Employee Portal",'land.portalHint':"Employee? Open the employee portal →",
 'land.copyright':'© 2026 PunchClock Crew. All rights reserved.',
+'land.limFree':'1 company, 1 site and up to 10 employees. Perfect for trying it out.','land.limStarter':'1 company, 2 sites, 25 employees and 2 admins.',
+'land.limGrowth':'1 company, 6 sites, 60 employees and 4 admins.','land.limBusiness':'1 company, unlimited sites and employees, 6 admins.',
+'land.incFree':'Included','land.incStarter':'Everything in Free, plus','land.incGrowth':'Everything in Starter, plus','land.incBusiness':'Everything in Growth, plus',
+'land.f.freePin':'PIN clock-in on your own tablet',
+'land.planNote2':'Need more room? Each extra employee or admin is $4.90/mo on paid plans. Employee scheduling is a $14.95/mo add-on on Starter.',
 'land.navFeatures':'Features','land.appsNav':'Apps','land.navPortal':'Employee portal','land.navLogin':'Log in','land.ftHow':'How it works','land.ftAdmin':'Admin login','land.navCta':'Start for free',
 'land.heroCta':'Start for free','land.heroDemo':'See the live demo','land.heroFine':'No credit card. Free forever for 1 site and up to 10 employees.',
 'land.hbTitle':'Working now','land.hbDate':'Thursday, 14:55','land.hbIn':'3 in','land.hbS1':'since 08:18','land.hbS2':'since 09:09','land.hbS3':'since 09:27','land.hbDone':'Done for today: 3 shifts, 23 h 12','land.hpOk':'Clocked in','land.hpLoc':'Plateau, at the site',
@@ -24213,6 +24237,11 @@ fr:{
 'land.footerTagline':'Logiciel de pointage pour les équipes de travail modernes.',
 'land.tos':'Conditions d\'utilisation','land.privacyPolicy':'Politique de confidentialité','land.adminLogin':'Connexion Admin','land.portalLogin':"Portail employé",'land.portalHint':"Employé? Ouvrez le portail employé →",
 'land.copyright':'© 2026 PunchClock Crew. Tous droits réservés.',
+'land.limFree':'1 compagnie, 1 site et jusqu’à 10 employés. Parfait pour essayer.','land.limStarter':'1 compagnie, 2 sites, 25 employés et 2 admins.',
+'land.limGrowth':'1 compagnie, 6 sites, 60 employés et 4 admins.','land.limBusiness':'1 compagnie, sites et employés illimités, 6 admins.',
+'land.incFree':'Inclus','land.incStarter':'Tout le forfait Gratuit, plus','land.incGrowth':'Tout le forfait Débutant, plus','land.incBusiness':'Tout le forfait Croissance, plus',
+'land.f.freePin':'Pointage par NIP sur votre propre tablette',
+'land.planNote2':'Besoin de plus de place? Chaque employé ou admin supplémentaire coûte 4,90\u00a0$/mois sur les forfaits payants. La planification des horaires est un complément à 14,95\u00a0$/mois sur Débutant.',
 'land.navFeatures':'Fonctions','land.appsNav':'Applications','land.navPortal':'Portail employé','land.navLogin':'Connexion','land.ftHow':'Comment ça marche','land.ftAdmin':'Connexion admin','land.navCta':'Commencer',
 'land.heroCta':'Commencer gratuitement','land.heroDemo':'Voir la démo','land.heroFine':'Sans carte de crédit. Gratuit pour toujours pour 1 site et jusqu’à 10 employés.',
 'land.hbTitle':'Au travail','land.hbDate':'Jeudi, 14 h 55','land.hbIn':'3 présents','land.hbS1':'depuis 8 h 18','land.hbS2':'depuis 9 h 09','land.hbS3':'depuis 9 h 27','land.hbDone':'Terminé aujourd’hui : 3 quarts, 23 h 12','land.hpOk':'Entrée enregistrée','land.hpLoc':'Plateau, sur le site',
@@ -24642,7 +24671,7 @@ fr:{
 'land.addonSchedSub':'Créateur de quarts · vue hebdomadaire · assignation par site · synchro calendrier',
 'land.addonSchedDesc':'Planifiez votre semaine à l\'avance. Assignez des quarts aux employés par site, consultez l\'horaire dans une grille hebdomadaire claire et informez votre équipe de leurs quarts de travail — directement dans PunchClock. Les employés peuvent aussi ajouter leurs quarts à Google Agenda, au Calendrier Apple ou à Outlook.',
 'land.addonSchedNote':'À ajouter au forfait Débutant',
-'land.f.startSched':'Planification des horaires : complément à 14,95 $/mois (inclus dans Croissance+)','land.f.growSched':'Planification des horaires incluse (complément à 14,95 $/mois sur Débutant)','land.f.bizSched':'Planification des horaires incluse','land.f.apps':'Applications iPhone et Android, pour vous et votre équipe',
+'land.f.startSched':'Planification des horaires : complément à 14,95 $/mois (inclus dans Croissance+)','land.f.growSched':'Planification des horaires incluse (complément à 14,95\u00a0$/mois sur Débutant)','land.f.bizSched':'Planification des horaires incluse','land.f.apps':'Applications iPhone et Android, pour vous et votre équipe',
 'addon.included':'✓ Inclus dans votre forfait','addon.schedIncludedLabel':'Planification','addon.includedToast':'La planification est incluse dans votre forfait.','sched.growthLink':'Ou passez à Croissance : la planification est incluse.',
 'land.addonSchedBtn':'Ajouter la planification',
 'addon.scheduling':'Complément Planification',

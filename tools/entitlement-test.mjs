@@ -196,7 +196,9 @@ for(const lang of ['en','fr']){
   ok('Starter with an ended trial: closed', !(await q(page, 'hasSchedulingAddon()')));
   await sched({ plan: 'starter', sess: { scheduling_addon: true } });
   ok('Starter with the paid add-on: open', await q(page, "hasSchedulingAddon() && schedulingTrialState().state==='paid'"));
-  ok('pricing: the Growth and Business cards say Scheduling is included, Starter shows it as the add-on', await q(page, "!!document.querySelector('[data-i18n=\"land.f.growSched\"]') && !!document.querySelector('[data-i18n=\"land.f.bizSched\"]') && /14[.,]95/.test(t('land.f.startSched')) && /included|incluse/i.test(t('land.f.growSched')) && /included|incluse/i.test(t('land.f.bizSched'))"), await q(page, "JSON.stringify([t('land.f.startSched'), t('land.f.growSched'), t('land.f.bizSched')])"));
+  // The cards list only what a plan adds: Growth says Scheduling is included, Business takes everything in Growth,
+  // and the Starter add-on price is in the note under the cards.
+  ok('pricing: the Growth card says Scheduling is included, Business takes everything in Growth, the note gives the Starter add-on price', await q(page, "!!document.querySelector('.price-card [data-i18n=\"land.f.growSched\"]') && /included|incluse/i.test(t('land.f.growSched')) && !!document.querySelector('.price-card [data-i18n=\"land.incBusiness\"]') && /Growth|Croissance/.test(t('land.incBusiness')) && !!document.querySelector('.plan-note [data-i18n=\"land.planNote2\"]') && /14[.,]95/.test(t('land.planNote2')) && /Starter|Débutant/.test(t('land.planNote2'))"), await q(page, "JSON.stringify([t('land.f.growSched'), t('land.incBusiness'), t('land.planNote2')])"));
 
   // ── Geofencing, remote clock-in, the employee portal and time off are Starter-and-up too
   const lockSetup = async (plan, now, created = '2026-01-01T12:00:00Z') => {

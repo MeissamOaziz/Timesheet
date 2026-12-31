@@ -39,6 +39,101 @@ const ADDON = {
   fr: 'La planification des horaires est incluse dans les plans Croissance et Entreprise. Sur le plan Débutant, c’est un module à 14,95 $/mois, avec un essai gratuit de 14 jours. Tous les prix sont en dollars canadiens.',
 };
 
+// ── Comparison table (the two pricing pages only) ────────────────────────────────────────────────
+// The plan cards on the home page (index.html) list only what each plan adds; this table is the full list.
+// Every fact here is on those cards and must equal PLANS in index.html and PLAN_CAPS in secure-db.
+// tools/landing-test.mjs compares the built table with the app. A cell is true (included), false (not
+// included) or a text; a text that differs by language is { en, fr }.
+const UNL = { en: 'Unlimited', fr: 'Illimités' }, INC = { en: 'Included', fr: 'Incluse' };
+const XLS = 'Excel, CSV, PDF', SEAT = { en: '$4.90/month', fr: '4,90 $/mois' };
+const COMPARE = {
+  h: { en: 'Compare the plans', fr: 'Comparer les plans' },
+  hint: { en: 'Slide sideways to see every plan.', fr: 'Glissez de côté pour voir tous les plans.' },
+  feature: { en: 'Feature', fr: 'Fonction' },
+  yes: { en: 'Included', fr: 'Inclus' },
+  no: { en: 'Not included', fr: 'Non inclus' },
+  groups: [
+    { en: 'Team size', fr: 'Taille de l’équipe', rows: [
+      [{ en: 'Companies', fr: 'Compagnies' }, ['1', '1', '1', '1']],
+      [{ en: 'Sites', fr: 'Sites' }, ['1', '2', '6', UNL]],
+      [{ en: 'Employees', fr: 'Employés' }, ['10', '25', '60', UNL]],
+      [{ en: 'Admins', fr: 'Admins' }, ['1', '2', '4', '6']],
+      [{ en: 'Extra employee or admin', fr: 'Employé ou admin supplémentaire' }, [false, SEAT, SEAT, { en: '$4.90/month per admin', fr: '4,90 $/mois par admin' }]],
+    ] },
+    { en: 'Clocking in', fr: 'Pointage', rows: [
+      [{ en: 'PIN clock-in on your own tablet', fr: 'Pointage par NIP sur votre propre tablette' }, [true, true, true, true]],
+      [{ en: 'Employee portal & remote clock-in', fr: 'Portail employé et pointage à distance' }, [false, true, true, true]],
+      [{ en: 'iPhone and Android apps, for you and your team', fr: 'Applications iPhone et Android, pour vous et votre équipe' }, [false, true, true, true]],
+      [{ en: 'Geofencing', fr: 'Géorepérage' }, [false, true, true, true]],
+      [{ en: 'Employees who work at more than one site: one PIN, one timesheet', fr: 'Employés qui travaillent à plus d’un site : un seul NIP, une seule feuille de temps' }, [false, false, true, true]],
+      [{ en: 'Visitor check-in', fr: 'Pointage visiteur' }, [false, false, true, true]],
+      [{ en: 'Admin app on Apple Watch', fr: 'Application Admin sur Apple Watch' }, [false, false, true, true]],
+    ] },
+    { en: 'Hours and payroll', fr: 'Heures et paie', rows: [
+      [{ en: 'Dashboard & activity log', fr: 'Tableau de bord et journal d’activité' }, [true, true, true, true]],
+      [{ en: 'Report export', fr: 'Export des rapports' }, ['PDF', XLS, XLS, XLS]],
+      [{ en: 'Add, edit & delete punches', fr: 'Ajouter, modifier et supprimer des pointages' }, [false, true, true, true]],
+      [{ en: 'Overtime tracking', fr: 'Suivi des heures supp.' }, [false, true, true, true]],
+      [{ en: 'Evening hours report', fr: 'Rapport des heures de soir' }, [false, true, true, true]],
+      [{ en: 'Automated email reports (employees + payroll summary)', fr: 'Rapports courriel automatisés (employés + sommaire de paie)' }, [false, true, true, true]],
+      [{ en: 'Lunch break tracking', fr: 'Suivi des pauses repas' }, [false, false, true, true]],
+      [{ en: 'Fixed paid time per shift (e.g. 1:00 per delivery run)', fr: 'Temps payé fixe par quart (p. ex. 1 h par tournée de livraison)' }, [false, false, true, true]],
+    ] },
+    { en: 'Planning', fr: 'Planification', rows: [
+      [{ en: 'Time-off tracking & requests', fr: 'Congés : suivi et demandes' }, [false, true, true, true]],
+      [{ en: 'Employee scheduling', fr: 'Planification des horaires' }, [false, { en: '$14.95/month add-on', fr: 'Module à 14,95 $/mois' }, INC, INC]],
+    ] },
+    { en: 'Security and support', fr: 'Sécurité et soutien', rows: [
+      [{ en: 'Two-step sign-in (authenticator app or passkey)', fr: 'Connexion en deux étapes (application d’authentification ou clé d’accès)' }, [false, true, true, true]],
+      [{ en: 'Priority support', fr: 'Support prioritaire' }, [false, false, true, true]],
+      [{ en: 'Dedicated support', fr: 'Assistance dédiée' }, [false, false, false, true]],
+      [{ en: 'Early access to new features', fr: 'Accès anticipé aux nouvelles fonctionnalités' }, [false, false, false, true]],
+    ] },
+  ],
+};
+// Only the pricing pages carry these rules, so the other 23 pages stay as they are.
+const COMPARE_CSS = `:root{--hot:rgba(27,42,92,.045);--ok:#12805C}
+@media (prefers-color-scheme:dark){:root{--hot:rgba(157,176,255,.09);--ok:#3DDC97}}
+#compare{scroll-margin-top:84px}
+.ct-hint{display:none;font-size:13px;color:var(--muted);margin:0}
+.ct-wrap{position:relative;border:1px solid var(--line);border-radius:14px;overflow-x:auto;margin:14px 0 6px}
+.ct{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14.5px;line-height:1.4}
+.ct thead th{width:16%}.ct thead th:first-child{width:36%}
+.ct th,.ct td{padding:11px 12px;text-align:center;border-top:1px solid var(--line);font-weight:400;vertical-align:middle}
+.ct tbody th[scope=row]{text-align:left;width:36%;background:var(--card)}
+.ct thead th{border-top:0;font-family:Archivo,Inter,system-ui,sans-serif;font-stretch:106%;font-weight:700;font-size:16px;padding:16px 12px 14px;vertical-align:bottom}
+.ct thead th:first-child{text-align:left;font-family:inherit;font-stretch:100%;font-size:13px;font-weight:600;color:var(--muted);background:var(--card)}
+.ct thead small{display:block;font-family:Inter,system-ui,sans-serif;font-stretch:100%;font-weight:500;font-size:13px;color:var(--muted);margin-top:2px}
+.ct .g th{background:var(--bg);text-align:left;font-size:13px;font-weight:600;color:var(--muted);padding:9px 12px}
+.ct .hot{background:var(--hot)}
+.ct svg{width:17px;height:17px;color:var(--ok);vertical-align:-3px}
+.ct .no{color:var(--muted);opacity:.6}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:700px){.ct-hint{display:block}.ct{min-width:640px;font-size:14px}.ct thead th{width:auto}
+.ct tbody th[scope=row],.ct thead th:first-child{position:sticky;left:0;z-index:1;width:150px;min-width:150px;max-width:150px;box-shadow:1px 0 0 var(--line)}
+.ct .g th span{position:sticky;left:12px;display:inline-block}}`;
+function compareTable(lang) {
+  // A price never breaks between the amount and the dollar sign (French writes '4,90 $').
+  const tx = v => esc(typeof v === 'string' ? v : v[lang]).replace(/(\d) \$/g, '$1\u00a0$');
+  const hot = i => (i === 1 ? ' class="hot"' : '');
+  const cell = (v, i) => `<td${hot(i)}>${v === true
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span class="sr">${COMPARE.yes[lang]}</span>`
+    : v === false ? `<span class="no" aria-hidden="true">–</span><span class="sr">${COMPARE.no[lang]}</span>` : tx(v)}</td>`;
+  const head = PLANS[lang].map((pl, i) => `<th scope="col"${hot(i)}>${esc(pl.name)}<small>${tx(pl.price)}</small></th>`).join('');
+  const body = COMPARE.groups.map(g => `<tr class="g"><th colspan="5" scope="colgroup"><span>${tx(g)}</span></th></tr>\n` +
+    g.rows.map(([label, cells]) => `<tr><th scope="row">${tx(label)}</th>${cells.map(cell).join('')}</tr>`).join('\n')).join('\n');
+  return `<h2 id="compare">${COMPARE.h[lang]}</h2>
+<p class="ct-hint">${COMPARE.hint[lang]}</p>
+<div class="ct-wrap" role="region" aria-label="${COMPARE.h[lang]}" tabindex="0">
+<table class="ct">
+<thead><tr><th scope="col">${COMPARE.feature[lang]}</th>${head}</tr></thead>
+<tbody>
+${body}
+</tbody>
+</table>
+</div>`;
+}
+
 // ── Pages. Each topic exists in both languages; `pair` links the two. ─────────────────────────────
 const PAGES = [
   {
@@ -697,6 +792,7 @@ const PAGES = [
       title: 'Pricing: punch clock and scheduling plans in CAD | PunchClock Crew',
       desc: 'PunchClock Crew plans in Canadian dollars: Free, Starter $19.49, Growth $39.49 and Business $79.49 per month, with employee scheduling included from Growth (a $14.95 add-on on Starter).',
       h1: 'PunchClock Crew pricing',
+      compare: true,
       lead: 'Simple monthly plans in Canadian dollars. Start free, and every new account tries the paid features for 14 days.',
       pricing: true,
       sections: [],
@@ -714,6 +810,7 @@ const PAGES = [
       title: 'Tarifs : plans de pointage et d’horaires en dollars canadiens | PunchClock Crew',
       desc: 'Les plans PunchClock Crew en dollars canadiens : Gratuit, Débutant 19,49 $, Croissance 39,49 $ et Entreprise 79,49 $ par mois, avec la planification des horaires incluse dès Croissance (module à 14,95 $ sur Débutant).',
       h1: 'Tarifs PunchClock Crew',
+      compare: true,
       lead: 'Des plans mensuels simples, en dollars canadiens. Commencez gratuitement : chaque nouveau compte essaie les fonctions payantes pendant 14 jours.',
       pricing: true,
       sections: [],
@@ -876,7 +973,7 @@ h1{font-size:clamp(26px,4.5vw,36px);line-height:1.2;margin:0 0 12px}h2{font-size
 ul{padding-left:20px}li{margin:4px 0}.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .plan{border:1px solid var(--line);border-radius:12px;padding:16px}.plan h3{margin:0}.price{font-size:20px;font-weight:800;margin:4px 0}.price small{font-size:13px;font-weight:600;color:var(--muted)}.lim{font-weight:600;font-size:14px}.plan p{font-size:14px;margin:6px 0 0}
 figure{margin:26px 0}figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg)}figcaption{font-size:13px;color:var(--muted);margin-top:8px}
-${CHROME_CSS}
+${p.compare ? COMPARE_CSS + '\n' : ''}${CHROME_CSS}
 </style>
 </head>
 <body>
@@ -888,7 +985,7 @@ ${chromeHeader(lang, pageUrl(page, other))}
   <div class="cta"><a class="btn primary" href="${signup}">${t.start}</a><a class="btn ghost" href="${demo}">${t.demo}</a></div>
 ${fig(0)}
 ${sections}
-${pricing}
+${pricing}${p.compare ? '\n' + compareTable(lang) : ''}
 ${fig(1)}
   <h2>${t.faq}</h2>
 ${faq}
