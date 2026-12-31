@@ -586,7 +586,7 @@ Cause: the plan was right on the server. The browser kept the plan it saved on t
 
 Symptom: the owner cannot sign in, or a co-admin or manager says they see "The account owner needs to update billing".
 
-What happens: when a subscription payment fails, the owner's account is put on hold. The owner cannot sign in. Co-admins and managers who try to sign in see "The account owner needs to update billing". Kiosk tablets, the employee portal and the employee phone apps keep recording punches during the hold.
+What happens: when a subscription payment fails, the account first stays open while Stripe retries the card over the following days; the owner can sign in and change the card from the billing portal. Only when the last retry fails is the account put on hold. The owner then cannot sign in. Co-admins and managers who try to sign in see "The account owner needs to update billing". Kiosk tablets, the employee portal and the employee phone apps keep recording punches during the hold.
 
 How the owner fixes it:
 1. On the sign-in page, click "Account on hold after a failed payment?" (French: "Compte en pause après un paiement refusé?").

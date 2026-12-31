@@ -439,15 +439,16 @@ const failedInv = (over = {}) => ({ id: 'in_PF1', customer: 'cus_PF1', status: '
   lines: { data: [{ pricing: { price_details: { price: 'price_1TM5NRIhFqyQNAEWBIazJeAo' } } }] }, ...over });
 async function failHook(inv, id) { mailCalls.length = 0; const w = await webhook('invoice.payment_failed', inv, id); return { ...w, mail: [...mailCalls] }; }
 const suspends = (w) => w.updates.some(u => u.name === 'admins' && u.patch.status === 'suspended' && u.conds.some(([k, v]) => k === 'id' && v === 'pf1'));
+const lastTry = (over = {}) => failedInv({ attempt_count: 9, next_payment_attempt: null, ...over });
 let fw = await failHook(failedInv(), 'evt_pf_1');
 let fm = fw.mail[0] || { html: '', subject: '' };
 if (process.env.SAMPLE_OUT) {
   const keep = tables.companies; tables.companies = [{ admin_id: 'pf1', name: 'Test Bakery Inc.' }];
   fs.writeFileSync(process.env.SAMPLE_OUT, (await failHook(failedInv())).mail[0].html); tables.companies = keep;
 }
-ok('exactly one email, to the owner inbox, and the account is still suspended as before', fw.status === 200 && fw.mail.length === 1 && fm.to?.length === 1 && suspends(fw));
+ok('exactly one email, to the owner inbox, and the account is NOT suspended while Stripe will retry', fw.status === 200 && fw.mail.length === 1 && fm.to?.length === 1 && fw.updates.length === 0);
 ok('...customer email, plan and amount', fm.html.includes('test-owner@example.test') && fm.html.includes('Starter ($19.49/mo)') && fm.html.includes('CAD 19.49') && /Payment failed — CAD 19\.49/.test(fm.subject));
-ok('...what happened to the account, and the next retry in Montreal time', fm.html.includes('Suspended') && /January 5, 2027/.test(fm.html) && /10:30/.test(fm.html));
+ok('...what happened to the account, and the next retry in Montreal time', fm.html.includes('Still open') && !fm.html.includes('Suspended') && /January 5, 2027/.test(fm.html) && /10:30/.test(fm.html));
 ok('...customer text is escaped, and no line break reaches the subject', fm.html.includes('Test Bakery &amp; &lt;b&gt;Co&lt;/b&gt;') && !fm.html.includes('<b>Co') && !/[\r\n]/.test(fm.subject));
 ok('...never called a payment received', !/Payment received/.test(fm.html + fm.subject));
 ok('...the event id is the send key', fm.idem === 'payment-failed-evt_pf_1');
@@ -457,22 +458,34 @@ processedFails = true;
 await failHook(failedInv(), 'evt_pf_2'); fw = await failHook(failedInv(), 'evt_pf_2');
 processedFails = false;
 ok('if the event could not be recorded, the repeat carries the same send key (Resend drops it)', fw.mail.length === 1 && fw.mail.every(m => m.idem === 'payment-failed-evt_pf_2'));
-fw = await failHook(failedInv({ attempt_count: 4, next_payment_attempt: null }));
+fw = await failHook(lastTry());
+ok('the last retry fails: the account is suspended and the email says so', suspends(fw) && fw.mail[0].html.includes('The account is suspended') && !fw.mail[0].html.includes('Still open'));
+{ const o = tables.admins.find(x => x.id === 'pf1'); o.status = 'suspended'; const f2 = await failHook(failedInv()); o.status = 'active';
+  ok('an account already suspended is never described as open', f2.updates.length === 0 && f2.mail[0].html.includes('Suspended') && !f2.mail[0].html.includes('Still open')); }
 ok('no retry date from Stripe: says so, without claiming that no retry will come', fw.mail.length === 1 && fw.mail[0].html.includes('No date given by Stripe') && !/1970|Invalid/.test(fw.mail[0].html));
 for (const mode of ['throw', '500']) {
   resendMode = mode; const id = 'evt_pf_mail_' + mode;
-  fw = await failHook(failedInv(), id); resendMode = 'ok';
+  fw = await failHook(lastTry(), id); resendMode = 'ok';
   ok(`mail service failing (${mode}): Stripe still gets 200, the account change is made and the event recorded`, fw.status === 200 && suspends(fw) && tables.processed_webhook_events.some(x => x.id === id));
 }
-updateFails = true; fw = await failHook(failedInv()); updateFails = false;
+updateFails = true; fw = await failHook(lastTry()); updateFails = false;
 ok('suspension not saved: the email says so instead of claiming it', fw.status === 200 && fw.mail.length === 1 && fw.mail[0].html.includes('NOT changed') && !fw.mail[0].html.includes('The account is suspended'));
 { const o = tables.admins.find(x => x.id === 'pf1'); o.plan = 'free';
-  fw = await failHook(failedInv()); o.plan = 'starter'; }
+  fw = await failHook(lastTry()); o.plan = 'starter'; }
 ok('Free account with a paid add-on: the email does not promise that it reopens by itself', suspends(fw) && fw.mail[0].html.includes('reopen it by hand') && !fw.mail[0].html.includes('It reopens by itself'));
 fw = await failHook(failedInv({ customer: 'cus_NOBODY', customer_email: 'x"<i>@example.test' }));
 ok('unknown Stripe customer: nothing changed, still one (escaped) email', fw.status === 200 && fw.updates.length === 0 && fw.mail.length === 1 && fw.mail[0].html.includes('No account found') && !fw.mail[0].html.includes('<i>'));
 fw = await failHook(failedInv({ lines: undefined, currency: undefined, amount_due: undefined, attempt_count: undefined, next_payment_attempt: undefined }));
 ok('missing fields: still one email, no "undefined" or "NaN"', fw.status === 200 && fw.mail.length === 1 && !/undefined|NaN/.test(fw.mail[0].html + fw.mail[0].subject));
+const subEv = (status) => webhook('customer.subscription.updated', { id: 'sub_PF1', customer: 'cus_PF1', status, metadata: { adminId: 'pf1' }, items: { data: [{ price: { id: 'price_1TM5NRIhFqyQNAEWBIazJeAo' } }] } });
+const adminPatch = (w) => w.updates.find(u => u.name === 'admins')?.patch;
+let sw = await subEv('past_due');
+ok('subscription past due (Stripe retrying): nothing changes, so an unpaid upgrade is not granted either', sw.status === 200 && sw.updates.length === 0);
+for (const [st, want] of [['active', 'active'], ['trialing', 'active'], ['unpaid', 'suspended'], ['canceled', 'suspended'], ['incomplete', 'suspended'], ['paused', 'suspended']]) {
+  sw = await subEv(st); ok(`subscription ${st}: account ${want}, as before`, adminPatch(sw)?.status === want);
+}
+sw = await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'y' }));
+ok('a retry that succeeds sets the account active', adminPatch(sw)?.status === 'active');
 mailCalls.length = 0;
 await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'x' }));
 ok('the "Payment received" email now names the plan too, and is otherwise as before', mailCalls.length === 1 && mailCalls[0].html.includes('Starter ($19.49/mo)') && mailCalls[0].html.includes('Payment received') && !/Next retry|Payment failed/.test(mailCalls[0].html) && !mailCalls[0].idem);

@@ -136,7 +136,7 @@ function ok() {
 }
 // ── DB helpers ────────────────────────────────────────────────────────────────
 async function getAdminByCustomerId(customerId) {
-  const { data } = await supabase.from("admins").select("id, plan, extra_seats, scheduling_addon, stripe_subscription_id").eq("stripe_customer_id", customerId).is("parent_admin_id", null).maybeSingle();
+  const { data } = await supabase.from("admins").select("id, plan, status, extra_seats, scheduling_addon, stripe_subscription_id").eq("stripe_customer_id", customerId).is("parent_admin_id", null).maybeSingle();
   return data;
 }
 async function getAdminById(adminId) {
@@ -293,8 +293,10 @@ async function notifyPayment(invoice: any, adminId: string): Promise<void> {
 // A charge that did not go through: the owner hears at once, for every attempt (Stripe sends one event per try).
 // account: what the webhook really did, so the email never claims a suspension that was not saved.
 // The event id is the send key: a redelivery that slips past processed_webhook_events still mails only once.
-type FailedAccount = "suspended" | "suspended_free" | "update_failed" | "not_found";
+type FailedAccount = "open" | "suspended" | "suspended_free" | "update_failed" | "not_found";
 const FAILED_ACCOUNT_TEXT: Record<FailedAccount, { state: string; note: string }> = {
+  open: { state: "Still open",
+    note: "Nothing changed for the customer: the account stays open while Stripe retries. It is suspended only if the last retry fails." },
   suspended: { state: "Suspended",
     note: "The account is suspended: the owner cannot sign in, and co-admins and managers are blocked. Tablets and employee apps keep recording hours. It reopens by itself once the invoice is paid." },
   // Free plan with a paid add-on: the invoice.payment_succeeded branch reopens paid plans only.
@@ -1127,7 +1129,10 @@ async function handleWebhook(req: Request) {
     // Fall back to metadata if no main plan price found in items
     if (!resolvedPlan) resolvedPlan = sub.metadata?.plan;
     const admin = sub.metadata?.adminId ? await getAdminById(sub.metadata.adminId) : await getAdminByCustomerId(sub.customer);
-    if (admin && resolvedPlan && resolvedPlan !== "extra_seat" && resolvedPlan !== "scheduling_addon") {
+    // past_due = Stripe is still retrying the card: the account keeps its status AND its plan (an upgrade that was not
+    // paid is not granted; Stripe sends this event again as "active" once it is). The last failed retry suspends the
+    // account, in invoice.payment_failed below.
+    if (admin && sub.status !== "past_due" && resolvedPlan && resolvedPlan !== "extra_seat" && resolvedPlan !== "scheduling_addon") {
       const status = sub.status === "active" || sub.status === "trialing" ? "active" : "suspended";
       const updateFields: Record<string, unknown> = {
         plan: resolvedPlan,
@@ -1168,7 +1173,11 @@ async function handleWebhook(req: Request) {
     const invoice = event.data.object;
     const admin = await getAdminByCustomerId(invoice.customer);
     let account: FailedAccount = "not_found";
-    if (admin) {
+    // Suspended only when Stripe has no further retry scheduled (Meissam's decision, 2026-12-31).
+    const willRetry = Number(invoice.next_payment_attempt) > 0;
+    if (admin && willRetry) {
+      account = admin.status !== "suspended" ? "open" : admin.plan === "free" ? "suspended_free" : "suspended";
+    } else if (admin) {
       const { error } = await supabase.from("admins").update({
         status: "suspended"
       }).eq("id", admin.id);
