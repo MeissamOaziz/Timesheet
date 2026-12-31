@@ -707,8 +707,6 @@ const PAGES = [
         // Owner's decision 2026-11-28. Replace with the real answer and the store links on the day the apps are released.
         ['Is there a phone app?', 'Yes, for iPhone and Android: PunchClock Crew for employees and PunchClock Crew Admin for owners and managers. Both are included with every paid plan (Starter, Growth and Business), not with Free. On every plan, PunchClock also runs in the browser.'],
         ['Can I get a refund?', 'No. Payments are not refundable, including partial months, so try the paid features free for 14 days first. If you cancel, you keep your plan until the end of the month already paid and are not charged again.'],
-        // Referral program (owner-approved 2026-11-20). Only in a build made from 1 to 31 December 2026 (a build before or after leaves it out).
-        ["Is there a referral offer?", "Yes, for new accounts created from 1 to 31 December 2026. Sign up with the referral code of a business that already uses PunchClock Crew and you get 10% off your first paid month. The business that referred you gets a $19.49 credit, the price of one month of Starter: $9.75 when you pay your first month and $9.74 when you pay your second. The credit comes off their next invoice automatically, for up to 10 referred businesses. Every account has its own code in the profile menu, under \"Refer a business\". Conditions are in the Terms of Service.", { from: '2026-12-01T05:00:00Z', until: '2027-01-01T05:00:00Z' }],
       ],
     },
     fr: {
@@ -724,8 +722,6 @@ const PAGES = [
         ['Puis-je changer de plan plus tard?', 'Oui, à partir de votre compte, en tout temps. Vos données restent en place.'],
         ['La planification des horaires est-elle incluse?', 'Oui, dans les plans Croissance et Entreprise. Sur le plan Débutant, c’est un module à 14,95 $/mois, et vous pouvez l’essayer gratuitement pendant 14 jours.'],
         ['Y a-t-il une application mobile?', 'Oui, pour iPhone et Android : PunchClock Crew pour les employés et PunchClock Crew Admin pour les propriétaires et les gestionnaires. Les deux sont incluses dans tous les plans payants (Débutant, Croissance et Entreprise), pas dans le plan Gratuit. Avec tous les plans, PunchClock fonctionne aussi dans le navigateur.'],
-        // Programme de parrainage (approuvé 2026-11-20). Seulement dans une reconstruction faite du 1er au 31 décembre 2026.
-        ["Y a-t-il une offre de parrainage?", "Oui, pour les nouveaux comptes créés du 1er au 31 décembre 2026. Inscrivez-vous avec le code de parrainage d'une entreprise qui utilise déjà PunchClock Crew et obtenez 10 % de rabais sur votre premier mois payé. L'entreprise qui vous a recommandé reçoit un crédit de 19,49 $, soit le prix d'un mois du forfait Débutant : 9,75 $ lorsque vous payez votre premier mois et 9,74 $ lorsque vous payez le deuxième. Le crédit se déduit automatiquement de sa prochaine facture, pour au plus 10 entreprises recommandées. Chaque compte a son propre code dans le menu du profil, sous « Recommander une entreprise ». Les conditions figurent dans les Conditions d'utilisation.", { from: '2026-12-01T05:00:00Z', until: '2027-01-01T05:00:00Z' }],
         ['Puis-je obtenir un remboursement?', 'Non. Les paiements ne sont pas remboursables, y compris pour un mois partiel : essayez d’abord les fonctions payantes gratuitement pendant 14 jours. Si vous annulez, vous gardez votre forfait jusqu’à la fin du mois déjà payé et vous n’êtes plus facturé.'],
       ],
     },

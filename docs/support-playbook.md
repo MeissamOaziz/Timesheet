@@ -708,8 +708,9 @@ period (the last one that worked was on 2026-10-28). Manager invitations were ne
 
 ## Referral program, December 2026 ("Refer a business")
 
-- **Dates.** The offer starts on 1 December 2026. Before that date do not bring it up; if a customer asks, say a
-  referral offer for new accounts runs from 1 to 31 December and that the conditions are in the Terms (section 4.1).
+- **Dates.** The offer ran from 1 to 31 December 2026 and **ends on 31 December 2026 at 11:59 p.m. (Toronto time)**.
+  From 1 January 2027 do not bring it up. If someone asks, say it has ended and do not promise that it will return. The
+  rules below stay here for codes entered before the end; the conditions are in the Terms (section 4.1).
 - **The offer.** A new account created from 1 to 31 December 2026 (Toronto time) that enters another account's
   referral code gets 10% off its first paid month (Starter, Growth or Business; not add-ons; not combinable with
   another promo code). The referrer gets a $19.49 credit per referred account (the price of a month of Starter,
@@ -737,8 +738,9 @@ period (the last one that worked was on 2026-10-28). Manager invitations were ne
   cancels before paying a second month, the second half is never earned.
 - **Never** promise a credit, add one by hand, extend the dates, or apply the discount after a payment: escalate to
   the owner with both account emails. The no-refund rule is unchanged: a referral credit is not a refund.
-- After 31 December new codes are refused, but referrals already recorded keep earning, and the panel stays in the
-  menu until the end of April 2027.
+- **From 1 January 2027** the sign-up field, the banners and the **Refer a business** menu entry are gone. Referrals
+  recorded before the end keep their 10% and keep earning, and the referrer still gets an email for each credit. If a
+  customer says they were given a code but did not enter it in time, escalate to the owner; promise nothing.
 
 ## Features and how to explain them
 

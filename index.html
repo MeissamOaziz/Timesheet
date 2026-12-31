@@ -5582,13 +5582,14 @@ async function sendAppEmail(type, data){
 // valid, who may see what and what is earned.
 // Two switches, both needed: `on` below for the page, and referral_promotions.enabled for the server. With
 // on:false nothing of the program shows, whatever the date. With on:true the sign-up field and the banners show
-// only between `start` and `end`; the menu entry stays until `panelUntil` so referrers can follow their credits.
-// Preview before go-live: open the site once with ?referral=1 (that browser only; ?referral=0 turns it off).
+// only between `start` and `end`, and the menu entry until `panelUntil`. Nobody had used a code by the last day, so the
+// menu entry ends with the offer; move `panelUntil` later if referrers ever need the panel to follow their credits.
+// Preview before go-live: ?referral=1 (that browser only; ?referral=0 turns it off). It shows nothing after the end.
 const REFERRAL_PROMO={
   on:true,   // owner's go 2026-11-21: on ahead of time, the dates below do the rest
   start:Date.parse('2026-12-01T05:00:00Z'),        // 1 Dec 2026, 00:00 in Toronto (UTC-5)
   end:Date.parse('2027-01-01T05:00:00Z'),          // 1 Jan 2027, 00:00 in Toronto
-  panelUntil:Date.parse('2027-05-01T04:00:00Z')    // 1 May 2027, 00:00 in Toronto (UTC-4)
+  panelUntil:Date.parse('2027-01-01T05:00:00Z')    // same instant as `end`
 };
 const REFERRAL_CODE_RE=/^[A-HJKMNP-Z2-9]{8}$/;
 function referralPreview(){
@@ -5600,13 +5601,13 @@ function referralPreview(){
   }catch(_){ return false; }
 }
 function referralOpen(now){
-  if(referralPreview()) return true;
   const n=now||Date.now();
+  if(n<REFERRAL_PROMO.end&&referralPreview()) return true;
   return REFERRAL_PROMO.on&&n>=REFERRAL_PROMO.start&&n<REFERRAL_PROMO.end;
 }
 function referralPanelOn(now){
-  if(referralPreview()) return true;
   const n=now||Date.now();
+  if(n<REFERRAL_PROMO.panelUntil&&referralPreview()) return true;
   return REFERRAL_PROMO.on&&n>=REFERRAL_PROMO.start&&n<REFERRAL_PROMO.panelUntil;
 }
 // What a person typed ("abcd-2345 ") as a code, or '' if it cannot be one.
@@ -5748,6 +5749,7 @@ function referCopy(what){
   }catch(_){ if(inp) inp.select(); }
 }
 async function referApply(){
+  if(!referralOpen()){ showMsg('referMsg',esc(t('ref.err.closed')),'error'); return; }
   const code=referralClean((document.getElementById('referEnter')||{}).value);
   if(!code){ showMsg('referMsg',esc(t('ref.err.invalid')),'error'); return; }
   const KNOWN=['invalid','own_code','same_domain','already_used','already_paid','not_eligible','closed','not_owner'];
@@ -5788,6 +5790,20 @@ function renderReferralBanners(){
   }
 }
 referralCaptureLink();
+// A page left open when the offer ends drops it within half a minute, without a reload.
+let _referralWasOpen=referralOpen();
+function referralEndTick(){
+  if(!_referralWasOpen||referralOpen()) return;
+  _referralWasOpen=false;
+  renderReferralBanners();
+  referralSyncRegister();
+  renderFAQ();
+  if(!referralPanelOn()){
+    const dd=document.getElementById('ddReferBtn'); if(dd) dd.style.display='none';
+    closeModal('referModal');
+  }
+}
+setInterval(referralEndTick,30000);
 
 // ── Holiday greeting (owner-approved 2026-11-22, social review file announcement-holidays-2026) ──────────────────
 // A greeting only, no offer. Home page and dashboard, 14 December 2026 to 3 January 2027 inclusive (Toronto time).

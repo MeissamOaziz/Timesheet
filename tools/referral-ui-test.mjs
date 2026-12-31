@@ -33,8 +33,10 @@ const browser = await chromium.launch();
 
 // One page with every server call stubbed. `st.reply(action, body)` decides what secure-db answers.
 // `now` pins the page's clock (ISO string) so the date-bound checks do not depend on the day the suite runs.
-async function open(query = '', { viewport = { width: 1280, height: 900 }, now = null } = {}) {
-  const ctx = await browser.newContext({ viewport });
+async function open(query = '', { viewport = { width: 1280, height: 900 }, now = null, tz = null } = {}) {
+  const ctx = await browser.newContext({ viewport, ...(tz ? { timezoneId: tz } : {}) });
+  // The preview (?referral=1) shows nothing once the offer has ended, so those pages run on a day it was open.
+  if (!now && /referral=1/.test(query)) now = '2026-12-15T12:00:00-05:00';
   if (now) await ctx.clock.setFixedTime(new Date(now));
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => { });
   const page = await ctx.newPage();
@@ -114,9 +116,57 @@ console.log('\n── the dates (with the page switch on) ──');
   ok('1 Dec 2026 00:00 Toronto: open', (await at('2026-12-01T00:00:00-05:00', 'referralOpen')) === true);
   ok('31 Dec 2026 23:59 Toronto: open', (await at('2026-12-31T23:59:59-05:00', 'referralOpen')) === true);
   ok('1 Jan 2027 00:00 Toronto: closed', (await at('2027-01-01T00:00:00-05:00', 'referralOpen')) === false);
-  ok('the panel stays in the menu in February 2027', (await at('2027-02-15T12:00:00-05:00', 'referralPanelOn')) === true);
-  ok('and leaves it on 1 May 2027', (await at('2027-05-01T00:00:00-04:00', 'referralPanelOn')) === false);
+  ok('the menu entry: there on 31 Dec 23:59', (await at('2026-12-31T23:59:59-05:00', 'referralPanelOn')) === true);
+  ok('and gone at 00:00 on 1 Jan', (await at('2027-01-01T00:00:00-05:00', 'referralPanelOn')) === false);
   ok('before 1 December the switch alone shows nothing', (await page.evaluate(() => { REFERRAL_PROMO.on = true; return referralOpen() === false && referralPanelOn() === false; })));
+  await ctx.close();
+}
+
+console.log('\n── the end: a page left open over midnight Toronto, in three time zones and both languages ──');
+for (const [tz, lang] of [['America/Toronto', 'en'], ['America/Vancouver', 'fr'], ['Asia/Tokyo', 'en']]) {
+  const q = lang === 'fr' ? '?lang=fr' : '';
+  const { page, st, ctx } = await open(q, { now: '2026-12-31T23:59:30-05:00', tz });
+  const faq30 = () => page.evaluate(() => !!document.getElementById('faqItem30'));
+  await page.evaluate((l) => { setLang(l); showLanding(); }, lang);
+  ok(`${tz}: 23:59:30, the home banner and the FAQ question show`, (await visible(page, 'referralLandBanner')) && (await faq30()));
+  await shot(page, `end-before-home-${lang}`);
+  await ctx.clock.setFixedTime(new Date('2027-01-01T00:00:10-05:00'));
+  await page.evaluate(() => referralEndTick());
+  ok(`${tz}: 00:00:10 without a reload, both are gone`, !(await visible(page, 'referralLandBanner')) && !(await faq30()));
+  await shot(page, `end-after-home-${lang}`);
+  await ctx.clock.setFixedTime(new Date('2026-12-31T23:59:30-05:00'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.evaluate((l) => { setLang(l); hideLanding(); navigate('register'); document.getElementById('regReferral').value = 'ABCD2345'; }, lang);
+  ok(`${tz}: the sign-up field shows before`, await visible(page, 'regReferralGroup'));
+  await shot(page, `end-before-signup-${lang}`);
+  await ctx.clock.setFixedTime(new Date('2027-01-01T00:00:10-05:00'));
+  await page.evaluate(() => referralEndTick());
+  ok(`${tz}: and is gone and emptied after`, !(await visible(page, 'regReferralGroup')) && await page.evaluate(() => document.getElementById('regReferral').value === ''));
+  await shot(page, `end-after-signup-${lang}`);
+  await ctx.clock.setFixedTime(new Date('2026-12-31T23:59:30-05:00'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.evaluate((l) => setLang(l), lang);
+  st.reply = (a) => a === 'referral_info' ? { ...INFO, can_enter: true } : null;
+  await signIn(page, OWNER);
+  await page.evaluate(() => { navigate('dashboard'); renderReferralBanners(); });
+  ok(`${tz}: dashboard banner and menu entry before`, (await visible(page, 'referralDashBanner')) && await page.evaluate(() => document.getElementById('ddReferBtn').style.display !== 'none'));
+  await shot(page, `end-before-dash-${lang}`);
+  await page.evaluate(() => openRefer()); await page.waitForSelector('#referEnter');
+  await ctx.clock.setFixedTime(new Date('2027-01-01T00:00:10-05:00'));
+  await page.fill('#referEnter', 'ABCD2345'); await page.click('#referEnter + button'); await page.waitForTimeout(150);
+  ok(`${tz}: a code typed in an open panel after the end is not sent`, !st.calls.some((c) => c.action === 'referral_apply') && await page.evaluate(() => document.getElementById('referMsg').innerText === t('ref.err.closed')));
+  await page.evaluate(() => referralEndTick());
+  ok(`${tz}: then panel, dashboard banner and menu entry are gone`, !(await visible(page, 'referralDashBanner')) && await page.evaluate(() => document.getElementById('ddReferBtn').style.display === 'none' && !document.getElementById('referModal').classList.contains('open')));
+  await shot(page, `end-after-dash-${lang}`);
+  ok(`${tz}: no page errors`, st.errs.length === 0, st.errs.join(' / '));
+  await ctx.close();
+}
+{
+  const { page, st, ctx } = await open('?referral=1&ref=ABCD2345', { now: '2027-01-01T00:00:00-05:00' });
+  await page.evaluate(() => navigate('register'));
+  ok('from midnight on, ?referral=1 and a shared sign-up link show nothing', !(await visible(page, 'referralLandBanner')) && !(await visible(page, 'regReferralGroup')));
+  const r = await register(page, 'ABCD2345');
+  ok('and a sign-up works without sending any code', r.signedIn && !r.threw && refCalls(st).length === 0, JSON.stringify(r));
   await ctx.close();
 }
 
