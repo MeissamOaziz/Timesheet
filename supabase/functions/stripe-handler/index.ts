@@ -823,7 +823,7 @@ async function stripeGetQuick(path: string) {
   if (!res.ok) throw new Error(data?.error?.message || `Stripe error ${res.status}`);
   return data;
 }
-type BillingOwner = { id: string; email: string; lang: string; customer: string; invoice: string | null };
+type BillingOwner = { id: string; email: string; lang: string; customer: string; invoice: string | null; unpaid: boolean };
 async function eligibleOwner(by: { email?: string; id?: string }): Promise<BillingOwner | null> {
   let q = supabase.from("admins").select("id, email, lang, verified, status, parent_admin_id, stripe_customer_id");
   // Addresses are unique regardless of case (as password reset compares them); % _ \ are matched literally.
@@ -835,9 +835,9 @@ async function eligibleOwner(by: { email?: string; id?: string }): Promise<Billi
   const subs = await stripeGetQuick(`subscriptions?customer=${a.stripe_customer_id}&status=all&limit=100`);
   const late = (subs?.data || []).filter((s: any) => PAYMENT_PROBLEM.has(String(s?.status)));
   if (!late.length) return null;
-  const inv = late.map((s: any) => (typeof s.latest_invoice === "string" ? s.latest_invoice : s.latest_invoice?.id))
-    .find((id: unknown) => typeof id === "string" && /^in_[A-Za-z0-9]+$/.test(id as string)) ?? null;
-  return { id: String(a.id), email: String(a.email), lang: a.lang === "fr" ? "fr" : "en", customer: a.stripe_customer_id, invoice: inv };
+  const pick = late.map((s: any) => ({ inv: typeof s.latest_invoice === "string" ? s.latest_invoice : s.latest_invoice?.id, unpaid: s.status === "unpaid" }))
+    .find((x: any) => typeof x.inv === "string" && /^in_[A-Za-z0-9]+$/.test(x.inv));
+  return { id: String(a.id), email: String(a.email), lang: a.lang === "fr" ? "fr" : "en", customer: a.stripe_customer_id, invoice: pick?.inv ?? null, unpaid: pick?.unpaid === true };
 }
 function billingLinkMail(lang: string, link: string): { subject: string; html: string } {
   const fr = lang === "fr";
@@ -918,7 +918,14 @@ async function handleBillingLinkOpen(req: Request, body: any): Promise<Response>
     if (!owner) return json({ error: "expired" }, 410);   // paid meanwhile, no longer suspended, or not a payment hold
     let url: string | null = null;
     if (owner.invoice) {
-      const inv = await stripeGetQuick(`invoices/${owner.invoice}`);
+      let inv = await stripeGetQuick(`invoices/${owner.invoice}`);
+      // Past the next renewal date: while a subscription is "unpaid" Stripe leaves each new invoice as a draft, which
+      // cannot be paid, and only paying the newest one reactivates the subscription. So that draft is finalized here,
+      // when the owner opens the link. auto_advance=false: Stripe charges nothing by itself, the owner pays on the page.
+      // A failure throws (503) before the link is used up. Never for past_due: Stripe finalizes and charges those itself.
+      if (inv?.status === "draft" && owner.unpaid && inv?.customer === owner.customer) {
+        inv = await stripePostQuick(`invoices/${owner.invoice}/finalize`, { auto_advance: false }, `billing-link-finalize-${tok.n}`);
+      }
       if (inv?.status === "open" && inv?.customer === owner.customer && typeof inv?.hosted_invoice_url === "string"
           && /^https:\/\/invoice\.stripe\.com\//.test(inv.hosted_invoice_url)) url = inv.hosted_invoice_url;
     }

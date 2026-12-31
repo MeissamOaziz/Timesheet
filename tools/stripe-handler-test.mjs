@@ -93,6 +93,8 @@ const subList = { data: [
 let stripeListFails = false, stripeDelay = 0, invoiceStatus = 'open';
 // Exact Stripe paths answered from this table (the late-invoice card tests); null = Stripe answers an error.
 let stripeObjs = {};
+// Same for POST (finalizing a draft invoice from the billing link).
+let stripePosts = {};
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   if (u.startsWith('https://api.stripe.com/')) {
@@ -100,8 +102,9 @@ globalThis.fetch = async (url, init = {}) => {
     stripeCalls.push({ path: u.replace('https://api.stripe.com/v1/', ''), body, method: init.method || 'GET', idem: (init.headers || {})['Idempotency-Key'] });
     if (stripeDelay) await new Promise(r => setTimeout(r, stripeDelay));
     const sp = u.replace('https://api.stripe.com/v1/', '');
-    if ((init.method || 'GET') === 'GET' && sp in stripeObjs) {
-      const o = stripeObjs[sp];
+    const canned = (init.method || 'GET') === 'GET' ? stripeObjs : stripePosts;
+    if (sp in canned) {
+      const o = canned[sp];
       return o === null ? new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500, headers: { 'content-type': 'application/json' } })
         : new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -256,6 +259,46 @@ ok('...returning to our own fixed page, whatever the request says', pc && pc.bod
 r = await call('billing_link_open', { token: await mint('aaaaaaaa-0000-4000-8000-000000000006') }, ip());
 pc = portalCalls(r)[0];
 ok('no invoice to show: the limited portal too', r.status === 200 && pc && pc.body.includes('customer=cus_NOINV') && pc.body.includes('payment_method_update'));
+
+// Past the next renewal date: the newest invoice of an unpaid subscription is a draft Stripe never finalizes by itself
+const NOINV = 'aaaaaaaa-0000-4000-8000-000000000006', DRAFT_URL = 'https://invoice.stripe.com/i/acct_x/test_draft';
+const subsPath = 'subscriptions?customer=cus_NOINV&status=all&limit=100';
+const lateSub = (status) => ({ data: [{ id: 'sub_noinv', status, latest_invoice: 'in_DRAFT1', items: { data: [] } }] });
+const draft = { id: 'in_DRAFT1', status: 'draft', customer: 'cus_NOINV', hosted_invoice_url: null };
+const blPosts = (x) => x.stripe.filter(c => c.method === 'POST');
+const finalized = { 'invoices/in_DRAFT1/finalize': { ...draft, status: 'open', hosted_invoice_url: DRAFT_URL } };
+stripeObjs = { [subsPath]: lateSub('unpaid'), 'invoices/in_DRAFT1': draft }; stripePosts = finalized;
+r = await call('billing_link', { email: 'mixed.case@acme.test' }, ip());
+ok('unpaid, newest invoice a draft: asking for the link finalizes nothing', r.mail.length === 1 && blPosts(r).length === 0);
+r = await call('billing_link_open', { token: await mint(NOINV), invoice: 'in_EVIL1' }, ip());
+ok('...opening it gives the page to pay that newest invoice', r.status === 200 && r.json?.url === DRAFT_URL && portalCalls(r).length === 0);
+ok('...one single change at Stripe: that draft is finalized, automatic charging off, with an idempotency key',
+  blPosts(r).length === 1 && blPosts(r)[0].path === 'invoices/in_DRAFT1/finalize' && blPosts(r)[0].body === 'auto_advance=false' && !!blPosts(r)[0].idem);
+stripeObjs['invoices/in_DRAFT1'] = finalized['invoices/in_DRAFT1/finalize'];
+r = await call('billing_link_open', { token: await mint(NOINV) }, ip());
+ok('...a later link: already finalized, same page, nothing changed again', r.json?.url === DRAFT_URL && blPosts(r).length === 0);
+stripeObjs['invoices/in_DRAFT1'] = draft; stripePosts = { 'invoices/in_DRAFT1/finalize': null };
+const keepDraft = await mint(NOINV);
+r = await call('billing_link_open', { token: keepDraft }, ip());
+ok('finalizing fails: a plain 503, nothing opened', r.status === 503 && r.json?.error === 'unavailable' && portalCalls(r).length === 0);
+stripePosts = finalized;
+r = await call('billing_link_open', { token: keepDraft }, ip());
+ok('...and the link was not used up', r.status === 200 && r.json?.url === DRAFT_URL);
+r = await call('billing_link_open', { token: keepDraft }, ip());
+ok('...but it still works only once', r.status === 410 && r.stripe.length === 0);
+stripeObjs[subsPath] = lateSub('past_due');
+r = await call('billing_link_open', { token: await mint(NOINV) }, ip());
+ok('past due (Stripe still collecting): a draft is never finalized by us', r.status === 200 && !r.stripe.some(c => /finalize/.test(c.path)) && portalCalls(r).length === 1);
+stripeObjs = { [subsPath]: lateSub('unpaid'), 'invoices/in_DRAFT1': { ...draft, customer: 'cus_OTHER' } };
+r = await call('billing_link_open', { token: await mint(NOINV) }, ip());
+ok('a draft of another customer is never finalized nor shown', !r.stripe.some(c => /finalize/.test(c.path)) && r.json?.url !== DRAFT_URL);
+stripeObjs['invoices/in_DRAFT1'] = draft; stripePosts = { 'invoices/in_DRAFT1/finalize': { ...draft, status: 'open', hosted_invoice_url: 'https://evil.example/x' } };
+r = await call('billing_link_open', { token: await mint(NOINV) }, ip());
+ok('a page that is not on invoice.stripe.com is never returned', r.status === 200 && portalCalls(r).length === 1 && !/evil/.test(r.json?.url || ''));
+stripePosts = { 'invoices/in_DRAFT1/finalize': { ...draft, status: 'paid', hosted_invoice_url: DRAFT_URL } };
+r = await call('billing_link_open', { token: await mint(NOINV) }, ip());
+ok('settled on the spot (credit or zero amount): the portal, no dead payment page', r.status === 200 && portalCalls(r).length === 1);
+stripeObjs = {}; stripePosts = {};
 const [body0, sig0] = tok.split('.');
 const flip = (x) => x.slice(0, -2) + (x.slice(-2, -1) === 'A' ? 'B' : 'A') + x.slice(-1);
 r = await call('billing_link_open', { token: `${body0}.${flip(sig0)}` }, ip());
