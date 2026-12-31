@@ -42,6 +42,7 @@ const tables = {
   audit_log: [],
 };
 const updates = [];
+let processedFails = false, updateFails = false, resendMode = 'ok';
 const field = (x, k) => { const m = /^(\w+)->>(\w+)$/.exec(k); return m ? (x[m[1]] ?? {})[m[2]] : x[k]; };
 const makeBuilder = (name) => {
   const conds = []; let op = 'select', patch = null, row = null;
@@ -54,11 +55,11 @@ const makeBuilder = (name) => {
     ilike(k, pat) { const lit = pat.replace(/\\(.)/g, '$1'); preds.push(x => typeof x[k] === 'string' && x[k].toLowerCase() === lit.toLowerCase()); return b; },
     gt(k, v) { preds.push(x => x[k] > v); return b; },
     limit() { return b; },
-    update(p) { op = 'update'; patch = p; return b; }, upsert() { return b; },
+    update(p) { op = 'update'; patch = p; return b; }, upsert(r) { if (name === 'processed_webhook_events' && !processedFails) (tables[name] = tables[name] || []).push(r); return b; },
     insert(r) { op = 'insert'; row = r; return b; },
     async maybeSingle() { const r = (tables[name] || []).filter(x => conds.every(([k, v]) => x[k] === v)); return { data: r[0] ?? null }; },
     then(res, rej) {
-      if (op === 'update') { updates.push({ name, patch, conds }); return Promise.resolve({ data: null }).then(res, rej); }
+      if (op === 'update') { updates.push({ name, patch, conds }); return Promise.resolve({ data: null, error: updateFails ? { message: 'boom' } : null }).then(res, rej); }
       if (op === 'insert') { (tables[name] = tables[name] || []).push({ ...row, at: new Date().toISOString() }); return Promise.resolve({ data: null, error: null }).then(res, rej); }
       const rows = (tables[name] || []).filter(x => preds.every(p => p(x)));
       return Promise.resolve({ data: rows, count: rows.length, error: null }).then(res, rej);
@@ -115,7 +116,12 @@ globalThis.fetch = async (url, init = {}) => {
     }
     return new Response(JSON.stringify({ id: 'cus_new', url: 'https://stripe.test/session' }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
-  if (u.includes('resend.com')) { mailCalls.push(JSON.parse(String(init.body || '{}'))); return new Response('{}', { status: 200 }); }
+  if (u.includes('resend.com')) {
+    if (resendMode === 'throw') throw new Error('mail service down');
+    if (resendMode === '500') return new Response('no', { status: 500 });
+    mailCalls.push({ ...JSON.parse(String(init.body || '{}')), idem: (init.headers || {})['Idempotency-Key'] });
+    return new Response('{}', { status: 200 });
+  }
   return new Response('{}', { status: 200 });
 };
 await import(pathToFileURL(out).href + '?v=' + Date.now());
@@ -327,8 +333,8 @@ ok('webhook without a signature is still refused (not by the session gate)', w.s
 
 console.log('\n── moving to Growth or Business ends a paid Scheduling add-on (2026-11-26) ──');
 let evN = 0;
-async function webhook(type, obj) {
-  const payload = JSON.stringify({ id: 'evt_' + (++evN) + '_' + Date.now(), type, created: Math.floor(Date.now() / 1000), data: { object: obj } });
+async function webhook(type, obj, id = 'evt_' + (++evN) + '_' + Date.now()) {
+  const payload = JSON.stringify({ id, type, created: Math.floor(Date.now() / 1000), data: { object: obj } });
   const t = Math.floor(Date.now() / 1000);
   const key = await webcrypto.subtle.importKey('raw', new TextEncoder().encode('whsec_x'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = Buffer.from(await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${payload}`))).toString('hex');
@@ -423,5 +429,52 @@ ok('a malformed invoice id is refused before any call', !cw.stripe.some(c => /in
   cw = await cardHook(lateInv({ parent: null, subscription: 'sub_CARD1X1', payment_intent: 'pi_PAID99' }), o); }
 ok('older invoice format (subscription and payment_intent on the invoice) works too', posts(cw).some(c => c.path === 'subscriptions/sub_CARD1X1') && !cw.stripe.some(c => /invoice_payments/.test(c.path)));
 stripeObjs = {};
+
+console.log('\n── a payment that fails: the owner is told at once (2026-12-31) ──');
+tables.companies = [{ admin_id: 'pf1', name: 'Test Bakery & <b>Co</b>\r\nBcc: x' }];
+tables.admins.push({ id: 'pf1', name: 'Test Owner', email: 'test-owner@example.test', parent_admin_id: null, status: 'active', plan: 'starter', stripe_customer_id: 'cus_PF1' });
+// The shape Stripe sends today (API 2026-02-25): the price sits under pricing.price_details, not line.price.
+const failedInv = (over = {}) => ({ id: 'in_PF1', customer: 'cus_PF1', status: 'open', amount_due: 1949, amount_paid: 0, currency: 'cad', attempt_count: 1,
+  billing_reason: 'subscription_cycle', next_payment_attempt: Date.UTC(2027, 0, 5, 15, 30) / 1000,
+  lines: { data: [{ pricing: { price_details: { price: 'price_1TM5NRIhFqyQNAEWBIazJeAo' } } }] }, ...over });
+async function failHook(inv, id) { mailCalls.length = 0; const w = await webhook('invoice.payment_failed', inv, id); return { ...w, mail: [...mailCalls] }; }
+const suspends = (w) => w.updates.some(u => u.name === 'admins' && u.patch.status === 'suspended' && u.conds.some(([k, v]) => k === 'id' && v === 'pf1'));
+let fw = await failHook(failedInv(), 'evt_pf_1');
+let fm = fw.mail[0] || { html: '', subject: '' };
+if (process.env.SAMPLE_OUT) {
+  const keep = tables.companies; tables.companies = [{ admin_id: 'pf1', name: 'Test Bakery Inc.' }];
+  fs.writeFileSync(process.env.SAMPLE_OUT, (await failHook(failedInv())).mail[0].html); tables.companies = keep;
+}
+ok('exactly one email, to the owner inbox, and the account is still suspended as before', fw.status === 200 && fw.mail.length === 1 && fm.to?.length === 1 && suspends(fw));
+ok('...customer email, plan and amount', fm.html.includes('test-owner@example.test') && fm.html.includes('Starter ($19.49/mo)') && fm.html.includes('CAD 19.49') && /Payment failed — CAD 19\.49/.test(fm.subject));
+ok('...what happened to the account, and the next retry in Montreal time', fm.html.includes('Suspended') && /January 5, 2027/.test(fm.html) && /10:30/.test(fm.html));
+ok('...customer text is escaped, and no line break reaches the subject', fm.html.includes('Test Bakery &amp; &lt;b&gt;Co&lt;/b&gt;') && !fm.html.includes('<b>Co') && !/[\r\n]/.test(fm.subject));
+ok('...never called a payment received', !/Payment received/.test(fm.html + fm.subject));
+ok('...the event id is the send key', fm.idem === 'payment-failed-evt_pf_1');
+fw = await failHook(failedInv(), 'evt_pf_1');
+ok('the same Stripe event again: no second email, no second change', fw.status === 200 && fw.mail.length === 0 && fw.updates.length === 0);
+processedFails = true;
+await failHook(failedInv(), 'evt_pf_2'); fw = await failHook(failedInv(), 'evt_pf_2');
+processedFails = false;
+ok('if the event could not be recorded, the repeat carries the same send key (Resend drops it)', fw.mail.length === 1 && fw.mail.every(m => m.idem === 'payment-failed-evt_pf_2'));
+fw = await failHook(failedInv({ attempt_count: 4, next_payment_attempt: null }));
+ok('no retry date from Stripe: says so, without claiming that no retry will come', fw.mail.length === 1 && fw.mail[0].html.includes('No date given by Stripe') && !/1970|Invalid/.test(fw.mail[0].html));
+for (const mode of ['throw', '500']) {
+  resendMode = mode; const id = 'evt_pf_mail_' + mode;
+  fw = await failHook(failedInv(), id); resendMode = 'ok';
+  ok(`mail service failing (${mode}): Stripe still gets 200, the account change is made and the event recorded`, fw.status === 200 && suspends(fw) && tables.processed_webhook_events.some(x => x.id === id));
+}
+updateFails = true; fw = await failHook(failedInv()); updateFails = false;
+ok('suspension not saved: the email says so instead of claiming it', fw.status === 200 && fw.mail.length === 1 && fw.mail[0].html.includes('NOT changed') && !fw.mail[0].html.includes('The account is suspended'));
+{ const o = tables.admins.find(x => x.id === 'pf1'); o.plan = 'free';
+  fw = await failHook(failedInv()); o.plan = 'starter'; }
+ok('Free account with a paid add-on: the email does not promise that it reopens by itself', suspends(fw) && fw.mail[0].html.includes('reopen it by hand') && !fw.mail[0].html.includes('It reopens by itself'));
+fw = await failHook(failedInv({ customer: 'cus_NOBODY', customer_email: 'x"<i>@example.test' }));
+ok('unknown Stripe customer: nothing changed, still one (escaped) email', fw.status === 200 && fw.updates.length === 0 && fw.mail.length === 1 && fw.mail[0].html.includes('No account found') && !fw.mail[0].html.includes('<i>'));
+fw = await failHook(failedInv({ lines: undefined, currency: undefined, amount_due: undefined, attempt_count: undefined, next_payment_attempt: undefined }));
+ok('missing fields: still one email, no "undefined" or "NaN"', fw.status === 200 && fw.mail.length === 1 && !/undefined|NaN/.test(fw.mail[0].html + fw.mail[0].subject));
+mailCalls.length = 0;
+await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'x' }));
+ok('the "Payment received" email now names the plan too, and is otherwise as before', mailCalls.length === 1 && mailCalls[0].html.includes('Starter ($19.49/mo)') && mailCalls[0].html.includes('Payment received') && !/Next retry|Payment failed/.test(mailCalls[0].html) && !mailCalls[0].idem);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

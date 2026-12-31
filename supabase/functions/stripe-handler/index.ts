@@ -215,7 +215,7 @@ function escHtml(s: unknown): string {
 }
 function resolveInvoicePlan(invoice: any): string | undefined {
   for (const line of invoice.lines?.data ?? []) {
-    const priceId = line.price?.id ?? line.plan?.id;
+    const priceId = line.price?.id ?? line.pricing?.price_details?.price ?? line.plan?.id;
     if (priceId && KNOWN_PRICE_TO_PLAN[priceId]) return KNOWN_PRICE_TO_PLAN[priceId];
   }
   return undefined;
@@ -223,29 +223,44 @@ function resolveInvoicePlan(invoice: any): string | undefined {
 function paymentEmailHtml(opts: {
   amount: string; currency: string; reason: string; customerLabel: string;
   email: string; planLabel: string; stripeCustomerId: string;
+  failed?: { rows: Array<[string, string]>; note: string };   // set = the "Payment failed" version of the same card
 }): string {
+  const title = opts.failed
+    ? `<div style="font-size:18px;font-weight:700;color:#dc2626">&#9888;&#65039; Payment failed</div>`
+    : `<div style="font-size:18px;font-weight:700;color:#22c55e">&#128176; Payment received</div>`;
+  const extraRows = (opts.failed?.rows ?? []).map(([k, v]) =>
+    `
+      <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">${escHtml(k)}</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right">${escHtml(v)}</td></tr>`).join("");
+  const note = opts.failed
+    ? `
+    <div style="margin-top:18px;padding:12px 14px;background:#fef2f2;border-radius:8px;font-size:13px;line-height:1.5;color:#1e293b">${escHtml(opts.failed.note)}</div>`
+    : "";
   return `<!DOCTYPE html><html><body style="margin:0;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:28px 16px"><tr><td align="center">
 <table width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08)">
-  <tr><td style="background:#ffffff;border-bottom:1px solid #e2e8f0;padding:20px 28px"><div style="font-size:18px;font-weight:700;color:#22c55e">&#128176; Payment received</div></td></tr>
+  <tr><td style="background:#ffffff;border-bottom:1px solid #e2e8f0;padding:20px 28px">${title}</td></tr>
   <tr><td style="padding:22px 28px">
     <div style="font-size:28px;font-weight:700;color:#1e293b;margin-bottom:4px">${escHtml(opts.currency)} ${escHtml(opts.amount)}</div>
     <div style="font-size:13px;color:#64748b;margin-bottom:18px">${escHtml(opts.reason)}</div>
     <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#1e293b">
       <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">Customer</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right;font-weight:600">${escHtml(opts.customerLabel)}</td></tr>
       <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">Email</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right">${escHtml(opts.email || "—")}</td></tr>
-      <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">Item</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right">${escHtml(opts.planLabel)}</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">Item</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right">${escHtml(opts.planLabel)}</td></tr>${extraRows}
       <tr><td style="padding:6px 0;border-top:1px solid #e2e8f0;color:#64748b">Stripe customer</td><td style="padding:6px 0;border-top:1px solid #e2e8f0;text-align:right;font-family:monospace;font-size:11px">${escHtml(opts.stripeCustomerId)}</td></tr>
-    </table>
+    </table>${note}
   </td></tr>
 </table></td></tr></table></body></html>`;
 }
-async function sendMail(to: string, subject: string, html: string): Promise<boolean> {
+// idempotencyKey: Resend sends only once for the same key (kept 24 h).
+async function sendMail(to: string, subject: string, html: string, idempotencyKey?: string): Promise<boolean> {
   if (!RESEND_API_KEY) { console.error("RESEND_API_KEY not set — email not sent"); return false; }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json",
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+      },
       body: JSON.stringify({ from: "PunchClock Crew <noreply@punchclock.ca>", to: [to], subject, html }),
       signal: AbortSignal.timeout(10000),
     });
@@ -256,8 +271,8 @@ async function sendMail(to: string, subject: string, html: string): Promise<bool
     return false;
   }
 }
-async function sendOwnerEmail(subject: string, html: string): Promise<void> {
-  await sendMail(OWNER_INBOX, subject, html);
+async function sendOwnerEmail(subject: string, html: string, idempotencyKey?: string): Promise<void> {
+  await sendMail(OWNER_INBOX, subject, html, idempotencyKey);
 }
 async function notifyPayment(invoice: any, adminId: string): Promise<void> {
   // A $0 invoice (100%-off coupon, a credit-balance top-up) is not a payment — nothing moved.
@@ -274,6 +289,48 @@ async function notifyPayment(invoice: any, adminId: string): Promise<void> {
     email: contact?.email ?? "", planLabel, stripeCustomerId: String(invoice.customer ?? ""),
   });
   await sendOwnerEmail(`💰 Payment received — ${currency} ${amount} (${customerLabel})`, html);
+}
+// A charge that did not go through: the owner hears at once, for every attempt (Stripe sends one event per try).
+// account: what the webhook really did, so the email never claims a suspension that was not saved.
+// The event id is the send key: a redelivery that slips past processed_webhook_events still mails only once.
+type FailedAccount = "suspended" | "suspended_free" | "update_failed" | "not_found";
+const FAILED_ACCOUNT_TEXT: Record<FailedAccount, { state: string; note: string }> = {
+  suspended: { state: "Suspended",
+    note: "The account is suspended: the owner cannot sign in, and co-admins and managers are blocked. Tablets and employee apps keep recording hours. It reopens by itself once the invoice is paid." },
+  // Free plan with a paid add-on: the invoice.payment_succeeded branch reopens paid plans only.
+  suspended_free: { state: "Suspended",
+    note: "The account is suspended: the owner cannot sign in, and co-admins and managers are blocked. Tablets and employee apps keep recording hours. It is on the Free plan with a paid add-on, so it does NOT reopen by itself after payment: reopen it by hand." },
+  update_failed: { state: "NOT changed (error)",
+    note: "The account should have been suspended, but saving that failed. Check it in the admin." },
+  not_found: { state: "No account found",
+    note: "No PunchClock Crew account was found for this Stripe customer, so nothing was changed. Check the customer in Stripe." },
+};
+async function notifyPaymentFailed(invoice: any, adminId: string | null, account: FailedAccount, eventId: string): Promise<void> {
+  const [contact, companies] = adminId
+    ? await Promise.all([getAdminContact(adminId), getCompanyNames(adminId)])
+    : [null, [] as string[]];
+  const plan = resolveInvoicePlan(invoice);
+  const planLabel = plan ? (PLAN_LABELS[plan] ?? plan) : "Unknown item";
+  const amount = ((Number(invoice.amount_due) || 0) / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const currency = String(invoice.currency ?? "cad").toUpperCase();
+  const email = String(contact?.email || invoice.customer_email || "");
+  const customerLabel = companies.length ? companies.join(", ") : String(contact?.name || invoice.customer_name || email || "Unknown customer");
+  const nextTry = Number(invoice.next_payment_attempt);
+  const retry = nextTry > 0
+    ? new Date(nextTry * 1000).toLocaleString("en-CA", { timeZone: "America/Toronto", dateStyle: "long", timeStyle: "short" })
+    : "No date given by Stripe";
+  const html = paymentEmailHtml({
+    amount, currency, customerLabel, email, planLabel,
+    reason: BILLING_REASON_LABELS[invoice.billing_reason as string] ?? (invoice.billing_reason || "Payment"),
+    stripeCustomerId: String(invoice.customer ?? ""),
+    failed: {
+      rows: [["Attempt", String(Number(invoice.attempt_count) || 1)], ["Next retry", retry], ["Account", FAILED_ACCOUNT_TEXT[account].state]],
+      note: FAILED_ACCOUNT_TEXT[account].note,
+    },
+  });
+  // A line break in a subject makes the mail service refuse the whole email.
+  const subjectLabel = customerLabel.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").slice(0, 120);
+  await sendOwnerEmail(`⚠️ Payment failed — ${currency} ${amount} (${subjectLabel})`, html, `payment-failed-${eventId}`);
 }
 // ── Idempotency helper ───────────────────────────────────────────────────────
 async function isAlreadyProcessed(eventId: string): Promise<boolean> {
@@ -1108,10 +1165,19 @@ async function handleWebhook(req: Request) {
       }).eq("id", admin.id);
     }
   } else if (event.type === "invoice.payment_failed") {
-    const admin = await getAdminByCustomerId(event.data.object.customer);
-    if (admin) await supabase.from("admins").update({
-      status: "suspended"
-    }).eq("id", admin.id);
+    const invoice = event.data.object;
+    const admin = await getAdminByCustomerId(invoice.customer);
+    let account: FailedAccount = "not_found";
+    if (admin) {
+      const { error } = await supabase.from("admins").update({
+        status: "suspended"
+      }).eq("id", admin.id);
+      if (error) console.error("payment_failed: suspension not saved:", error.message);
+      account = error ? "update_failed" : admin.plan === "free" ? "suspended_free" : "suspended";
+    }
+    // Never allowed to fail the webhook (see the note on notifyPayment below).
+    try { await notifyPaymentFailed(invoice, admin?.id ?? null, account, event.id); }
+    catch (e) { console.error("notifyPaymentFailed failed:", (e as Error).message); }
   } else if (event.type === "invoice.payment_succeeded") {
     const invoice = event.data.object;
     const admin = await getAdminByCustomerId(invoice.customer);
