@@ -22,6 +22,14 @@ const ROOT = join(HERE, '..');
 const OUT  = join(ROOT, 'assets', 'screenshots');
 const LANGS = ['en', 'fr'];
 
+// The demo café fills only the six days before "now", so what a shot shows depends on the day
+// it is taken: on a bad day the payroll report covers one or two worked days, and on a public
+// holiday the home page shows a café working on New Year's Day. Every shot is therefore taken
+// at the same moment: an ordinary Tuesday afternoon, two days after a pay period closed, in
+// the café's own time zone. Override with SHOT_NOW=2027-03-09T14:55:00-05:00 if ever needed.
+const SHOT_NOW = new Date(process.env.SHOT_NOW || '2027-01-12T14:55:00-05:00');
+const SHOT_ZONE = 'America/Toronto';
+
 // The tool serves the site itself rather than depending on a separate terminal running
 // http-server — one command, no port juggling, no half-finished runs when that process dies.
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png',
@@ -100,9 +108,9 @@ const SHOTS = [
     id: '05-find-pin', kind: 'help', page: 'admin',
     title: T('Forgot a PIN? Reveal it here', 'NIP oublié? Affichez-le ici'),
     annotate: [
-      { fn:'ring',  sel:'[id^=pincell-] button' },
-      { fn:'arrow', sel:'[id^=pincell-] button', side:'auto',
-        text: T('Click Show to reveal an\nemployee\'s PIN', 'Cliquez sur Afficher pour voir\nle NIP d\'un employé') },
+      { fn:'ring',  sel:'[data-pincell] button' },
+      { fn:'arrow', sel:'[data-pincell] button', side:'auto',
+        text: T('Click Show to reveal an\nemployee\'s PIN', 'Cliquez sur Voir pour afficher\nle NIP d\'un employé') },
     ],
   },
   {
@@ -123,7 +131,7 @@ const SHOTS = [
     title: T('Step 3 — Open this link on the tablet', 'Étape 3 — Ouvrez ce lien sur la tablette'),
     annotate: [
       { fn:'ring',  sel:'#kioskUrlDisplay' },
-      { fn:'arrow', sel:'#kioskUrlDisplay', side:'bottom',
+      { fn:'arrow', sel:'#kioskUrlDisplay', side:'right',
         text: T('Copy this link, or scan the QR\ncode with the tablet', 'Copiez ce lien, ou scannez le\ncode QR avec la tablette') },
     ],
   },
@@ -173,8 +181,14 @@ const SHOTS = [
   },
   {
     id: '11-fix-a-punch', kind: 'help', page: 'activity',
+    // Activity opens on "By shift". The Edit and Delete buttons the article names are in
+    // "Every punch", so the picture shows that view and marks the switch as the first click.
+    before: async p => { await p.evaluate(() => setActView('punch')); await sleep(500); },
     title: T('Someone forgot to clock out? Fix it here', 'Quelqu\'un a oublié de pointer? Corrigez-le ici'),
     annotate: [
+      { fn:'badge', sel:'#actViewPunch', n:'1', corner:'tr' },
+      { fn:'ring',  sel:'#actViewPunch' },
+      { fn:'badge', sel:'#activityBody tr:first-child button', n:'2', corner:'tl' },
       { fn:'ring',  sel:'#activityBody tr:first-child button' },
       { fn:'arrow', sel:'#activityBody tr:first-child button', side:'auto',
         text: T('Edit any punch — every change\nis logged', 'Modifiez tout pointage — chaque\nchangement est journalisé') },
@@ -264,7 +278,12 @@ const SHOTS = [
     before: async p => { await p.evaluate(() => { try { generateReport(); } catch(e){} }); await sleep(900); },
   },
   { id:'product-schedule', kind:'landing', page:'schedule' },
-  { id:'product-activity', kind:'landing', page:'activity' },
+  // Shown on a topic page under "every punch, with Edit and Delete for a manager": that is the
+  // "Every punch" view. (The home page's picture, further down, is the "By shift" view.)
+  {
+    id:'product-activity', kind:'landing', page:'activity',
+    before: async p => { await p.evaluate(() => setActView('punch')); await sleep(500); },
+  },
   { id:'product-punch-mobile', kind:'landing', page:'punch', viewport:{ width:414, height:860 } },
   { id:'product-dashboard-dark', kind:'landing', page:'dashboard', theme:'dark' },
   // The home page's "See who is in" block: the Activity screen as it is today (by shift), light and dark.
@@ -274,7 +293,10 @@ const SHOTS = [
 
 // ── Runner ───────────────────────────────────────────────────────────────────
 async function newPage(browser, { width, height, theme, lang, url }) {
-  const page = await browser.newPage({ viewport:{ width, height }, deviceScaleFactor:2 });
+  const page = await browser.newPage({ viewport:{ width, height }, deviceScaleFactor:2, timezoneId: SHOT_ZONE });
+  // The clock starts at SHOT_NOW and then runs normally. A clock that stands still would leave
+  // the map blank: its tiles fade in by comparing two readings of the time.
+  await page.clock.install({ time: SHOT_NOW });
   page.on('pageerror', e => console.warn('   page error:', e.message));
   await page.goto(url, { waitUntil:'domcontentloaded' });
   await page.evaluate(t => {
@@ -372,6 +394,15 @@ async function run() {
         // Captured at 2x for crisp text, then published as WebP — these are flat-colour UI
         // shots, so WebP holds up losslessly-looking at a fraction of the PNG weight, which
         // matters because several of them land on the landing page.
+        // The admin screens are set in Inter and Archivo, which the browser only fetches once a
+        // screen asks for them. Wait for them, or a shot can be taken in the fallback font.
+        await page.evaluate(async () => {
+          try {
+            await Promise.all(['400 14px Inter', '600 14px Inter', '700 14px Inter', '700 24px Archivo']
+              .map(f => document.fonts.load(f)));
+            await document.fonts.ready;
+          } catch (e) {}
+        });
         const raw = await page.screenshot({ ...(clip ? { clip } : {}) });
         const file = join(OUT, `${shot.id}-${lang}.webp`);
         await sharp(raw).webp({ quality: 82 }).toFile(file);
