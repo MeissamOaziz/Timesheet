@@ -129,8 +129,9 @@ console.log('\n── When the hourly email limit is reached ──────�
 
 console.log('\n── Mid-width screens: tables are reachable ──────');
 {
-  // 800 to 1,250 px with the sidebar open is where a 966 px table is wider than its box. The right-hand columns
-  // (Phone, Status, Actions) must be reachable by scrolling, never cut off.
+  // 800 to 1,250 px with the sidebar open is where a wide table is wider than its box. The right-hand columns
+  // must be reachable by scrolling, never cut off. The Employees table was the widest (966 px); since its
+  // Department and Code moved under the name and its actions behind "Edit" and a menu, it fits without scrolling.
   for (const W of [800, 900, 1100, 1250]) {
     const p = await demoPage(W, 800, 'en');
     for (const pg of ['admin', 'activity', 'reports', 'timeoff']) {
@@ -149,9 +150,9 @@ console.log('\n── Mid-width screens: tables are reachable ──────
       ok(`${W} px, ${pg}: every column can be reached`, r.length === 0 || r.every(x => x.lastReachable && (!x.over || /auto|scroll/.test(x.ox))), JSON.stringify(r));
     }
     await p.evaluate(() => navigate('admin')); await sleep(600);
-    const emp = await p.evaluate(() => { const w = document.querySelector('#tab-employees .table-wrap'); w.scrollLeft = w.scrollWidth; const b = [...document.querySelectorAll('#empTableBody tr:first-child .icon-btn')].map(x => x.getBoundingClientRect().right); return { editVisible: b.length > 0 && Math.max(...b) <= w.getBoundingClientRect().right + 1, phone: !!document.querySelector('#empTableBody .ph-cell') }; });
-    ok(`${W} px: the Employees Actions buttons can be scrolled into view`, emp.editVisible, JSON.stringify(emp));
-    if (W === 900) ok('900 px: the Employees table really is wider than its box here (so the checks above are not vacuous)', await p.evaluate(() => { const w = document.querySelector('#tab-employees .table-wrap'); return w.querySelector('table').getBoundingClientRect().width > w.clientWidth + 1; }));
+    const emp = await p.evaluate(() => { const w = document.querySelector('#tab-employees .table-wrap'); w.scrollLeft = w.scrollWidth; const b = [...document.querySelectorAll('#empTableBody tr:first-child .emp-edit, #empTableBody tr:first-child .emp-more')].map(x => x.getBoundingClientRect().right); return { editVisible: b.length === 2 && Math.max(...b) <= w.getBoundingClientRect().right + 1, phone: !!document.querySelector('#empTableBody .ph-cell') }; });
+    ok(`${W} px: Edit and the three dots of an Employees row are in view`, emp.editVisible, JSON.stringify(emp));
+    ok(`${W} px: the Employees table fits its box, nothing to scroll sideways`, await p.evaluate(() => { const w = document.querySelector('#tab-employees .table-wrap'); return w.querySelector('table').getBoundingClientRect().width <= w.clientWidth + 1; }));
     ok(`${W} px: no page errors`, p._errs.length === 0, p._errs.join(' / '));
     await p.context().close();
   }

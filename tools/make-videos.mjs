@@ -136,7 +136,7 @@ const VIDEOS = [
     async steps(v) {
       await v.cap(1, T('Open Employees', 'Ouvrez Employés'));            await v.wait(700);
       await v.nav('admin');
-      await v.cap(2, T('Press Add Employee', 'Touchez Ajouter un employé')); await v.wait(500);
+      await v.cap(2, T('Press Add employee', 'Touchez Ajouter un employé')); await v.wait(500);
       await v.tap('#adminHeaderBtn', 1000);
       await v.cap(3, T('Type their name', 'Tapez son nom'));              await v.wait(400);
       await v.type('#empName', 'Camille Roy');
@@ -149,7 +149,7 @@ const VIDEOS = [
       await v.cap(6, T('Save', 'Enregistrer'));                           await v.wait(400);
       await v.tap('#addEmpModal .modal-footer .btn-primary', 1500);
       await v.cap(7, T('Print PIN cards to hand out', 'Imprimez des cartes NIP à distribuer')); await v.wait(1200);
-      await v.glide('#page-admin button[onclick*="printPinCards"]'); await v.wait(1800);
+      await v.glide('#page-admin button[onclick*="printPinCards"]:visible'); await v.wait(1800);
     },
   },
   {
@@ -204,7 +204,9 @@ const VIDEOS = [
     async steps(v) {
       await v.cap(1, T('Open Employees', 'Ouvrez Employés'));            await v.wait(700);
       await v.nav('admin');
-      await v.cap(2, T('To see their PIN, press Show', 'Pour voir son NIP, touchez Voir')); await v.wait(600);
+      await v.cap(2, T('To see their PIN, press the eye', 'Pour voir son NIP, touchez l’œil')); await v.wait(600);
+      // On a phone each person is one short row: open it first, the PIN and Edit are inside.
+      if (await v.page.locator('#empCardsContainer .emp-prow-head:visible').count()) await v.tap('#empCardsContainer .emp-prow[data-emp="demo-e2"] .emp-prow-head', 700);
       await v.tap(`#page-admin [onclick="revealPin('demo-e2')"]:visible`, 2200);
       await v.cap(3, T('Or give them a new one: press Edit', 'Ou donnez-en un nouveau : touchez Modifier')); await v.wait(500);
       await v.tap(`#page-admin [onclick="editEmployee('demo-e2')"]:visible`, 1100);

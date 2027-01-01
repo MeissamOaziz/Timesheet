@@ -727,7 +727,6 @@ tr:last-child td{border-bottom:none;}
 tr:hover td{background:rgba(255,255,255,.02);}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 th.num{text-align:right;}
-#empTableBody tr:nth-child(even) td{background:rgba(255,255,255,.018);}
 th.sort-th{cursor:pointer;user-select:none;white-space:nowrap;}
 th.sort-th:hover{color:var(--text);}
 .sort-arrow{margin-left:3px;opacity:.3;font-size:9px;vertical-align:middle;}
@@ -1489,8 +1488,6 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
   .modal-footer{flex-direction:column-reverse;}
   .modal-footer button{width:100%;}
   .filter-bar{grid-template-columns:1fr;}
-  /* The Employees filter bar sets its columns inline (5 of them), which beat the rule above: in French "Cartes NIP" pushed the page sideways. */
-  #empFilterBar{grid-template-columns:1fr 1fr!important;}
 
   /* Stats */
   .stats-grid{grid-template-columns:1fr 1fr;}
@@ -2324,6 +2321,108 @@ body.app-look input[type="checkbox"],body.app-look input[type="radio"]{accent-co
   :where(body.app-look) .page-header{margin-bottom:18px;}
   :where(body.app-look) .page-header h1,:where(body.app-look) .set-head h1,body.app-look .qbp .q-head h1{font-size:20px;}
 }
+/* ── Employees list: initials, code and department under the name, "Edit" plus a menu, one filter line,
+      and on a phone one short row per person that opens. These rules sit outside the app look on purpose:
+      the markup is the same for every browser, so an old one gets the layout with today's colours. ── */
+.emp-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+.emp-count{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:15px;font-weight:500;color:var(--text3);margin-left:10px;letter-spacing:0;}
+.emp-head-btns{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.emp-head-btns .emp-pincards-btn{width:auto;padding:9px 14px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;}
+/* filter line */
+#empFilterBar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:none;border:0;border-radius:0;padding:0;margin-bottom:14px;}
+#empFilterBar .emp-f-search{position:relative;flex:0 1 340px;min-width:200px;}
+#empFilterBar .emp-f-search .ic{position:absolute;left:12px;top:50%;width:16px;height:16px;margin-top:-8px;color:var(--text3);pointer-events:none;}
+#empFilterBar input,#empFilterBar select{height:40px;border-width:1px;border-radius:8px;}
+#empFilterBar .emp-f-search input{padding-left:36px;}
+#empFilterBar .emp-f-more{display:flex;flex-wrap:wrap;gap:10px;}
+#empFilterBar .emp-f-more select{width:auto;max-width:240px;padding:0 12px;}
+.emp-fbtn{display:none;position:relative;width:40px;height:40px;flex:0 0 40px;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;background:var(--field,var(--surface2));color:var(--text2);font-size:18px;cursor:pointer;}
+.emp-fbtn.on::after{content:'';position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--primary,var(--accent));}
+/* ticked rows */
+#empBulkBar{align-items:center;gap:4px;flex-wrap:wrap;background:var(--primary,var(--accent));color:var(--on-primary,#fff);border-radius:10px;padding:8px 10px 8px 16px;margin-bottom:10px;}
+#empBulkCount{font-size:14px;font-weight:600;}
+#empBulkBar .emp-bulk-sp{flex:1;}
+#empBulkBar button{display:inline-flex;align-items:center;gap:6px;background:none;border:0;border-radius:6px;padding:7px 10px;font-family:inherit;font-size:13px;font-weight:600;color:inherit;white-space:nowrap;cursor:pointer;}
+#empBulkBar button:hover,#empBulkBar button.open{background:rgba(127,127,127,.28);}
+#empBulkBar button:focus-visible{outline:2px solid currentColor;outline-offset:1px;}
+/* table */
+#tab-employees th.emp-c-cb,#tab-employees td.emp-c-cb{width:44px;text-align:center;padding-right:0;}
+#tab-employees .emp-cb,#empSelectAll{width:16px;height:16px;cursor:pointer;accent-color:var(--primary,var(--accent));vertical-align:middle;}
+#tab-employees .emp-cb:disabled{cursor:default;}
+#empTableBody td{padding-top:11px;padding-bottom:11px;vertical-align:middle;}
+#empTableBody tr.emp-sel td{background:rgba(var(--accent-rgb,79,142,247),.07);}
+#empTableBody tr.emp-orphan{opacity:.75;}
+/* A very long name wraps instead of squeezing the other columns */
+.emp-who{display:flex;align-items:center;gap:12px;min-width:0;max-width:340px;}
+.emp-who>div{min-width:0;}
+.emp-ini{position:relative;width:36px;height:36px;flex:0 0 36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;letter-spacing:0;overflow:hidden;}
+.emp-ini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.emp-ini-0{background:#27376B;color:#C9D6FF;}.emp-ini-1{background:#1D4A36;color:#B4E6CB;}.emp-ini-2{background:#54400F;color:#FFD98A;}
+.emp-ini-3{background:#3E2E6B;color:#DACBFF;}.emp-ini-4{background:#5A2628;color:#FFC9C9;}.emp-ini-5{background:#1B4A52;color:#B5E6EE;}
+[data-theme="light"] .emp-ini-0{background:#E3EAFB;color:#1F3A8A;}[data-theme="light"] .emp-ini-1{background:#DDF3E7;color:#14643C;}[data-theme="light"] .emp-ini-2{background:#FFF0CF;color:#7A4B00;}
+[data-theme="light"] .emp-ini-3{background:#EDE4FB;color:#53309A;}[data-theme="light"] .emp-ini-4{background:#FCE1E1;color:#9B2226;}[data-theme="light"] .emp-ini-5{background:#DCF1F5;color:#0F5661;}
+.emp-name{font-weight:600;color:var(--text);line-height:1.3;overflow-wrap:anywhere;}
+.emp-sub{font-size:13px;color:var(--text3);line-height:1.3;margin-top:1px;}
+.emp-gone{color:var(--red);}
+tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--text3);}
+#tab-employees .emp-also{font-size:12px;color:var(--text3);margin-top:2px;}
+.emp-pin{display:inline-flex;align-items:center;gap:8px;background:none;border:0;border-radius:6px;padding:6px 4px;margin:-6px -4px;font-family:inherit;font-size:14px;font-weight:600;letter-spacing:2px;color:var(--text);cursor:pointer;}
+.emp-pin .ic{width:16px;height:16px;color:var(--text3);}
+.emp-pin:hover .ic{color:var(--text);}
+.emp-pin-shown{font-weight:600;letter-spacing:2px;color:var(--green);font-variant-numeric:tabular-nums;}
+#tab-employees .ph-cell{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;}
+.emp-status{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;}
+.emp-status i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--green);}
+.emp-status.off{color:var(--text3);}
+.emp-status.off i{background:var(--text3);}
+#tab-employees td.emp-c-act{width:1%;text-align:right;white-space:nowrap;}
+.emp-acts{display:inline-flex;align-items:center;gap:2px;}
+.emp-edit,.emp-more{background:none;border:0;border-radius:6px;font-family:inherit;font-size:14px;font-weight:600;color:var(--text);cursor:pointer;}
+.emp-edit{padding:7px 10px;}
+.emp-more{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:var(--text2);font-size:18px;}
+.emp-edit:hover,.emp-more:hover,.emp-more.open{background:var(--surface2);color:var(--text);}
+.emp-edit:focus-visible,.emp-more:focus-visible,.emp-pin:focus-visible,.emp-fbtn:focus-visible,.emp-prow-head:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+/* the small menu behind the three dots and behind "More" */
+.pop-menu{position:fixed;z-index:990;min-width:200px;max-width:min(320px,calc(100vw - 16px));background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(8,14,40,.22);padding:6px;}
+.pop-menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:9px 10px;font-family:inherit;font-size:14px;font-weight:500;color:var(--text);cursor:pointer;}
+.pop-menu button .ic{width:16px;height:16px;color:var(--text2);}
+.pop-menu button:hover,.pop-menu button:focus-visible{background:var(--surface2);outline:0;}
+.pop-menu button.danger,.pop-menu button.danger .ic{color:var(--red);}
+.pop-menu .pop-sep{height:1px;background:var(--border);margin:6px 0;}
+/* phone rows (drawn for every width, shown only on a phone, like the cards they replace) */
+#empCardsContainer .emp-plist{display:none;}
+@media(max-width:768px){
+  .emp-head-btns .emp-pincards-btn{display:none!important;}
+  #empFilterBar .emp-f-search{flex:1 1 0;min-width:0;}
+  .emp-fbtn{display:inline-flex;}
+  #empFilterBar .emp-f-more{display:none;flex:1 1 100%;flex-direction:column;}
+  #empFilterBar.open .emp-f-more{display:flex;}
+  #empFilterBar .emp-f-more select{width:100%;max-width:none;}
+  #empBulkBar{display:none!important;}   /* no tick boxes on a phone: actions on several people stay on a computer or tablet */
+  #empCardsContainer .emp-plist{display:block;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .emp-prow+.emp-prow{border-top:1px solid var(--border);}
+  .emp-prow-head{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:none;border:0;text-align:left;font-family:inherit;font-size:14px;color:var(--text);cursor:pointer;}
+  .emp-prow-mid{display:block;flex:1;min-width:0;}
+  .emp-prow .emp-name,.emp-prow .emp-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .emp-prow .emp-name{font-size:15px;}
+  .emp-prow-head .ph-card{flex:0 0 auto;}
+  .emp-prow-head .pill{white-space:nowrap;}
+  .emp-chev{width:16px;height:16px;flex:0 0 16px;color:var(--text3);}
+  .emp-prow.open .emp-chev{transform:rotate(90deg);}
+  .emp-pbody{padding:0 14px 14px 62px;}
+  .emp-kv{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);}
+  .emp-kv b{font-weight:500;color:var(--text);}
+  .emp-kv.ph-card{display:none;}
+  body.phone-on .emp-kv.ph-card{display:flex;}
+  .emp-pbtns{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid var(--border);}
+  .emp-pbtns button{flex:1 1 auto;width:auto;min-width:0;height:40px;padding:0 12px;font-size:14px;white-space:nowrap;}
+  .emp-pbtns .emp-pmore{flex:0 0 44px;font-size:18px;}
+}
+/* the narrowest phones: the opened part uses the full width of the row */
+@media(max-width:400px){
+  .emp-pbody{padding-left:14px;}
+  .emp-kv>span:first-child{flex:0 1 auto;min-width:0;}
+}
 </style>
 <script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 <body class="nav-sidebar">
@@ -2427,6 +2526,9 @@ body.app-look input[type="checkbox"],body.app-look input[type="radio"]{accent-co
      is x 4-20, y 3-21, which with the set's 2px stroke gives exactly the 18x20 the others have. -->
 <symbol id="i-nav-admins" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 5.8V12c0 4.9-3.9 7.6-8 9-4.1-1.4-8-4.1-8-9V5.8Z"/><circle cx="12" cy="10.5" r="2"/></symbol>
 <symbol id="i-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></symbol>
+<symbol id="i-chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></symbol>
 </defs></svg>
   <nav class="land-nav">
     <div class="land-logo" title="PunchClock Crew"><svg class="crew-mark" aria-hidden="true"><use href="#i-crew-mark"/></svg><span class="land-wordmark">PunchClock Crew</span></div>
@@ -3855,7 +3957,10 @@ body.app-look input[type="checkbox"],body.app-look input[type="radio"]{accent-co
     <!-- Heading + primary action both follow the active tab, so they carry no data-i18n:
          _syncAdminHeading()/_syncAdminHeaderBtn() own their text (see applyAllTranslations). -->
     <div><h1 id="adminTitle">Admin Panel</h1><p id="adminSub">Manage employees and sites</p></div>
-    <button class="btn-primary" id="adminHeaderBtn" style="width:auto;padding:9px 18px" onclick="adminHeaderAction()">+ Add Employee</button>
+    <div class="emp-head-btns">
+      <button type="button" class="btn-secondary emp-pincards-btn" id="empPinCardsBtn" onclick="printPinCards()" title="" data-i18n-title="pin.printHint"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg><span data-i18n="pin.print">PIN cards</span></button>
+      <button class="btn-primary" id="adminHeaderBtn" style="width:auto;padding:9px 18px" onclick="adminHeaderAction()">+ Add employee</button>
+    </div>
   </div>
   <!-- MISSED PUNCH REQUESTS -->
   <div id="missedPunchRequestsSection" class="missedPunchSection" style="display:none;margin-bottom:18px;background:var(--surface);border:1.5px solid rgba(245,158,11,0.35);border-radius:var(--radius);padding:14px 16px">
@@ -3873,45 +3978,41 @@ body.app-look input[type="checkbox"],body.app-look input[type="radio"]{accent-co
   </div>
   <!-- EMPLOYEES TAB -->
   <div id="tab-employees">
-    <div class="filter-bar" id="empFilterBar" style="grid-template-columns:1fr 1fr auto auto auto;margin-bottom:14px;padding:12px 15px">
-      <div><label data-i18n="admin.search">Search</label><input type="text" id="empSearch" data-i18n="admin.searchPlaceholder" placeholder="Name, department..." oninput="renderEmployees()"></div>
-      <div><label data-i18n="admin.site">Site</label><select id="empSiteFilter" onchange="renderEmployees()"><option value="" data-i18n="admin.allSites">All Sites</option></select></div>
-      <div><label data-i18n="admin.col.status">Status</label>
-        <select id="empStatusFilter" onchange="renderEmployees()">
-          <option value="" data-i18n="admin.allStatuses">All</option>
-          <option value="active" data-i18n="admin.active">Active</option>
-          <option value="inactive" data-i18n="admin.inactive">Inactive</option>
-        </select>
-      </div>
-      <div><label data-i18n="admin.dept">Department</label><select id="empDeptFilter" onchange="renderEmployees()"><option value="" data-i18n="admin.allDepts">All Depts</option></select></div>
-      <div style="display:flex;align-items:flex-end">
-        <button class="btn-secondary" style="width:auto;padding:9px 14px;font-size:12px;white-space:nowrap" onclick="printPinCards()" title="" data-i18n-title="pin.printHint"><svg class="ic" style="margin-right:6px"><use href="#i-printer"/></svg><span data-i18n="pin.print">PIN cards</span></button>
+    <div class="filter-bar" id="empFilterBar">
+      <div class="emp-f-search"><label class="emp-vh" for="empSearch" data-i18n="admin.search">Search</label><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="text" id="empSearch" data-i18n="emp.searchPh" placeholder="Search name, code or department" oninput="renderEmployees()"></div>
+      <button type="button" class="emp-fbtn" id="empFilterBtn" onclick="toggleEmpFilters()" aria-expanded="false" aria-controls="empFilterMore" title="" data-i18n-title="emp.filters"><svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg><span class="emp-vh" data-i18n="emp.filters">Filters</span></button>
+      <button type="button" class="emp-fbtn" onclick="printPinCards()" title="" data-i18n-title="pin.printHint"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg><span class="emp-vh" data-i18n="pin.print">PIN cards</span></button>
+      <div class="emp-f-more" id="empFilterMore">
+        <div><label class="emp-vh" for="empSiteFilter" data-i18n="admin.site">Site</label><select id="empSiteFilter" onchange="renderEmployees()"><option value="" data-i18n="emp.fSite">Site: All</option></select></div>
+        <div><label class="emp-vh" for="empStatusFilter" data-i18n="admin.col.status">Status</label>
+          <select id="empStatusFilter" onchange="renderEmployees()">
+            <option value="" data-i18n="emp.fStatus">Status: All</option>
+            <option value="active" data-i18n="admin.active">Active</option>
+            <option value="inactive" data-i18n="admin.inactive">Inactive</option>
+          </select>
+        </div>
+        <div><label class="emp-vh" for="empDeptFilter" data-i18n="admin.dept">Department</label><select id="empDeptFilter" onchange="renderEmployees()"><option value="" data-i18n="emp.fDept">Department: All</option></select></div>
       </div>
     </div>
-    <!-- Bulk action toolbar -->
-    <div id="empBulkBar" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(var(--accent-rgb,79,142,247),.08);border:1.5px solid rgba(var(--accent-rgb,79,142,247),.3);border-radius:var(--r-md);padding:10px 14px;margin-bottom:10px">
-      <span id="empBulkCount" style="font-size:13px;font-weight:600;color:var(--accent)">0 selected</span>
-      <div style="flex:1"></div>
-      <button class="btn-amber" style="width:auto;padding:6px 14px;font-size:12px" onclick="bulkSendReport()"><svg class="ic" style="margin-right:5px"><use href="#i-mail"/></svg><span data-i18n="bulk.sendReport">Send Report</span></button>
-      <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px;color:var(--amber);border-color:var(--amber)" onclick="bulkToggleActive(false)"><svg class="ic" style="margin-right:5px"><use href="#i-pause"/></svg><span data-i18n="admin.deactivate">Deactivate</span></button>
-      <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px;color:var(--green);border-color:var(--green)" onclick="bulkToggleActive(true)"><svg class="ic" style="margin-right:5px"><use href="#i-play"/></svg><span data-i18n="admin.activate">Activate</span></button>
-      <button class="btn-secondary ph-bulk" style="width:auto;padding:6px 14px;font-size:12px" onclick="bulkInvitePhone()"><svg class="ic" style="margin-right:5px"><use href="#i-tablet"/></svg><span data-i18n="ph.bulk">Invite to phone clock-in</span></button>
-      <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px" onclick="bulkToggleRemotePunch(true)"><svg class="ic" style="margin-right:5px"><use href="#i-clock"/></svg><span data-i18n="bulk.enableRemote">Enable Remote Clock-In</span></button>
-      <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px" onclick="bulkToggleRemotePunch(false)"><svg class="ic" style="margin-right:5px"><use href="#i-clock"/></svg><span data-i18n="bulk.disableRemote">Disable Remote Clock-In</span></button>
-      <button class="btn-danger" style="width:auto;padding:6px 14px;font-size:12px" onclick="bulkDelete()"><svg class="ic" style="margin-right:5px"><use href="#i-trash"/></svg><span data-i18n="bulk.delete">Delete</span></button>
-      <button class="btn-secondary" style="width:auto;padding:6px 14px;font-size:12px" onclick="clearEmpSelection()"><svg class="ic" style="margin-right:5px"><use href="#i-x"/></svg><span data-i18n="bulk.clear">Clear</span></button>
+    <!-- Ticked rows: the three everyday actions, the rarer ones behind "More" (see openEmpBulkMenu) -->
+    <div id="empBulkBar" style="display:none">
+      <span id="empBulkCount">0 selected</span>
+      <div class="emp-bulk-sp"></div>
+      <button type="button" onclick="bulkSendReport()"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span data-i18n="emp.mReport">Send report</span></button>
+      <button type="button" onclick="bulkToggleActive(false)"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg><span data-i18n="admin.deactivate">Deactivate</span></button>
+      <button type="button" class="ph-bulk" onclick="bulkInvitePhone()"><svg class="ic" aria-hidden="true"><use href="#i-smartphone"/></svg><span data-i18n="ph.bulk">Invite to phone clock-in</span></button>
+      <button type="button" id="empBulkMoreBtn" onclick="openEmpBulkMenu(this)" aria-haspopup="menu" aria-expanded="false"><span data-i18n="emp.more">More</span><svg class="ic" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <button type="button" onclick="clearEmpSelection()"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="bulk.clear">Clear</span></button>
     </div>
     <div class="table-wrap"><table>
       <thead><tr>
-        <th style="width:36px"><input type="checkbox" id="empSelectAll" onchange="toggleAllEmp(this.checked)" title="Select all" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"></th>
-        <th class="sort-th" style="width:22%" onclick="sortEmps('name')"><span data-i18n="admin.col.employee">Employee</span><span class="sort-arrow on" id="sa-name">▲</span></th>
-        <th class="sort-th" style="width:16%;min-width:106px" onclick="sortEmps('site')"><span data-i18n="admin.col.site">Site</span><span class="sort-arrow" id="sa-site">▲</span></th>
-        <th class="sort-th" style="width:11%" onclick="sortEmps('dept')"><span data-i18n="admin.col.dept">Department</span><span class="sort-arrow" id="sa-dept">▲</span></th>
-        <th style="width:8%" data-i18n="admin.col.code">Code</th>
-        <th style="width:7%" data-i18n="admin.col.pin">PIN</th>
-        <th class="ph-col" style="width:17%;min-width:104px" data-i18n="ph.col">Phone</th>
-        <th class="sort-th" style="width:9%" onclick="sortEmps('status')"><span data-i18n="admin.col.status">Status</span><span class="sort-arrow" id="sa-status">▲</span></th>
-        <th style="width:9%" data-i18n="admin.col.actions">Actions</th>
+        <th class="emp-c-cb"><input type="checkbox" id="empSelectAll" onchange="toggleAllEmp(this.checked)" title="" data-i18n-title="emp.selAll"></th>
+        <th class="sort-th" onclick="sortEmps('name')"><span data-i18n="admin.col.employee">Employee</span><span class="sort-arrow on" id="sa-name">▲</span></th>
+        <th class="sort-th" onclick="sortEmps('site')"><span data-i18n="admin.col.site">Site</span><span class="sort-arrow" id="sa-site">▲</span></th>
+        <th data-i18n="admin.col.pin">PIN</th>
+        <th class="ph-col" data-i18n="ph.col">Phone clock-in</th>
+        <th class="sort-th" onclick="sortEmps('status')"><span data-i18n="admin.col.status">Status</span><span class="sort-arrow" id="sa-status">▲</span></th>
+        <th class="emp-c-act"><span class="emp-vh" data-i18n="admin.col.actions">Actions</span></th>
       </tr></thead>
       <tbody id="empTableBody"></tbody>
     </table></div>
@@ -7437,6 +7538,7 @@ function showUpgradePrompt(containerId, msg) {
 // LANDING / LEGAL HELPERS
 // ═══════════════════════════════════════════════════
 function showLanding() {
+  closePopMenu();   // a sign-out forced by the server never passes through navigate()
   document.body.classList.add('landing-open');   // reserves room for the sticky mobile CTA
   const nav = document.getElementById('mainNav');
   const mob = document.getElementById('mobileMenu');
@@ -8191,6 +8293,7 @@ function updateContextPill(){
 // NAVIGATE
 // ═══════════════════════════════════════════════════
 function navigate(page){
+  closePopMenu();
   // Kiosk sessions are locked to the punch page; allow login/landing so logout still works
   // Kiosk devices are locked to the punch page so staff cannot wander off it — but an admin
   // who has signed in on that device is not staff. Without the isLoggedIn() exemption, an
@@ -9719,7 +9822,7 @@ const FEATURE_SWITCHES=[
   {id:'overtime', tk:'modal.trackOvertime', dk:'help.sw.otDesc', plan:'paid', sec:'pay', el:'#otToggleRow', on:co=>!!co.track_overtime},
   {id:'evening', tk:'modal.eveningTrack', dk:'help.sw.evDesc', plan:'paid', sec:'pay', el:'#eveningToggleRow', on:co=>!!co.evening_start},
   {id:'rounding', tk:'modal.punchRounding', dk:'modal.punchRoundingHint', sec:'pay', el:'#companyPunchRounding', on:co=>Number(co.punch_rounding)>0},
-  {id:'fixedpay', tk:'help.sw.fixed', dk:'help.sw.fixedDesc', plan:'growth', page:'admin', el:'#page-admin .icon-btn[onclick^="editEmployee("],#page-admin .btn-secondary[onclick^="editEmployee("]', art:'fixedpay',
+  {id:'fixedpay', tk:'help.sw.fixed', dk:'help.sw.fixedDesc', plan:'growth', page:'admin', el:'#page-admin .emp-edit,#page-admin .emp-pbtns .btn-primary', open:showMeOpenEmpRow, art:'fixedpay',
    count:co=>[C.employees.filter(e=>e.company_id===co.id&&Number(e.fixed_paid_minutes)>0).length,'help.sw.nEmps']},
   {id:'alerts', tk:'modal.alertsEnabled', dk:'help.sw.alertsDesc', sec:'mgr', el:'#companyAlertsEnabled', art:'alerts', on:co=>co.alerts_enabled!==false},
 ];
@@ -9749,6 +9852,13 @@ function clearShowMe(){
   document.querySelectorAll('.show-me').forEach(e=>e.classList.remove('show-me'));
   document.querySelectorAll('.show-me-tip').forEach(e=>e.remove());
 }
+// On a phone the Employees list shows Edit only inside an opened row: open the first row that has one.
+function showMeOpenEmpRow(){
+  const r=[...document.querySelectorAll('#empCardsContainer .emp-prow')].find(e=>e.offsetParent!==null&&e.querySelector('.emp-pbtns'));
+  if(!r) return false;
+  if(!r.classList.contains('open')) toggleEmpRow(r.dataset.emp);
+  return true;
+}
 // Opens the right screen and rings the control. It points, it never presses: the owner makes the change.
 function showMe(id){
   const x=FEATURE_SWITCHES.find(f=>f.id===id);
@@ -9764,6 +9874,7 @@ function showMe(id){
   (function find(){
     if(currentPage!==page) return;
     let el=vis(x.el), tip=x.sec?'help.sw.tip':(x.page==='sites'?'help.sw.tipSite':'help.sw.tipEmp');
+    if(!el&&x.open&&x.open()) el=vis(x.el);   // on a phone the button sits inside a row that must be opened first
     if(!el&&++tries<20){ _showMeTimer=setTimeout(find,150); return; }   // lists are drawn after their data arrives
     if(!el&&x.alt){ el=vis(x.alt); tip=x.altTip; }
     if(!el){ showToast(t('help.sw.notHere'),'info'); return; }
@@ -9771,7 +9882,7 @@ function showMe(id){
     el.classList.add('show-me');
     const note=document.createElement('div');
     note.className='show-me-tip'; note.setAttribute('role','status'); note.textContent=t(tip);
-    const host=x.sec?el:(el.closest('#sitesGrid,.mobile-card-row,table')||el);
+    const host=x.sec?el:(el.closest('#sitesGrid,.mobile-card-row,.emp-plist,table')||el);
     host.insertAdjacentElement('beforebegin',note);
     el.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
     _showMeTimer=setTimeout(clearShowMe,15000);
@@ -14065,6 +14176,7 @@ async function loadAdminPage(){
 // Which Admin-panel tab is showing. Drives the page heading and the single header action button,
 // which matters most in sidebar mode where the tab strip is hidden.
 let _adminTab='employees';
+let _empCountTxt='';   // the number beside "Employees" in the heading, set by syncEmpCount()
 
 function _syncAdminHeading(){
   const ttl=document.getElementById('adminTitle'), sub=document.getElementById('adminSub');
@@ -14075,6 +14187,9 @@ function _syncAdminHeading(){
     ttl.textContent={employees:t('admin.tabs.employees')||'Employees',
                      sites:t('admin.tabs.sites')||'Sites',
                      admins:t('admin.tabs.admins')||'Admins'}[_adminTab]||(t('admin.title')||'Admin Panel');
+    if(_adminTab==='employees'&&_empCountTxt){
+      const n=document.createElement('span'); n.className='emp-count'; n.textContent=_empCountTxt; ttl.appendChild(n);
+    }
     sub.textContent=co?co.name:(t('admin.subtitle')||'Manage employees and sites');
   }else{
     ttl.textContent=co?`${co.name} — ${t('admin.title')||'Admin'}`:(t('admin.title')||'Admin Panel');
@@ -14091,8 +14206,11 @@ function _syncAdminHeaderBtn(){
       ? (isSuperAdmin()?{k:'admin.createAdmin',f:'+ Create Admin'}
                        :{k:'admin.inviteMember',f:'+ Invite Admin or Manager'})
     : _adminTab==='sites' ? {k:'admin.addSite',f:'+ Add Site'}
-                          : {k:'admin.addEmployee',f:'+ Add Employee'};
+                          : {k:'admin.addEmployee',f:'+ Add employee'};
   btn.textContent=t(spec.k)||spec.f;
+  // PIN cards belong to the Employees list only (on a phone it is an icon on the search line instead).
+  const pc=document.getElementById('empPinCardsBtn');
+  if(pc) pc.style.display=_adminTab==='employees'?'':'none';
   // Managers may not create sites or admins, so don't offer a button that would be refused.
   btn.style.display=(isManager()&&(_adminTab!=='employees'||!mgrCan('staff')))?'none':'';
 }
@@ -14168,9 +14286,9 @@ function revealPin(empId){
   const cells=document.querySelectorAll('[data-pincell="'+empId+'"]');
   const emp=(C.employees||[]).find(e=>e.id===empId);
   if(!cells.length||!emp||!emp.pin) return;
-  cells.forEach(cell=>cell.innerHTML=`<span style="font-family:var(--f-num,'DM Mono',monospace);font-size:13px;font-weight:600;letter-spacing:2px;color:var(--green)">${esc(emp.pin)}</span>`);
+  cells.forEach(cell=>cell.innerHTML=`<span class="emp-pin-shown">${esc(emp.pin)}</span>`);
   setTimeout(()=>{
-    document.querySelectorAll('[data-pincell="'+empId+'"]').forEach(c=>c.innerHTML=`<button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:var(--f-num,'DM Mono',monospace);letter-spacing:1px" onclick="revealPin('${empId}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button>`);
+    document.querySelectorAll('[data-pincell="'+empId+'"]').forEach(c=>c.innerHTML=empPinBtn(empId));
   },8000);
 }
 
@@ -14179,7 +14297,7 @@ function populateEmpSiteFilter(){
   let sites=ctx?C.sites.filter(s=>s.company_id===ctx.co.id):C.sites;
   if(managerSiteIds!==null) sites=sites.filter(s=>managerSiteIds.includes(s.id));
   const sf=document.getElementById('empSiteFilter');
-  sf.innerHTML=`<option value="">${t('admin.allSites')}</option>`+sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  sf.innerHTML=`<option value="">${esc(t('emp.fSite')||'Site: All')}</option>`+sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
 }
 
 // ─── EMPLOYEE BULK SELECTION ─────────────────────────────────────────────────
@@ -14192,13 +14310,13 @@ function updateBulkBar(){
   if(_selectedEmps.size > 0){
     bar.style.display = 'flex';
     cnt.textContent = (t('bulk.selected')||'{n} selected').replace('{n}', _selectedEmps.size);
-    // Hide bulk-delete for managers; activate/deactivate follow the owner's switch
-    const bulkDelBtn = bar.querySelector('[onclick="bulkDelete()"]');
-    if(bulkDelBtn) bulkDelBtn.style.display = isManager() ? 'none' : '';
+    // Deactivate follows the owner's switch; Activate and Delete are behind "More" (openEmpBulkMenu applies the same rules)
     bar.querySelectorAll('[onclick^="bulkToggleActive"]').forEach(b=>b.style.display=mgrCan('staff')?'':'none');
   } else {
     bar.style.display = 'none';
+    if(_popMenu&&bar.contains(_popMenu.btn)) closePopMenu();
   }
+  document.querySelectorAll('#empTableBody .emp-cb').forEach(b=>{ const tr=b.closest('tr'); if(tr) tr.classList.toggle('emp-sel',_selectedEmps.has(b.dataset.id)); });
   // Sync header checkbox
   const all = document.getElementById('empSelectAll');
   const boxes = document.querySelectorAll('.emp-cb:not(:disabled)');
@@ -14638,22 +14756,167 @@ function renderPhoneSetup(){
   phUpdateSend();
 }
 
+// ─── Small pop-up menu (Employees: the three dots on a row, "More" on the ticked-rows bar) ─────────
+// One menu at a time, built when it opens and attached to <body>, so a table's edge can never cut it
+// off. Items are {icon,label,run,danger} or '-' for a line; labels go in as text nodes and the actions
+// are functions, so nothing a user typed ever lands in an inline handler.
+var _popMenu=null;   // var on purpose: navigate() can run before this line is reached
+function closePopMenu(refocus){
+  const m=_popMenu;
+  if(!m) return;
+  _popMenu=null;
+  m.el.remove();
+  m.btn.classList.remove('open');
+  m.btn.setAttribute('aria-expanded','false');
+  document.removeEventListener('pointerdown',m.away,true);
+  document.removeEventListener('keydown',m.key,true);
+  window.removeEventListener('scroll',m.gone,true);
+  window.removeEventListener('resize',m.gone);
+  window.removeEventListener('blur',m.gone);
+  if(refocus&&document.contains(m.btn)) m.btn.focus({preventScroll:true});
+}
+function openPopMenu(btn,items){
+  const again=_popMenu&&_popMenu.btn===btn;
+  closePopMenu();
+  if(again||!items.length) return;
+  const el=document.createElement('div');
+  el.className='pop-menu';
+  el.setAttribute('role','menu');
+  items.forEach(it=>{
+    if(it==='-'){
+      const sep=document.createElement('div');
+      sep.className='pop-sep'; sep.setAttribute('role','separator');
+      el.appendChild(sep);
+      return;
+    }
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','menuitem');
+    if(it.danger) b.className='danger';
+    b.innerHTML=`<svg class="ic" aria-hidden="true"><use href="#${it.icon}"/></svg>`;
+    b.appendChild(document.createTextNode(it.label));
+    b.onclick=()=>{ closePopMenu(); it.run(); };
+    el.appendChild(b);
+  });
+  document.body.appendChild(el);
+  // Under the button, right edges in line; above it when there is no room below (the last rows).
+  const r=btn.getBoundingClientRect(), w=el.offsetWidth, h=el.offsetHeight;
+  const above=r.bottom+6+h>window.innerHeight-8 && r.top-6-h>=8;
+  el.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
+  el.style.top=(above?r.top-6-h:r.bottom+6)+'px';
+  const m={el,btn,gone:()=>closePopMenu()};
+  m.away=ev=>{ if(!el.contains(ev.target)&&!btn.contains(ev.target)) closePopMenu(); };
+  m.key=ev=>{
+    const bs=[...el.querySelectorAll('button')], i=bs.indexOf(document.activeElement);
+    if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); closePopMenu(true); }
+    else if(ev.key==='ArrowDown'){ ev.preventDefault(); bs[(i+1)%bs.length].focus(); }
+    else if(ev.key==='ArrowUp'){ ev.preventDefault(); bs[(i<=0?bs.length:i)-1].focus(); }
+    else if(ev.key==='Home'||ev.key==='End'){ ev.preventDefault(); bs[ev.key==='Home'?0:bs.length-1].focus(); }
+    else if(ev.key==='Tab') closePopMenu();
+  };
+  document.addEventListener('pointerdown',m.away,true);
+  document.addEventListener('keydown',m.key,true);
+  window.addEventListener('scroll',m.gone,true);
+  window.addEventListener('resize',m.gone);
+  window.addEventListener('blur',m.gone);
+  _popMenu=m;
+  btn.classList.add('open');
+  btn.setAttribute('aria-expanded','true');
+  el.querySelector('button').focus({preventScroll:true});
+}
+
+// ─── Employees list: the parts of a row ──────────────────────────────────────
+// Initials on one of six tints, picked from the name so a person keeps their colour. A photo, when
+// there is one, covers them; if it fails to load it is taken away again (see the listener below).
+function empIniHtml(e){
+  let h=0;
+  for(const ch of String(e.name||'')) h=(h*31+ch.codePointAt(0))>>>0;
+  const photo=e.photo_url?`<img src="${esc(e.photo_url)}" alt="">`:'';
+  return `<span class="emp-ini emp-ini-${h%6}" aria-hidden="true">${esc(initialsOf(e.name)||'?')}${photo}</span>`;
+}
+document.addEventListener('error',ev=>{ const el=ev.target; if(el&&el.tagName==='IMG'&&el.parentElement&&el.parentElement.classList.contains('emp-ini')) el.remove(); },true);
+// Four dots and an eye. The PIN itself is only written into the page by revealPin(), for 8 seconds.
+function empPinBtn(id){
+  const tip=esc(t('emp.pinShow')||'Show PIN');
+  return `<button type="button" class="emp-pin" onclick="revealPin('${id}')" title="${tip}" aria-label="${tip}"><span aria-hidden="true">••••</span><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>`;
+}
+function empPinHtml(e){
+  return e.pin
+    ? `<span data-pincell="${e.id}" aria-live="polite">${empPinBtn(e.id)}</span>`
+    : `<span class="pill out"><svg class="ic" style="margin-right:4px"><use href="#i-warn"/></svg>${t('admin.pinNone')||'None'}</span>`;
+}
+function empMoreBtn(e,cls,slim){
+  const lbl=esc(t('emp.moreFor')||'More actions');
+  return `<button type="button" class="${cls}" onclick="openEmpMenu(this,'${e.id}'${slim?',true':''})" aria-haspopup="menu" aria-expanded="false" title="${lbl}" aria-label="${lbl}: ${esc(e.name)}"><svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg></button>`;
+}
+// What the three dots offer for one person. Same rights as the buttons they replace: a manager gets no
+// Delete, Deactivate follows the owner's switch, and a person this manager cannot edit gets no menu.
+// The name is looked up here from the id, never passed through the page.
+function empMenuItems(e,slim){
+  const id=e.id, items=[];
+  if(!slim) items.push({icon:'i-mail',label:t('emp.mReport')||'Send report',run:()=>openSendReportModal(id)});
+  if(mgrCan('staff',e.company_id)) items.push({icon:e.active?'i-pause':'i-play',label:e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate'),run:()=>toggleEmp(id)});
+  if(!isManager()){
+    if(items.length) items.push('-');
+    items.push({icon:'i-trash',label:(t('common.delete')||'Delete')+'…',danger:true,run:()=>confirmDelete('emp',id,e.name)});
+  }
+  return items;
+}
+function openEmpMenu(btn,id,slim){
+  const e=(C.employees||[]).find(x=>x.id===id);
+  if(!e||!canEditEmp(e)) return;
+  openPopMenu(btn,empMenuItems(e,slim));
+}
+// "More" on the ticked-rows bar: the rarer actions, Delete last.
+function openEmpBulkMenu(btn){
+  const items=[];
+  if(mgrCan('staff')) items.push({icon:'i-play',label:t('admin.activate')||'Activate',run:()=>bulkToggleActive(true)});
+  items.push({icon:'i-clock',label:t('bulk.enableRemote')||'Enable remote clock-in',run:()=>bulkToggleRemotePunch(true)},
+             {icon:'i-clock',label:t('bulk.disableRemote')||'Disable remote clock-in',run:()=>bulkToggleRemotePunch(false)});
+  if(!isManager()) items.push('-',{icon:'i-trash',label:(t('bulk.delete')||'Delete')+'…',danger:true,run:()=>bulkDelete()});
+  openPopMenu(btn,items);
+}
+// Phone: one row is open at a time; the filters sit behind one button.
+let _empOpenRow=null;
+function toggleEmpRow(id){
+  _empOpenRow=_empOpenRow===id?null:id;
+  document.querySelectorAll('#empCardsContainer .emp-prow').forEach(r=>{
+    const on=r.dataset.emp===_empOpenRow;
+    r.classList.toggle('open',on);
+    r.querySelector('.emp-prow-head').setAttribute('aria-expanded',on?'true':'false');
+    r.querySelector('.emp-pbody').hidden=!on;
+  });
+}
+function toggleEmpFilters(){
+  const bar=document.getElementById('empFilterBar'), on=!bar.classList.contains('open');
+  bar.classList.toggle('open',on);
+  document.getElementById('empFilterBtn').setAttribute('aria-expanded',on?'true':'false');
+}
+// The number beside the page title: everyone in view, or "2 of 6" while a search or filter narrows it.
+function syncEmpCount(shown,total){
+  _empCountTxt=!total?'':shown===total?String(total):(t('emp.countOf')||'{a} of {b}').replace('{a}',shown).replace('{b}',total);
+  _syncAdminHeading();
+}
+
 function renderEmployees(){
   syncPhoneFeature();
+  closePopMenu();
   const ctx=Ctx.get();
-  const _isMgr=isManager();
 
-  const depts=[...new Set(empScope().map(e=>e.dept).filter(Boolean))].sort();
+  const scope=empScope();
+  const depts=[...new Set(scope.map(e=>e.dept).filter(Boolean))].sort();
   const df=document.getElementById('empDeptFilter');
   const cur=df.value;
-  df.innerHTML=`<option value="">${t('admin.allDepts')}</option>`;
-  depts.forEach(d=>df.innerHTML+=`<option value="${esc(d)}"${d===cur?' selected':''}>${esc(d)}</option>`);
+  df.innerHTML=`<option value="">${esc(t('emp.fDept')||'Department: All')}</option>`+depts.map(d=>`<option value="${esc(d)}"${d===cur?' selected':''}>${esc(d)}</option>`).join('');
 
   let emps=filteredEmployees();
+  syncEmpCount(emps.length,scope.length);
+  const fbtn=document.getElementById('empFilterBtn');
+  if(fbtn) fbtn.classList.toggle('on',!!(df.value||document.getElementById('empSiteFilter').value||document.getElementById('empStatusFilter').value));
 
   const {col,dir}=_empSort;
   // Update sort arrow indicators
-  ['name','site','dept','status'].forEach(c=>{
+  ['name','site','status'].forEach(c=>{
     const el=document.getElementById('sa-'+c);
     if(el){el.className='sort-arrow'+(col===c?' on':'');el.textContent=col===c&&dir==='desc'?'▼':'▲';}
   });
@@ -14661,87 +14924,71 @@ function renderEmployees(){
   const tbody=document.getElementById('empTableBody');
   if(!emps.length){
     const empty=ctx?`${t('admin.noEmployeesFor')||'No employees for'} ${esc(ctx.co.name)}.`:(t('admin.noEmployees')||'No employees found.');
-    tbody.innerHTML=`<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:28px">${empty}</td></tr>`;
-    // Below 768px the table is display:none and these cards are what's actually on screen —
+    tbody.innerHTML=`<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:28px">${empty}</td></tr>`;
+    // Below 768px the table is display:none and these rows are what's actually on screen —
     // returning without clearing them left the previous filter's employees visible.
     const cards=document.getElementById('empCardsContainer');
     if(cards)cards.innerHTML=`<div style="text-align:center;color:var(--text3);padding:24px">${empty}</div>`;
+    updateBulkBar();
     return;
   }
 
+  const editLbl=esc(t('common.edit')||'Edit'), reportLbl=esc(t('emp.mReport')||'Send report'), dash='<span style="color:var(--text3)">—</span>';
   const rows=emps.map(e=>{
     const site=C.sites.find(s=>s.id===e.site_id);
-    const ini=initialsOf(e.name);
-    // Click-to-reveal. The PIN used to show only as "Set", so an admin trying their own first
-    // punch had no way to learn the 4 digits without opening Edit on every employee — the exact
-    // point where trials stalled with employees added and zero punches.
-    const pin=e.pin
-      ? `<span data-pincell="${e.id}"><button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:var(--f-num,'DM Mono',monospace);letter-spacing:1px" onclick="revealPin('${e.id}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button></span>`
-      : `<span class="pill out"><svg class="ic" style="margin-right:4px"><use href="#i-warn"/></svg>${t('admin.pinNone')||'None'}</span>`;
     // A manager of someone's second site sees them, but their main site's manager runs the account.
     const canEdit=canEditEmp(e);
-    const emailStatus=canEdit?phoneCellHtml(e):'<span style="color:var(--text3)">—</span>';
-    const avatarHtml=e.photo_url
-      ?`<div class="avatar"><img src="${esc(e.photo_url)}" alt="${ini}" width="45" height="45" onerror="this.parentElement.innerHTML='<svg class=\\'avatar-usericon\\'><use href=\\'#i-user\\'/></svg>'"></div>`
-      :`<div class="avatar"><svg class="avatar-usericon"><use href="#i-user"/></svg></div>`;
     let alsoAt=extraSitesOf(e).map(x=>C.sites.find(s=>s.id===x.site_id)).filter(Boolean);
     const shown=site||alsoAt[0]; alsoAt=alsoAt.filter(s=>s!==shown).map(s=>s.name);   // a manager may not know the main site
-    return {e,site:shown,ini,pin,emailStatus,avatarHtml,alsoAt,canEdit};
+    return {e,site:shown,alsoAt,canEdit,
+      gone:e.dept==='Admin Deleted',
+      st:canEdit?phoneState(e):null,
+      ini:empIniHtml(e),
+      // Click-to-reveal. The PIN used to show only as "Set", so an admin trying their own first
+      // punch had no way to learn the 4 digits without opening Edit on every employee — the exact
+      // point where trials stalled with employees added and zero punches.
+      pin:empPinHtml(e),
+      status:e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')};
   });
 
-  // Desktop table
-  tbody.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus,alsoAt,canEdit})=>{
-    const isOrphaned=e.dept==='Admin Deleted';
-    const orphanBadge=isOrphaned?`<span style="display:inline-block;margin-left:6px;font-size:10px;padding:1px 6px;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);border-radius:4px"></span>`:'';
-    const isSelected=_selectedEmps.has(e.id);
-    const rowBase=isOrphaned?'opacity:0.75;background:rgba(239,68,68,0.04)':isSelected?'background:rgba(var(--accent-rgb,79,142,247),.06)':'';
-    return `<tr${rowBase?` style="${rowBase}"`:''}>
-      <td style="width:36px;text-align:center"><input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected?'checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"></td>
-      <td><div class="emp-row">${avatarHtml}<div><div style="font-weight:500">${esc(e.name)}${orphanBadge}</div></div></div></td>
-      <td>${site?`<span class="pill site" style="font-size:11px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(site.name)}</span>`:'<span style="color:var(--text3)">—</span>'}${alsoAt.length?`<div class="emp-also" style="font-size:11px;color:var(--text3);margin-top:4px">${esc(t('emp.alsoShort'))} ${esc(alsoAt.join(', '))}</div>`:''}</td>
-      <td style="font-size:12px;color:var(--text2)">${isOrphaned?'<span style="color:#ef4444;font-size:11px"><svg class="ic" style="margin-right:3px"><use href="#i-warn"/></svg>Deleted</span>':esc(e.dept||'—')}</td>
-      <td style="font-size:12px;color:var(--text3);font-family:var(--f-num,'DM Mono',monospace)">${esc(e.emp_code||'—')}</td>
+  // Computer and tablet: the table
+  tbody.innerHTML=rows.map(({e,site,alsoAt,canEdit,gone,st,ini,pin,status})=>{
+    const sel=_selectedEmps.has(e.id);
+    const cls=[e.active?'':'emp-off',sel?'emp-sel':'',gone?'emp-orphan':''].filter(Boolean).join(' ');
+    const sub=[esc(e.emp_code||''),gone?'<span class="emp-gone"><svg class="ic" style="margin-right:3px"><use href="#i-warn"/></svg>Deleted</span>':esc(e.dept||'')].filter(Boolean).join(' · ');
+    return `<tr${cls?` class="${cls}"`:''}>
+      <td class="emp-c-cb"><input type="checkbox" class="emp-cb" data-id="${e.id}" aria-label="${esc(e.name)}"${sel?' checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)"></td>
+      <td><div class="emp-who">${ini}<div><div class="emp-name">${esc(e.name)}</div>${sub?`<div class="emp-sub">${sub}</div>`:''}</div></div></td>
+      <td>${site?`<span class="emp-site">${esc(site.name)}</span>`:dash}${alsoAt.length?`<div class="emp-also">${esc(t('emp.alsoShort'))} ${esc(alsoAt.join(', '))}</div>`:''}</td>
       <td>${pin}</td>
-      <td class="ph-col">${emailStatus}</td>
-      <td><span class="pill ${e.active?'in':'out'}" style="font-size:10px">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span></td>
-      <td><div style="display:${canEdit?'flex':'none'};gap:4px;flex-wrap:nowrap">
-        <button class="icon-btn" title="${t('common.edit')||'Edit'}" onclick="editEmployee('${e.id}')"><svg class="ic"><use href="#i-edit"/></svg></button>
-        ${mgrCan('staff',e.company_id)?`<button class="icon-btn" title="${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}" onclick="toggleEmp('${e.id}')" style="${e.active?'color:var(--row-ic,var(--amber))':'color:var(--green)'}"><svg class="ic"><use href="#${e.active?'i-pause':'i-play'}"/></svg></button>`:''}
-        <button class="icon-btn" title="${t('admin.sendReport')||'Send Report'}" onclick="openSendReportModal('${e.id}')" style="color:var(--row-ic,var(--amber))"><svg class="ic"><use href="#i-mail"/></svg></button>
-        ${_isMgr?'':'<button class="icon-btn danger" title="'+( t('common.delete')||'Delete')+'" onclick="confirmDelete(\'emp\',\''+e.id+'\',\''+jsq(e.name)+'\')"><svg class="ic"><use href="#i-trash"/></svg></button>'}
-      </div></td>
+      <td class="ph-col">${canEdit?phoneCellHtml(e):dash}</td>
+      <td><span class="emp-status${e.active?'':' off'}"><i></i>${status}</span></td>
+      <td class="emp-c-act">${canEdit?`<div class="emp-acts"><button type="button" class="emp-edit" onclick="editEmployee('${e.id}')" aria-label="${editLbl}: ${esc(e.name)}">${editLbl}</button>${empMoreBtn(e,'emp-more')}</div>`:''}</td>
     </tr>`;
   }).join('');
 
-  // Mobile cards
+  // Phone: one short row per person; a tap opens it (PIN, code, phone clock-in and the actions)
   const cards=document.getElementById('empCardsContainer');
-  if(cards) cards.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus,alsoAt,canEdit})=>{
-    const isOrphaned=e.dept==='Admin Deleted';
-    const isSelected2=_selectedEmps.has(e.id);
-    const cardBorder=isOrphaned?'border-color:rgba(239,68,68,0.3);opacity:0.75':isSelected2?'border-color:rgba(var(--accent-rgb,79,142,247),.4);background:rgba(var(--accent-rgb,79,142,247),.04)':'';
-    return `<div class="mobile-card-row"${cardBorder?` style="${cardBorder}"`:''}>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-        <input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected2?'checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0" onclick="event.stopPropagation()">
-        ${avatarHtml}
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.name)}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:1px">${site?'<svg class="ic" style="margin-right:3px"><use href="#i-pin"/></svg>'+esc([site.name,...alsoAt].join(' + ')):''}${e.dept?' · '+esc(e.dept):''}</div>
-        </div>
-        <span class="pill ${e.active?'in':'out'}" style="font-size:10px;flex-shrink:0">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
-        <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)">PIN</div><div style="margin-top:3px">${pin}</div></div>
-        <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)">Code</div><div style="font-size:12px;color:var(--text2);font-family:var(--f-num,'DM Mono',monospace);margin-top:3px">${esc(e.emp_code||'—')}</div></div>
-      </div>
-      <div class="ph-card" style="margin-bottom:10px"><div style="font-size:10px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:4px">${esc(t('ph.col')||'Phone')}</div>${emailStatus}</div>
-      <div class="mc-actions"${canEdit?'':' style="display:none"'}>
-        <button class="btn-secondary" style="font-size:12px" onclick="editEmployee('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-edit"/></svg>${t('common.edit')||'Edit'}</button>
-        ${mgrCan('staff',e.company_id)?`<button class="btn-secondary" style="font-size:12px;color:${e.active?'var(--amber)':'var(--green)'}" onclick="toggleEmp('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#${e.active?'i-pause':'i-play'}"/></svg>${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}</button>`:''}
-        <button class="btn-amber" style="font-size:12px" onclick="openSendReportModal('${e.id}')"><svg class="ic"><use href="#i-mail"/></svg></button>
-        ${_isMgr?'':`<button class="btn-danger" style="font-size:12px" onclick="confirmDelete('emp','${e.id}','${jsq(e.name)}')"><svg class="ic"><use href="#i-trash"/></svg></button>`}
+  if(cards) cards.innerHTML='<div class="emp-plist">'+rows.map(({e,site,alsoAt,canEdit,gone,st,ini,pin,status})=>{
+    const open=_empOpenRow===e.id;
+    // "Inactive" goes first: the end of this line is cut off when it is too long for the screen
+    const where=[e.active?'':status,site?[site.name,...alsoAt].join(' + '):'',gone?'':(e.dept||'')].filter(Boolean).map(esc).join(' · ');
+    const slimMenu=canEdit&&empMenuItems(e,true).length;
+    return `<div class="emp-prow${e.active?'':' off'}${open?' open':''}" data-emp="${e.id}">
+      <button type="button" class="emp-prow-head" aria-expanded="${open?'true':'false'}" onclick="toggleEmpRow('${e.id}')">
+        ${ini}<span class="emp-prow-mid"><span class="emp-name">${esc(e.name)}</span>${where?`<span class="emp-sub">${where}</span>`:''}</span>
+        ${st?`<span class="ph-card"><span class="pill ${st.cls}" style="font-size:12px">${esc(st.label)}</span></span>`:''}
+        <svg class="ic emp-chev" aria-hidden="true"><use href="#i-chev-right"/></svg>
+      </button>
+      <div class="emp-pbody"${open?'':' hidden'}>
+        <div class="emp-kv"><span>${esc(t('admin.col.pin')||'PIN')}</span>${pin}</div>
+        <div class="emp-kv"><span>${esc(t('admin.col.code')||'Code')}</span><b>${esc(e.emp_code||'—')}</b></div>
+        ${st?`<div class="emp-kv ph-card"><span>${esc(t('ph.col')||'Phone clock-in')}</span>${st.btn?`<button type="button" class="ph-link" onclick="${st.fn}">${esc(st.btn)}</button>`:`<b>${esc(st.label)}</b>`}</div>`:''}
+        ${canEdit?`<div class="emp-pbtns"><button type="button" class="btn-primary" onclick="editEmployee('${e.id}')">${editLbl}</button><button type="button" class="btn-secondary" onclick="openSendReportModal('${e.id}')">${reportLbl}</button>${slimMenu?empMoreBtn(e,'btn-secondary emp-pmore',true):''}</div>`:''}
       </div>
     </div>`;
-  }).join('');
+  }).join('')+'</div>';
+  updateBulkBar();
 }
 
 async function renderSitesAdmin(){
@@ -23538,9 +23785,11 @@ en:{
 'emp.emailHint':'Report will be sent automatically at the end of each pay period.',
 'emp.addTitle':'Add Employee','emp.editTitle':'Edit Employee',
 'emp.paidPlansHint':'Automated email reports available on paid plans.',
-'admin.addEmployee':'+ Add Employee','admin.tabs.employees':'Employees',
+'admin.addEmployee':'+ Add employee','admin.tabs.employees':'Employees',
 'admin.tabs.sites':'Sites','admin.tabs.admins':'Admins',
 'admin.search':'Search','admin.searchPlaceholder':'Name, department...','admin.dept':'Department',
+'emp.searchPh':'Search name, code or department','emp.fSite':'Site: All','emp.fStatus':'Status: All','emp.fDept':'Department: All','emp.filters':'Filters',
+'emp.more':'More','emp.moreFor':'More actions','emp.mReport':'Send report','emp.pinShow':'Show PIN','emp.countOf':'{a} of {b}','emp.selAll':'Select all',
 'admin.site':'Site','admin.allSites':'All Sites','admin.allDepts':'All Depts',
 'admin.col.employee':'Employee','admin.col.site':'Site','admin.col.dept':'Department',
 'admin.col.code':'Code','admin.col.status':'Status','admin.col.pin':'PIN','admin.col.email':'Email Report',
@@ -23548,7 +23797,7 @@ en:{
 'setup.qPhone':'Their own phones','setup.qPhoneD':'Each punch carries a time and a map pin.','setup.qBoth':'Both','setup.qBothD':'Tablet on site, phones on the road.',
 'setup.change':'Change how your team clocks in','setup.s6':'Set up phone clock-in','setup.s6d':'Choose who can clock in from their phone and send them their links.','setup.s6c':'Set up',
 'setup.s7':'First clock-in from a phone','setup.s7d':'It shows up in Activity, with a map pin, as soon as one of your people clocks in.','setup.s7c':'Open Activity',
-'ph.title':'Phone clock-in','ph.sub':'Let people clock in and out on their own phone. Nothing to install.','ph.col':'Phone','ph.lock':'Starter and up',
+'ph.title':'Phone clock-in','ph.sub':'Let people clock in and out on their own phone. Nothing to install.','ph.col':'Phone clock-in','ph.lock':'Starter and up',
 'ph.noEmail':'Needs an email','ph.addEmail':'Add email','ph.notInvited':'Not invited','ph.invite':'Invite','ph.invited':'Invited','ph.resend':'Resend',
 'ph.can':'Can clock in','ph.portalOnly':'Portal only','ph.allow':'Allow clock-in',
 'ph.allowConfirm':'{name} will be able to clock in and out from anywhere, on any device they have. Continue?',
@@ -23707,7 +23956,7 @@ en:{
 'msg.deleteEmpHint':'If they have left, choose "No longer works here" instead: they can no longer clock in, their seat is freed, and their hours are kept.','msg.deleteEmpInactive':'They are already inactive: they cannot clock in and do not use a seat.','msg.deleteFailed':'Could not delete.','toast.empLeft':'{name} is now inactive. Their hours are kept.',
 'msg.bulkDeleteConfirm':'Permanently delete {n} employee(s)? This also deletes their {p} punch records — payroll history you may be required to keep. To free a seat under your plan without losing history, deactivate them instead.',
 'bulk.selected':'{n} selected','bulk.sendReport':'Send Report','bulk.delete':'Delete','bulk.clear':'Clear',
-'bulk.enableRemote':'Enable Remote Clock-In','bulk.disableRemote':'Disable Remote Clock-In',
+'bulk.enableRemote':'Enable remote clock-in','bulk.disableRemote':'Disable remote clock-in',
 'bulk.remoteNeedsCompany':'Turn on "Allow Remote Clock-In" in Settings → Clocking first.',
 'bulk.enableRemoteConfirm':'These {n} employee(s) will get access to the clock in/out page from their own account, and will be able to clock in and out from anywhere, on any device they have. Continue?',
 'bulk.disableRemoteConfirm':'Remove remote clock-in access from {n} employee(s)? They will go back to clocking in only at the physical kiosk.',
@@ -23937,7 +24186,7 @@ en:{
 'help.catSetup':'Getting set up','help.catDaily':'Everyday use','help.catPayroll':'Hours & payroll',
 'help.catSecurity':'Location & security','help.catTeam':'Team & account',
 'help.pinTitle':'Find or change an employee\'s PIN',
-'help.pinDesc':'Each employee clocks in with their own 4-digit PIN. To look one up, go to <strong>Admin → Employees</strong> and click <em>Show</em> in the PIN column — it reveals for a few seconds, then hides again. To change it, click the edit (pencil) button on that row and type a new 4-digit code. PINs are how the app knows who is punching, so share each one only with that employee.',
+'help.pinDesc':'Each employee clocks in with their own 4-digit PIN. To look one up, go to <strong>Admin → Employees</strong> and click the eye beside the four dots in the PIN column — the PIN shows for a few seconds, then hides again. On a phone, tap the employee first. To change it, click <em>Edit</em> on that row and type a new 4-digit code. PINs are how the app knows who is punching, so share each one only with that employee.',
 'help.punchTitle':'How an employee clocks in',
 'help.punchDesc':'On the clock-in screen the employee picks their name, taps <strong>IN</strong> or <strong>OUT</strong>, then types their 4-digit PIN. That\'s the whole flow — no app to install and no login. If they tap IN when they are already clocked in, the app warns them and offers to report a missed punch instead.',
 'help.fixTitle':'Fix a wrong punch, or one that never happened',
@@ -23967,7 +24216,7 @@ en:{
 'help.s2title':'Create a Site',
 'help.s2desc':'In <strong>Admin → Sites</strong>, click <em>+ Add Site</em>. Sites are your physical locations (stores, warehouses, offices). Each company needs at least one site before you can add employees or use the clock-in page.',
 'help.s3title':'Add Employees',
-'help.s3desc':'In <strong>Admin → Employees</strong>, click <em>+ Add Employee</em>. Assign them to a site, set a 4-digit PIN they\'ll use to clock in, and optionally add their email for automated reports.',
+'help.s3desc':'In <strong>Admin → Employees</strong>, click <em>+ Add employee</em>. Assign them to a site, set a 4-digit PIN they\'ll use to clock in, and optionally add their email for automated reports.',
 'help.s4title':'Set Up the Clock In/Out Page',
 'help.s4desc':'Log in as admin, select your company and site, then click <strong>"Set up for employees"</strong> at the top of the clock page. This logs you out while keeping the punch page active — employees punch with their PIN without ever seeing your admin panel. For a permanent setup, use the <strong>Kiosk Shortcut</strong> button (see step 5 below).',
 'help.s5title':'Save a Kiosk Shortcut (Recommended)',
@@ -24056,7 +24305,7 @@ en:{
 'faq.q22':'I\'m getting alert emails about clock-outs or overtime. Can I turn them off or change how often?',
 'faq.a22':'Yes — manager alerts are fully optional and set per company. Open <strong>Settings</strong>, go to the <strong>Managers and alerts</strong> tab and find <strong>Manager Alerts</strong>. Uncheck <strong>"Receive manager alerts by email"</strong> to stop all of them, or keep just the ones you want (forgot-to-clock-out, daily overtime) and adjust the <strong>"Alert after"</strong> hours. Overtime alerts also require overtime tracking to be on. Reports and timesheet emails have their own frequency under <strong>payroll frequency</strong> (weekly / bi-weekly / monthly). Changes take effect right away.',
 'faq.q23':'Do I have to delete employees who have left to stay within my plan limit?',
-'faq.a23':'No. Your plan limit counts <strong>active employees only</strong>, so the simple answer is to <strong>deactivate</strong> anyone who has left — the seat frees up immediately and you keep everything. Go to <strong>Admin → Employees</strong> and click the pause icon on their row, or click the bin and choose <strong>"No longer works here"</strong>; their status becomes "Inactive". You can reactivate them any time if they come back, which is handy for seasonal or on-call staff.<br><br><strong>Avoid the Delete button for departed staff.</strong> Deleting removes the employee <em>and every punch they ever made</em>, permanently. Since employers generally have to keep payroll and hours records for several years, deactivating is almost always the right choice. If you do need a report covering someone who has left, tick <strong>"Include inactive employees"</strong> on the Reports page.',
+'faq.a23':'No. Your plan limit counts <strong>active employees only</strong>, so the simple answer is to <strong>deactivate</strong> anyone who has left — the seat frees up immediately and you keep everything. Go to <strong>Admin → Employees</strong> and click the three dots on their row, then choose <strong>Deactivate</strong>, or choose <strong>Delete</strong> and then <strong>"No longer works here"</strong>; their status becomes "Inactive". You can reactivate them any time if they come back, which is handy for seasonal or on-call staff.<br><br><strong>Avoid the Delete button for departed staff.</strong> Deleting removes the employee <em>and every punch they ever made</em>, permanently. Since employers generally have to keep payroll and hours records for several years, deactivating is almost always the right choice. If you do need a report covering someone who has left, tick <strong>"Include inactive employees"</strong> on the Reports page.',
 'faq.q24':'Can employees check their own schedule, hours and time off without contacting me?',
 'faq.a24':'Yes — every employee gets their own self-service portal, included on every paid plan (Starter and above; free accounts have it during their 14-day preview). From <strong>Admin → Employees</strong>, turn on email for an employee and click <strong>Send Invitation</strong>; they set their own password from the link and can then log in from any phone, tablet or computer. From there they can check their upcoming schedule (if the account has Scheduling), review their hours for the current pay period, request time off, report a clock-in or clock-out they forgot, set their availability (if you turn that on), and change their own password — all without calling or texting you. You can resend the invitation or revoke access at any time from the same screen.',
 'faq.q25':'Can I track lunch breaks separately from clocking out?',
@@ -24859,6 +25108,8 @@ fr:{
 'admin.addEmployee':'+ Ajouter un employé','admin.tabs.employees':'Employés',
 'admin.tabs.sites':'Sites','admin.tabs.admins':'Admins',
 'admin.search':'Recherche','admin.searchPlaceholder':'Nom, département...','admin.dept':'Département',
+'emp.searchPh':'Chercher un nom, un code ou un département','emp.fSite':'Site : tous','emp.fStatus':'Statut : tous','emp.fDept':'Département : tous','emp.filters':'Filtres',
+'emp.more':'Plus','emp.moreFor':'Autres actions','emp.mReport':'Envoyer un rapport','emp.pinShow':'Voir le NIP','emp.countOf':'{a} sur {b}','emp.selAll':'Tout sélectionner',
 'admin.site':'Site','admin.allSites':'Tous les sites','admin.allDepts':'Tous les depts',
 'admin.col.employee':'Employé','admin.col.site':'Site','admin.col.dept':'Département',
 'admin.col.code':'Code','admin.col.status':'Statut','admin.col.pin':'NIP','admin.col.email':'Rapport courriel',
@@ -24866,7 +25117,7 @@ fr:{
 'setup.qPhone':'Leur propre téléphone','setup.qPhoneD':'Chaque pointage comporte l’heure et un point sur la carte.','setup.qBoth':'Les deux','setup.qBothD':'Tablette sur place, téléphones sur la route.',
 'setup.change':'Changer la façon de pointer','setup.s6':'Configurer le pointage par téléphone','setup.s6d':'Choisissez qui peut pointer avec son téléphone et envoyez-leur leur lien.','setup.s6c':'Configurer',
 'setup.s7':'Premier pointage depuis un téléphone','setup.s7d':'Il apparaît dans Activité, avec un point sur la carte, dès qu’une de vos personnes pointe.','setup.s7c':'Ouvrir Activité',
-'ph.title':'Pointage par téléphone','ph.sub':'Permettez à votre équipe de pointer avec son propre téléphone. Rien à installer.','ph.col':'Téléphone','ph.lock':'Forfait Débutant et plus',
+'ph.title':'Pointage par téléphone','ph.sub':'Permettez à votre équipe de pointer avec son propre téléphone. Rien à installer.','ph.col':'Pointage par téléphone','ph.lock':'Forfait Débutant et plus',
 'ph.noEmail':'Courriel requis','ph.addEmail':'Ajouter un courriel','ph.notInvited':'Non invité','ph.invite':'Inviter','ph.invited':'Invité','ph.resend':'Renvoyer',
 'ph.can':'Peut pointer','ph.portalOnly':'Portail seulement','ph.allow':'Autoriser le pointage',
 'ph.allowConfirm':'{name} pourra pointer à l’arrivée et au départ de n’importe où, sur n’importe quel appareil. Continuer?',
@@ -25253,7 +25504,7 @@ fr:{
 'help.catSetup':'Configuration','help.catDaily':'Utilisation quotidienne','help.catPayroll':'Heures et paie',
 'help.catSecurity':'Localisation et sécurité','help.catTeam':'Équipe et compte',
 'help.pinTitle':'Trouver ou modifier le NIP d\'un employé',
-'help.pinDesc':'Chaque employé pointe avec son propre NIP à 4 chiffres. Pour le consulter, allez dans <strong>Admin → Employés</strong> et cliquez sur <em>Afficher</em> dans la colonne NIP — il apparaît quelques secondes, puis se masque. Pour le changer, cliquez sur le crayon de cette ligne et saisissez un nouveau code à 4 chiffres. Le NIP sert à identifier qui pointe : ne le partagez qu\'avec l\'employé concerné.',
+'help.pinDesc':'Chaque employé pointe avec son propre NIP à 4 chiffres. Pour le consulter, allez dans <strong>Admin → Employés</strong> et cliquez sur l’œil à côté des quatre points dans la colonne NIP — le NIP apparaît quelques secondes, puis se masque. Sur un téléphone, touchez d’abord l’employé. Pour le changer, cliquez sur <em>Modifier</em> sur cette ligne et saisissez un nouveau code à 4 chiffres. Le NIP sert à identifier qui pointe : ne le partagez qu\'avec l\'employé concerné.',
 'help.punchTitle':'Comment un employé pointe',
 'help.punchDesc':'Sur l\'écran de pointage, l\'employé choisit son nom, touche <strong>ENTRÉE</strong> ou <strong>SORTIE</strong>, puis tape son NIP à 4 chiffres. C\'est tout — aucune application à installer, aucune connexion. S\'il touche ENTRÉE alors qu\'il est déjà pointé, l\'application l\'avertit et propose plutôt de signaler un pointage manqué.',
 'help.fixTitle':'Corriger un pointage erroné ou manquant',
@@ -25372,7 +25623,7 @@ fr:{
 'faq.q22':'Je reçois des courriels d\'alerte sur les pointages ou les heures supplémentaires. Puis-je les désactiver ou en changer la fréquence?',
 'faq.a22':'Oui — les alertes gestionnaire sont facultatives et se gèrent par compagnie. Ouvrez <strong>Paramètres</strong>, allez à l\'onglet <strong>Gestionnaires et alertes</strong> et trouvez <strong>Alertes gestionnaire</strong>. Décochez <strong>« Recevoir les alertes par courriel »</strong> pour toutes les arrêter, ou gardez seulement celles voulues (oubli de sortie, heures supplémentaires) et ajustez le seuil <strong>« Alerter après »</strong>. Les alertes d\'heures supplémentaires exigent aussi le suivi des heures supp. activé. Les rapports et feuilles de temps ont leur propre fréquence sous <strong>fréquence de paie</strong> (hebdo / aux deux semaines / mensuel). Les changements prennent effet immédiatement.',
 'faq.q23':'Dois-je supprimer les employés qui ont quitté pour respecter la limite de mon forfait?',
-'faq.a23':'Non. La limite de votre forfait ne compte que les <strong>employés actifs</strong>. Il suffit donc de <strong>désactiver</strong> une personne qui a quitté : la place se libère immédiatement et vous conservez tout. Allez dans <strong>Admin → Employés</strong> et cliquez l\'icône pause sur sa ligne, ou cliquez la corbeille et choisissez <strong>« Ne travaille plus ici »</strong>; son statut devient « Inactif ». Vous pouvez la réactiver en tout temps si elle revient — pratique pour le personnel saisonnier ou sur appel.<br><br><strong>Évitez le bouton Supprimer pour un départ.</strong> La suppression efface l\'employé <em>et tous ses pointages</em>, définitivement. Comme les employeurs doivent généralement conserver les registres d\'heures et de paie pendant plusieurs années, la désactivation est presque toujours le bon choix. Si vous avez besoin d\'un rapport couvrant une personne qui a quitté, cochez <strong>« Inclure les employés inactifs »</strong> dans la page Rapports.',
+'faq.a23':'Non. La limite de votre forfait ne compte que les <strong>employés actifs</strong>. Il suffit donc de <strong>désactiver</strong> une personne qui a quitté : la place se libère immédiatement et vous conservez tout. Allez dans <strong>Admin → Employés</strong> et cliquez les trois points sur sa ligne, puis choisissez <strong>Désactiver</strong>, ou choisissez <strong>Supprimer</strong> puis <strong>« Ne travaille plus ici »</strong>; son statut devient « Inactif ». Vous pouvez la réactiver en tout temps si elle revient — pratique pour le personnel saisonnier ou sur appel.<br><br><strong>Évitez le bouton Supprimer pour un départ.</strong> La suppression efface l\'employé <em>et tous ses pointages</em>, définitivement. Comme les employeurs doivent généralement conserver les registres d\'heures et de paie pendant plusieurs années, la désactivation est presque toujours le bon choix. Si vous avez besoin d\'un rapport couvrant une personne qui a quitté, cochez <strong>« Inclure les employés inactifs »</strong> dans la page Rapports.',
 'faq.q24':'Les employés peuvent-ils consulter leur horaire, leurs heures et leurs congés sans me contacter?',
 'faq.a24':'Oui — chaque employé reçoit son propre portail libre-service, inclus dans tous les forfaits payants (Débutant et plus; les comptes gratuits l\'ont pendant leur aperçu de 14 jours). Depuis <strong>Admin → Employés</strong>, activez le courriel pour un employé et cliquez sur <strong>Envoyer l\'invitation</strong>; il choisit son mot de passe à partir du lien reçu, puis peut se connecter depuis n\'importe quel téléphone, tablette ou ordinateur. Il peut ensuite consulter son horaire à venir (si le compte a la planification), voir ses heures pour la période de paie en cours, faire une demande de congé, signaler un pointage oublié, indiquer ses disponibilités (si vous l\'activez) et changer lui-même son mot de passe — sans avoir à vous appeler ou vous texter. Vous pouvez renvoyer l\'invitation ou révoquer l\'accès en tout temps depuis le même endroit.',
 'faq.q25':'Puis-je suivre les pauses repas séparément de la sortie?',

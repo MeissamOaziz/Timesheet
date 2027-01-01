@@ -130,7 +130,10 @@ for(const [k,pl] of Object.entries(NAMES)){
   await page.evaluate(()=>{ const b=[...document.querySelectorAll('#siteListAdmin button')].find(x=>/confirmDelete\(/.test(x.getAttribute('onclick')||'')); if(b) b.click(); });
   await page.evaluate(()=>renderEmployees());
   await settle();
-  await page.evaluate(()=>{ [...document.querySelectorAll('#empTableBody button, #empCardsContainer button')].filter(x=>/confirmDelete\(/.test(x.getAttribute('onclick')||'')).forEach(b=>b.click()); });
+  // Employees: Delete sits behind the three dots (table rows and phone rows); the menu is built from the id and
+  // hands the name over as a value, so open each menu and press its Delete. No handler may carry the name itself.
+  const empMenus=await page.evaluate(()=>{ let n=0; document.querySelectorAll('#empTableBody .emp-more, #empCardsContainer .emp-pmore').forEach(b=>{ b.click(); const d=document.querySelector('.pop-menu button.danger'); if(d){ n++; d.click(); } }); return { n, left:document.querySelectorAll('.pop-menu').length, inline:[...document.querySelectorAll('#empTableBody [onclick], #empCardsContainer [onclick]')].filter(x=>/confirmDelete\(/.test(x.getAttribute('onclick'))).length }; });
+  ok(`employees: Delete is reached through the row menu, and no inline handler carries a name (${k})`, empMenus.n>=2 && empMenus.left===0 && empMenus.inline===0, JSON.stringify(empMenus));
   await page.evaluate(()=>loadCompaniesPage());
   await settle();
   await page.evaluate(()=>{ const b=[...document.querySelectorAll('#companyGrid button')].find(x=>/confirmDelete\(/.test(x.getAttribute('onclick')||'')); if(b) b.click(); });

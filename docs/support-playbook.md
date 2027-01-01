@@ -67,6 +67,31 @@ The product is **PunchClock Crew**. It was called PunchClock Pro until 2026-11-0
 - If a ticket reveals something this playbook does not cover (a new cause, a feature question, a
   trap), add a short "Playbook suggestion:" line to the summary email so it can be added.
 
+## Employees list: new layout (once released; check that a row ends with "Edit" and three dots)
+
+Nothing was removed and nobody's rights changed; things moved. A customer who still sees the old list needs to reload the
+page (tablets update by themselves). The how-to videos still show the old list until they are recorded again.
+
+- **A row now shows:** initials in a coloured circle (or the photo), the name with the employee code and department under
+  it, the site, the PIN, Phone clock-in, the status, then **Edit** and **three dots**.
+- **"Where are Delete, Deactivate and Send report?"** Behind the three dots at the end of the row (French: Envoyer un
+  rapport, Désactiver or Activer, Supprimer). A manager gets no Delete, as before, and Deactivate still follows the
+  owner's switch.
+- **"Where is the Show button for the PIN?"** The PIN is four dots with an eye beside it: click the eye and the PIN shows
+  for 8 seconds.
+- **"Where are the Department and Code columns?"** Under the name. The department filter is still there ("Department:
+  All"), and the search box also finds a code. The list sorts by name, site or status, no longer by department.
+- **Ticked rows:** a dark bar with Send report, Deactivate, Invite to phone clock-in, then **More** (Activate, Enable or
+  Disable remote clock-in, Delete) and Clear.
+- **PIN cards** is at the top right, beside **Add employee**. It still prints the people shown by the search and filters.
+- **The number beside "Employees"** is how many people are in the list; it reads "2 of 6" while a search or filter is on.
+- **The "Phone" column is now called "Phone clock-in"** (Pointage par téléphone). Same states, same links.
+- **On a phone:** one short row per person (name, site, department, phone clock-in state). Tap a row to open it: PIN,
+  code, phone clock-in, **Edit**, **Send report** and the three dots. The filters are behind the funnel button and PIN
+  cards is the printer button, both beside the search box. There are no tick boxes on a phone: to act on several people
+  at once, use a tablet or a computer.
+- **Tablet and half-width window:** the list now fits without scrolling sideways.
+
 ## What changed from 2026-12-15 to 2026-12-23 (read first: the short list, with where the details are)
 
 Same rule as below: if a ticket sounds like one of these, say what changed, then what to do.
@@ -110,7 +135,7 @@ wrong after the explanation, flag "POSSIBLE REGRESSION: <the change>" with the e
 | "Reports look the same but I see no Total Hours column" | Companies that do **not** track overtime see no change: same columns, same numbers. Total Hours only appears when overtime tracking is on (Settings, Pay and hours) | Ask whether overtime tracking is on. Without it, Reg Hours already is the total |
 | "Two employees have the same name at different sites and the site total looks wrong" | Each site total and the overall total now count each person once, at their own site. Before, a later site total could include the other person's hours | Ask them to refresh and run the report again. If a total is still off, send the two employees, the sites and the period |
 | "The paid break does not match the payroll email" / "Reports and the email differ by a few minutes" (punch rounding on, paid break) | The paid minutes of a break now follow the **rounded** punch times in Reports and in Activity, like the payroll email and the employee portal, so Reports match the payroll email to the minute. The break length shown is still the time actually taken | Check that punch rounding is on (Settings, Pay and hours). A difference that remains after this change: flag POSSIBLE REGRESSION with the employee and the day |
-| "I cannot delete an employee" / "Delete failed: still linked to other records" | Until the end of December 2026 the delete was refused when one of the employee's punches came from an approved missed punch request. Fixed: the delete now works | For someone who left, suggest the bin icon and then **"No longer works here"** (Ne travaille plus ici): they become inactive, cannot clock in, free their seat, and their hours are kept. Delete removes their punches for good |
+| "I cannot delete an employee" / "Delete failed: still linked to other records" | Until the end of December 2026 the delete was refused when one of the employee's punches came from an approved missed punch request. Fixed: the delete now works | For someone who left, suggest the three dots on their row, then **Delete**, then **"No longer works here"** (Ne travaille plus ici): they become inactive, cannot clock in, free their seat, and their hours are kept. Delete removes their punches for good |
 | "A deactivated employee appeared in my report" / "Someone I removed is ticked in Reports" | A deactivated employee who clocked in during the report period is now added to the report automatically, ticked, marked **(inactive)**, with a note naming them above the report. This way their paid hours are not left out by mistake. Managers only see people from their own sites | Untick them to leave them out; a person who is unticked stays out. Nothing is reactivated and nothing is deleted. If they did not expect the person to have hours in that period, open Activity for that employee and check the punches |
 | "My Hours in the employee portal shows no Overtime card" (companies that do not track overtime) | In the employee portal, **My hours** no longer shows an Overtime card when the company does not track overtime. Regular equals Total | Normal. If the employee should see overtime, the company must turn on overtime tracking (Settings, Pay and hours) |
 
@@ -436,7 +461,7 @@ the previous 48 hours.
   30 invitations and other one-off emails per hour (schedule emails have their own, higher limit). At the limit the window
   stops, says why, and leaves the people it did not reach ticked; the bulk button says how many went out before it stopped.
   Answer: wait an hour and press Send again, nothing is lost. The one person whose invitation was refused at the limit can
-  show **Invited** although no email arrived: press **Resend** in the Phone column. In the window, any other reason shown
+  show **Invited** although no email arrived: press **Resend** in the Phone clock-in column. In the window, any other reason shown
   after the count (for example a bad email address) concerns that person only and the others were still sent; the bulk
   button on the Employees list stops at the first failure of any kind and says how many went out before it.
 - **Checked on the live site on 2026-11-17** with a real owner account and a test employee: the Phone column and the window

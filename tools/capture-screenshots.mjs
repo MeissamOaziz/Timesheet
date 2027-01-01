@@ -109,8 +109,8 @@ const SHOTS = [
     title: T('Forgot a PIN? Reveal it here', 'NIP oublié? Affichez-le ici'),
     annotate: [
       { fn:'ring',  sel:'[data-pincell] button' },
-      { fn:'arrow', sel:'[data-pincell] button', side:'auto',
-        text: T('Click Show to reveal an\nemployee\'s PIN', 'Cliquez sur Voir pour afficher\nle NIP d\'un employé') },
+      { fn:'arrow', sel:'[data-pincell] button', side:'bottom',
+        text: T('Click the eye to see an\nemployee\'s PIN', 'Cliquez sur l\'œil pour voir\nle NIP d\'un employé') },
     ],
   },
   {
