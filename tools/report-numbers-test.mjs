@@ -241,14 +241,24 @@ console.log('\n── B-4: employee and site totals with overtime (5 x 9 h, 8/40
 // ── overtime off: the report, the cards and every export are what the base produces ─────────────────────────────
 console.log('\n── overtime off, rounding off, no paid break: identical to the base');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The look refresh (app colours and sizes) rewrote inline style values so that they follow the colour set of the admin
+// screens, and put three badges in sentence case. None of that is a number. Both sides are brought to one spelling
+// before the comparison, so a change in a figure, a row, a column, a class or any other style still fails.
+const look = (h) => String(h)
+  .replace(/var\(--f-num,('DM Mono',monospace)\)/g, '$1')
+  .replace(/text-transform:var\(--caps,uppercase\)/g, 'text-transform:uppercase')
+  .replace(/letter-spacing:calc\(var\(--caps-on,1\) \* ([^)]+)\)/g, 'letter-spacing:$1')
+  .replace(/rgba\(var\(--accent-rgb,79,142,247\),/g, 'rgba(79,142,247,')
+  .replace(/(<span class="(?:manual|break)-badge"[^>]*>)([^<]*)(<\/span>)/g, (m, a, t, z) => a + t.toLowerCase() + z);
+const firstDiff = (a, b) => { a = look(a); b = look(b); let i = 0; while (i < a.length && a[i] === b[i]) i++; return i >= a.length && a.length === b.length ? '' : `new …${a.slice(Math.max(0, i - 60), i + 90)}… | base …${b.slice(Math.max(0, i - 60), i + 90)}…`; };
 async function controlSame(name, sc) {
   const n = await report('', sc);
   ok(`${name}: no page error`, !n.errs.length, n.errs.join(' | '));
   ok(`${name}: no Total column`, !n.head.includes('Total Hours') && !(parseCsv(n.csv)[0] || []).includes('Total Hours'));
   if (!HAVE_BASE) return n;
   const o = await report('__old/', sc);
-  ok(`${name}: screen table identical to the base (same markup)`, n.html.head === o.html.head && n.html.body === o.html.body);
-  ok(`${name}: phone cards and headline identical to the base`, n.html.cards === o.html.cards && n.html.stats === o.html.stats);
+  ok(`${name}: screen table identical to the base (same markup)`, look(n.html.head) === look(o.html.head) && look(n.html.body) === look(o.html.body), firstDiff(n.html.head, o.html.head) || firstDiff(n.html.body, o.html.body));
+  ok(`${name}: phone cards and headline identical to the base`, look(n.html.cards) === look(o.html.cards) && look(n.html.stats) === look(o.html.stats), firstDiff(n.html.cards, o.html.cards) || firstDiff(n.html.stats, o.html.stats));
   ok(`${name}: CSV identical to the base`, n.csv === o.csv);
   ok(`${name}: Excel rows identical to the base`, same(n.aoa, o.aoa));
   ok(`${name}: PDF table identical to the base`, same(n.pdf, o.pdf));

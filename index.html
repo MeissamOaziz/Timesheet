@@ -250,7 +250,7 @@ if (window.top !== window.self) {
   /* ── control heights (inputs & buttons snap to one of three) ── */
   --h-sm:32px;--h-md:38px;--h-lg:44px;
   /* ── derived helpers used by later blocks ── */
-  --surface3:#2a2e40;--border2:#3a4060;--accent-soft:rgba(79,142,247,.12);--shadow-lg:0 18px 50px rgba(0,0,0,.55);
+  --surface3:#2a2e40;--border2:#3a4060;--accent-soft:rgba(var(--accent-rgb,79,142,247),.12);--shadow-lg:0 18px 50px rgba(0,0,0,.55);
 }
 [data-theme="light"]{--bg:#f5f7fa;--surface:#ffffff;--surface2:#f0f2f7;--border:#d1d5e0;--text:#1a1d2e;--text2:#4a5568;--text3:#718096;--shadow:0 4px 16px rgba(15,23,42,0.08);}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -276,7 +276,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .picker-screen>.sub{color:var(--text2);font-size:15px;margin-top:-16px;}
 .picker-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;width:100%;max-width:700px;}
 .pick-card{background:var(--surface);border:2px solid var(--border);border-radius:var(--r-xl);padding:28px 22px;cursor:pointer;transition:all .2s;text-align:center;}
-.pick-card:hover{transform:translateY(-3px);box-shadow:0 8px 32px rgba(79,142,247,.2);}
+.pick-card:hover{transform:translateY(-3px);box-shadow:0 8px 32px rgba(var(--accent-rgb,79,142,247),.2);}
 .pick-card .pick-icon{font-size:34px;margin-bottom:10px;}
 .pick-card h3{font-size:17px;font-weight:700;margin-bottom:4px;}
 .pick-card p{font-size:12px;color:var(--text2);}
@@ -303,17 +303,17 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
    than the viewport (which forced a horizontal scroll on smaller screens). */
 .nav-btn{display:inline-flex;align-items:center;gap:7px;height:var(--h-md);padding:0 13px;background:none;border:none;border-radius:var(--r-sm);color:var(--text2);cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;flex-shrink:0;transition:all .15s;}
 .nav-btn:hover{background:var(--surface2);color:var(--text);}
-.nav-btn.active{background:rgba(79,142,247,.15);color:var(--accent);}
+.nav-btn.active{background:rgba(var(--accent-rgb,79,142,247),.15);color:var(--accent);}
 .nav-btn svg{width:16px;height:16px;flex-shrink:0;}
 .nav-sep{width:1px;height:24px;background:var(--border);margin:0 6px;flex-shrink:0;}
 .nav-right{display:flex;gap:6px;align-items:center;flex-shrink:0;margin-left:auto;}
-.badge{font-size:11px;padding:2px 8px;border-radius:var(--r-xl);font-weight:600;background:rgba(79,142,247,.2);color:var(--accent);}
+.badge{font-size:11px;padding:2px 8px;border-radius:var(--r-xl);font-weight:600;background:rgba(var(--accent-rgb,79,142,247),.2);color:var(--accent);}
 
 /* USER DROPDOWN */
 .user-menu{position:relative;display:none;}
 .user-menu.visible{display:flex;}
 .user-menu-btn{display:flex;align-items:center;gap:9px;height:var(--h-md);box-sizing:border-box;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);padding:0 10px 0 5px;cursor:pointer;transition:all .15s;font-family:inherit;}
-.user-menu-btn:hover{border-color:rgba(79,142,247,.4);background:rgba(79,142,247,.07);}
+.user-menu-btn:hover{border-color:rgba(var(--accent-rgb,79,142,247),.4);background:rgba(var(--accent-rgb,79,142,247),.07);}
 .user-avatar{width:28px;height:28px;border-radius:var(--r-sm);background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;letter-spacing:.5px;}
 .user-menu-info{display:flex;flex-direction:column;align-items:flex-start;gap:1px;}
 .user-menu-name{font-size:13px;font-weight:600;color:var(--text);line-height:1;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;}
@@ -325,7 +325,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .user-dropdown-header{padding:10px 12px 8px;border-bottom:1px solid var(--border);margin-bottom:4px;}
 .user-dropdown-header .uh-name{font-size:14px;font-weight:700;color:var(--text);}
 .user-dropdown-header .uh-email{font-size:11px;color:var(--text3);margin-top:2px;}
-.user-dropdown-header .uh-plan{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;font-weight:600;padding:2px 9px;border-radius:var(--r-xl);background:rgba(79,142,247,.12);color:var(--accent);}
+.user-dropdown-header .uh-plan{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;font-weight:600;padding:2px 9px;border-radius:var(--r-xl);background:rgba(var(--accent-rgb,79,142,247),.12);color:var(--accent);}
 .user-dd-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-sm);cursor:pointer;transition:background .12s;font-size:13px;font-weight:500;color:var(--text2);border:none;background:none;font-family:inherit;width:100%;text-align:left;}
 .user-dd-item:hover{background:var(--surface2);color:var(--text);}
 .user-dd-item .dd-icon{width:28px;height:28px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
@@ -362,7 +362,7 @@ body.nav-sidebar.nav-authed #actionBanner{margin-left:216px;}
 body.nav-sidebar.nav-authed #manageBar{margin-left:216px;}
 .sn-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:none;color:var(--text2);font-family:inherit;font-size:13.5px;font-weight:500;padding:9px 11px;border-radius:var(--r-sm);cursor:pointer;transition:background .12s,color .12s;}
 .sn-item:hover{background:var(--surface2);color:var(--text);}
-.sn-item.active{background:rgba(79,142,247,.14);color:var(--accent);font-weight:600;}
+.sn-item.active{background:rgba(var(--accent-rgb,79,142,247),.14);color:var(--accent);font-weight:600;}
 .sn-item svg{width:17px;height:17px;flex-shrink:0;}
 .sn-sub{display:flex;flex-direction:column;gap:2px;margin:2px 0 2px 13px;padding-left:9px;border-left:1px solid var(--border);}
 /* The chevron rotated but nothing ever collapsed, so the control promised something it did
@@ -408,7 +408,7 @@ body.is-super.plat-mode #mobileMenu > .mobile-nav-btn:not([data-plat]){display:n
 .clock-display{text-align:center;}
 .clock-time{font-size:68px;font-weight:300;font-family:'DM Mono',monospace;letter-spacing:-2px;line-height:1;}
 .clock-date{color:var(--text2);font-size:15px;margin-top:6px;}
-.context-banner{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 20px;border-radius:var(--r-md);font-size:13px;font-weight:600;width:100%;max-width:480px;background:rgba(79,142,247,.08);border:1px solid rgba(79,142,247,.2);color:var(--accent);}
+.context-banner{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 20px;border-radius:var(--r-md);font-size:13px;font-weight:600;width:100%;max-width:480px;background:rgba(var(--accent-rgb,79,142,247),.08);border:1px solid rgba(var(--accent-rgb,79,142,247),.2);color:var(--accent);}
 .punch-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:36px;width:100%;max-width:480px;box-shadow:var(--shadow);}
 .punch-card h2{font-size:21px;font-weight:600;margin-bottom:22px;text-align:center;}
 .select-wrap{position:relative;margin-bottom:26px;}
@@ -515,7 +515,7 @@ body.is-super.plat-mode #mobileMenu > .mobile-nav-btn:not([data-plat]){display:n
 /* Selectable role/option card: radio pinned left, text takes the whole remaining row. */
 .role-opt{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--r-md);background:var(--surface2);cursor:pointer;transition:border-color .15s,background .15s;}
 .role-opt:hover{border-color:var(--accent);}
-.role-opt.selected{border-color:var(--accent);background:rgba(79,142,247,.08);}
+.role-opt.selected{border-color:var(--accent);background:rgba(var(--accent-rgb,79,142,247),.08);}
 .role-opt input[type="radio"]{margin-top:2px;}
 .role-opt-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
 .role-opt-name{font-size:13px;font-weight:600;color:var(--text);}
@@ -539,7 +539,7 @@ body.is-super.plat-mode #mobileMenu > .mobile-nav-btn:not([data-plat]){display:n
 .msg{padding:11px 13px;border-radius:var(--r-sm);margin-bottom:14px;font-size:13px;}
 .msg.success{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.25);}
 .msg.error{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25);}
-.msg.info{background:rgba(79,142,247,.12);color:var(--accent);border:1px solid rgba(79,142,247,.25);}
+.msg.info{background:rgba(var(--accent-rgb,79,142,247),.12);color:var(--accent);border:1px solid rgba(var(--accent-rgb,79,142,247),.25);}
 /* ── QuickBooks page (look refresh: navy and amber, Inter). Every rule is scoped to #page-quickbooks / .qbp:
    no other screen, and nothing a clock-in tablet shows, uses them. Surfaces and text follow the app's own theme. ── */
 #page-quickbooks{--qp:#FFB020;--qpo:#1B2A5C;--qlink:#8FB0FF;--qtint:#222B40;--qok:#5DD39E;--qok-bg:#12352A;--qwarn:#FFC857;--qwarn-bg:#3A2E10;--qbad:#FF8A7A;--qbad-bg:#3D1B18;--qinf:#8FB0FF;--qinf-bg:#1C2A4D;--qmute:#232B3B;--qline2:#343E56;
@@ -733,7 +733,7 @@ th.sort-th:hover{color:var(--text);}
 .sort-arrow{margin-left:3px;opacity:.3;font-size:9px;vertical-align:middle;}
 .sort-arrow.on{opacity:1;color:var(--accent);}
 .icon-btn{padding:5px 7px;font-size:14px;background:none;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;transition:all .15s;line-height:1;}
-.icon-btn:hover{border-color:var(--accent);background:rgba(79,142,247,.08);}
+.icon-btn:hover{border-color:var(--accent);background:rgba(var(--accent-rgb,79,142,247),.08);}
 .icon-btn.danger:hover{border-color:var(--red);background:rgba(239,68,68,.08);}
 
 /* STATS */
@@ -901,7 +901,7 @@ body.role-resolved.role-admin .sn-item[data-admin-only]{display:flex;}
 .act-hrs{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .act-plus{font-size:10px;color:var(--text3);margin-left:3px;font-family:inherit;}
 .pill.act-warn{background:rgba(245,158,11,.15);color:var(--amber);}
-.pill.admin{background:rgba(79,142,247,.15);color:var(--accent);}
+.pill.admin{background:rgba(var(--accent-rgb,79,142,247),.15);color:var(--accent);}
 .pill.site{background:rgba(245,158,11,.15);color:var(--amber);}
 /* Phone clock-in state on the Employees list and in the Phone clock-in window. */
 .pill.ph-wait{background:rgba(245,158,11,.15);color:var(--amber);}
@@ -916,7 +916,7 @@ body.phone-on #tab-employees .ph-col{display:table-cell;}
 body.phone-on .ph-card{display:block;}
 .ph-bulk{display:none!important;}
 body.phone-on .ph-bulk{display:inline-flex!important;}
-.pill.ph-info{background:rgba(79,142,247,.15);color:var(--accent);}
+.pill.ph-info{background:rgba(var(--accent-rgb,79,142,247),.15);color:var(--accent);}
 .pill.ph-off{background:var(--surface2);color:var(--text2);}
 .ph-cell{display:flex;flex-direction:column;align-items:flex-start;gap:3px;}
 .ph-cell .pill{white-space:nowrap;}
@@ -1073,11 +1073,11 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
   margin:18px 0 9px;}
 .help-sec:first-child{margin-top:0;}
 .help-art{border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px;overflow:hidden;background:var(--surface);}
-.help-art.hot{border-color:rgba(79,142,247,.4);background:rgba(79,142,247,.05);}
+.help-art.hot{border-color:rgba(var(--accent-rgb,79,142,247),.4);background:rgba(var(--accent-rgb,79,142,247),.05);}
 .help-art-q{width:100%;display:flex;align-items:center;gap:11px;background:none;border:none;cursor:pointer;
   padding:12px 14px;text-align:left;font-family:inherit;font-size:13.5px;font-weight:600;color:var(--text);}
 .help-art-q:hover{background:var(--surface2);}
-.help-art-ic{width:30px;height:30px;border-radius:var(--r-sm);background:rgba(79,142,247,.12);color:var(--accent);
+.help-art-ic{width:30px;height:30px;border-radius:var(--r-sm);background:rgba(var(--accent-rgb,79,142,247),.12);color:var(--accent);
   display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .help-art-ic svg{width:15px;height:15px;}
 .help-art-chev{margin-left:auto;flex-shrink:0;width:15px;height:15px;color:var(--text3);transition:transform .18s;}
@@ -1089,7 +1089,7 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 .help-vid{display:block;width:100%;aspect-ratio:16/9;margin-top:11px;border:1px solid var(--border);border-radius:var(--r-sm);background:#0f1430;}
 .help-show{display:inline-flex;align-items:center;gap:6px;margin-top:11px;padding:7px 14px;border:1px solid var(--accent);border-radius:var(--r-sm);
   background:none;color:var(--accent);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
-.help-show:hover{background:rgba(79,142,247,.1);}
+.help-show:hover{background:rgba(var(--accent-rgb,79,142,247),.1);}
 .sw-list{margin-top:12px;border-top:1px solid var(--border);}
 .sw-row{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
 .sw-row>div:first-child{flex:1;min-width:0;}
@@ -1104,7 +1104,7 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 .how-link:hover{text-decoration:underline;}
 .show-me{outline:3px solid var(--accent);outline-offset:3px;border-radius:var(--r-md);animation:showme 1.1s ease-in-out 4;}
 @media(max-width:600px){.sw-row{flex-wrap:wrap;}.sw-row>div:first-child{flex-basis:100%;}.sw-side{flex-direction:row;align-items:center;}}
-@keyframes showme{50%{outline-color:rgba(79,142,247,.25);}}
+@keyframes showme{50%{outline-color:rgba(var(--accent-rgb,79,142,247),.25);}}
 .show-me-tip{margin:10px 0;padding:9px 13px;border-radius:var(--r-md);background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;}
 @media (prefers-reduced-motion:reduce){.show-me{animation:none;}}
 .help-empty{text-align:center;padding:26px 10px;color:var(--text2);font-size:13.5px;line-height:1.6;}
@@ -1241,7 +1241,7 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 @media(max-width:520px){.rv-names{grid-template-columns:1fr;}}
 .rv-hint{font-size:12px;color:var(--text3);margin:8px 0 0;line-height:1.5;}
 .rv-link{background:none;border:none;color:var(--red);font-size:12.5px;cursor:pointer;padding:0;margin-top:10px;text-decoration:underline;}
-.rv-status{font-size:12.5px;background:rgba(79,142,247,.10);color:var(--accent);border-radius:var(--r-sm);padding:8px 11px;margin-bottom:12px;}
+.rv-status{font-size:12.5px;background:rgba(var(--accent-rgb,79,142,247),.10);color:var(--accent);border-radius:var(--r-sm);padding:8px 11px;margin-bottom:12px;}
 .rv-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
 .rv-badge.ok{color:var(--green);border-color:rgba(34,197,94,.35);}
 .rv-badge.bad{color:var(--red);border-color:rgba(239,68,68,.35);}
@@ -1271,7 +1271,7 @@ body.land-menu-top #referralLandBanner,body.land-menu-top #holidayLandBanner{dis
 .plan-tag{font-size:10px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:2px 7px;border-radius:var(--r-xl);vertical-align:middle;margin-left:6px;white-space:nowrap}
 .pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;align-items:stretch;}
 .price-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-xl);padding:28px 24px;position:relative;display:flex;flex-direction:column;}
-.price-card.popular{border-color:var(--accent);background:rgba(79,142,247,.06);}
+.price-card.popular{border-color:var(--accent);background:rgba(var(--accent-rgb,79,142,247),.06);}
 .popular-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:3px 14px;border-radius:var(--r-xl);white-space:nowrap;}
 .price-name{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;}
 .price-amount{font-size:38px;font-weight:700;letter-spacing:-1px;margin-bottom:4px;line-height:1;}
@@ -1311,11 +1311,11 @@ html[lang="fr"] .ft-en,html:not([lang="fr"]) .ft-fr{display:none;}
 .plan-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:var(--r-xl);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
 .plan-free{background:rgba(139,146,168,.15);color:var(--text2);}
 .plan-starter{background:rgba(34,197,94,.15);color:var(--green);}
-.plan-growth{background:rgba(79,142,247,.15);color:var(--accent);}
+.plan-growth{background:rgba(var(--accent-rgb,79,142,247),.15);color:var(--accent);}
 .plan-business{background:rgba(124,92,191,.15);color:#a78bfa;}
 .plan-unlimited{background:linear-gradient(135deg,rgba(245,158,11,.2),rgba(239,68,68,.2));color:var(--amber);}
 /* ── UPGRADE WALL ── */
-.upgrade-wall{background:rgba(79,142,247,.06);border:1.5px dashed rgba(79,142,247,.4);border-radius:var(--r-lg);padding:24px;text-align:center;margin:8px 0;}
+.upgrade-wall{background:rgba(var(--accent-rgb,79,142,247),.06);border:1.5px dashed rgba(var(--accent-rgb,79,142,247),.4);border-radius:var(--r-lg);padding:24px;text-align:center;margin:8px 0;}
 .upgrade-wall h3{font-size:16px;font-weight:600;margin-bottom:7px;}
 .upgrade-wall p{font-size:13px;color:var(--text2);margin-bottom:14px;}
 
@@ -1348,7 +1348,7 @@ html[lang="fr"] .ft-en,html:not([lang="fr"]) .ft-fr{display:none;}
 .geo-search-result:hover{background:var(--surface3,#22263a);color:var(--accent);}
 .geo-mode-card{padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer;transition:border-color .15s,background .15s;}
 .geo-mode-card:hover{border-color:var(--accent);}
-.geo-mode-card.active{border-color:var(--accent);background:rgba(79,142,247,.08);}
+.geo-mode-card.active{border-color:var(--accent);background:rgba(var(--accent-rgb,79,142,247),.08);}
 .geo-mode-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;}
 .geo-mode-card.active .geo-mode-title{color:var(--accent);}
 .geo-mode-desc{font-size:11px;color:var(--text3);line-height:1.4;}
@@ -1384,7 +1384,7 @@ border-top:1px solid var(--border);margin:18px 0;}
 .company-logo{width:52px;height:52px;border-radius:var(--r-lg);background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;overflow:hidden;}
 .company-logo img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-lg);}
 .upload-area{border:2px dashed var(--border);border-radius:var(--r-md);padding:18px;text-align:center;cursor:pointer;transition:all .2s;position:relative;}
-.upload-area:hover{border-color:var(--accent);background:rgba(79,142,247,.05);}
+.upload-area:hover{border-color:var(--accent);background:rgba(var(--accent-rgb,79,142,247),.05);}
 .upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
 .upload-preview{width:72px;height:72px;border-radius:var(--r-md);object-fit:cover;margin:0 auto 8px;display:block;border:2px solid var(--border);}
 .upload-preview.round{border-radius:50%;}
@@ -1410,7 +1410,7 @@ border-top:1px solid var(--border);margin:18px 0;}
 .break-badge{font-size:10px;background:rgba(124,92,191,.18);color:#7c5cbf;border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600;}
 /* Kiosk stays the unmarked baseline (it's the overwhelming default) — only the mobile app's own
    punches get a badge, same convention as MANUAL only appearing for the exceptional case. */
-.mobile-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;background:rgba(79,142,247,.15);color:var(--accent);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600;}
+.mobile-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;background:rgba(var(--accent-rgb,79,142,247),.15);color:var(--accent);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600;}
 .mobile-badge svg{width:9px;height:9px;}
 .break-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;background:rgba(245,158,11,.15);color:var(--amber);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600;}
 .break-badge svg{width:9px;height:9px;}
@@ -1418,7 +1418,7 @@ border-top:1px solid var(--border);margin:18px 0;}
 .late-badge.bad{background:rgba(239,68,68,.14);color:var(--red);}
 .late-badge.warn{background:rgba(245,158,11,.16);color:var(--amber,#b45309);}
 .act-geo-note{display:block;font-size:11px;font-weight:400;color:var(--text2);margin-top:3px;white-space:normal;max-width:280px;line-height:1.35;}
-.switch-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;background:rgba(79,142,247,.12);color:var(--accent);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600;}
+.switch-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;background:rgba(var(--accent-rgb,79,142,247),.12);color:var(--accent);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600;}
 .act-label,.ci-label{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:1px 8px 1px 6px;border-radius:99px;font-size:10px;font-weight:700;color:var(--text);background:color-mix(in srgb,var(--lb) 16%,transparent);border:1px solid color-mix(in srgb,var(--lb) 45%,transparent);white-space:nowrap;}
 .act-label{margin-left:6px;vertical-align:1px;}
 .ci-label{margin-top:3px;}
@@ -1441,7 +1441,7 @@ border-top:1px solid var(--border);margin:18px 0;}
 .mobile-menu{display:none;position:fixed;inset:0;top:calc(60px + var(--demo-h,0px));overflow-y:auto;background:var(--surface);z-index:99;flex-direction:column;padding:16px;gap:4px;border-top:1px solid var(--border);}
 .mobile-menu.open{display:flex;}
 .mobile-nav-btn{background:none;border:none;color:var(--text2);padding:14px 16px;border-radius:var(--r-md);cursor:pointer;font-family:inherit;font-size:15px;font-weight:500;text-align:left;transition:all .15s;width:100%;display:flex;align-items:center;gap:10px;}
-.mobile-nav-btn:hover,.mobile-nav-btn.active{background:rgba(79,142,247,.12);color:var(--accent);}
+.mobile-nav-btn:hover,.mobile-nav-btn.active{background:rgba(var(--accent-rgb,79,142,247),.12);color:var(--accent);}
 .mobile-nav-btn svg{width:18px;height:18px;flex-shrink:0;}
 .mobile-nav-divider{border:none;border-top:1px solid var(--border);margin:8px 0;}
 .mobile-nav-tools{display:none;align-items:center;gap:10px;padding:10px 16px 2px;}
@@ -1557,9 +1557,9 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 /* ── LANG SWITCHER ── */
 .lang-switcher{display:flex;align-items:center;gap:2px;height:var(--h-md);box-sizing:border-box;background:var(--surface2);border-radius:var(--r-pill);padding:0 3px;border:1px solid var(--border);flex-shrink:0}
 .lang-btn{display:inline-flex;align-items:center;height:28px;padding:0 11px;border:none;border-radius:var(--r-xl);background:none;color:var(--text3);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;letter-spacing:.5px}
-.lang-btn.active{background:var(--accent);color:#fff;box-shadow:0 1px 4px rgba(79,142,247,.35)}
+.lang-btn.active{background:var(--accent);color:#fff;box-shadow:0 1px 4px rgba(var(--accent-rgb,79,142,247),.35)}
 .sched-copy-day-chip{display:inline-flex;align-items:center;height:28px;padding:0 11px;border:1.5px solid var(--border);border-radius:var(--r-xl);background:var(--surface2);color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
-.sched-copy-day-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 1px 4px rgba(79,142,247,.35)}
+.sched-copy-day-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 1px 4px rgba(var(--accent-rgb,79,142,247),.35)}
 .lang-btn:not(.active):hover{color:var(--text);background:var(--surface2)}
 /* ── TOAST ── */
 /* white-space:nowrap with a max-width meant a long toast was simply cut off mid-sentence —
@@ -1577,10 +1577,10 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 .sched-grid{width:100%;border-collapse:collapse;border-radius:var(--r-md);overflow:hidden;}
 .sched-grid th{background:var(--surface2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);padding:10px 8px;text-align:center;border-bottom:1px solid var(--border);border-right:1px solid var(--border);}
 .sched-grid th:first-child{text-align:left;padding-left:14px;min-width:160px;border-left:none;}
-.sched-grid th.today-col{background:rgba(79,142,247,.12);color:var(--accent);}
+.sched-grid th.today-col{background:rgba(var(--accent-rgb,79,142,247),.12);color:var(--accent);}
 .sched-grid td{vertical-align:top;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-width:100px;min-height:60px;}
 .sched-grid td:first-child{padding:10px 14px;background:var(--surface);border-left:none;vertical-align:middle;}
-.sched-grid td.today-col{background:rgba(79,142,247,.04);}
+.sched-grid td.today-col{background:rgba(var(--accent-rgb,79,142,247),.04);}
 .sched-grid tr:last-child td{border-bottom:none;}
 .sched-emp-info{display:flex;align-items:center;gap:8px;}
 .sched-emp-avatar{width:28px;height:28px;border-radius:var(--r-sm);background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;}
@@ -1631,7 +1631,7 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 .sched-dept-legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);font-weight:500;}
 .sched-dept-legend-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--dot-color);}
 .sched-add-btn{width:100%;background:none;border:1.5px dashed var(--border);border-radius:var(--r-sm);color:var(--text3);font-size:18px;padding:6px;cursor:pointer;transition:all .15s;margin-top:2px;}
-.sched-add-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(79,142,247,.06);}
+.sched-add-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(var(--accent-rgb,79,142,247),.06);}
 .sched-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
 .sched-filters select{padding:7px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:inherit;font-size:13px;outline:none;}
 .sched-legend{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;}
@@ -1648,10 +1648,10 @@ body:has(.mobile-menu.open) #demoCoach{display:none;}
 .my-shift-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface2);border-radius:var(--r-sm);margin-bottom:6px;}
 .my-shift-day{font-size:12px;font-weight:600;color:var(--text);}
 .my-shift-time{font-size:11px;color:var(--accent);font-weight:600;}
-.my-shift-today{background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);}
+.my-shift-today{background:rgba(var(--accent-rgb,79,142,247),.1);border:1px solid rgba(var(--accent-rgb,79,142,247),.25);}
 .sched-emp-actions{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;}
-.btn-sched-email{font-size:10px;font-weight:600;padding:3px 9px;border-radius:var(--r-xs);border:1px solid rgba(79,142,247,.35);background:rgba(79,142,247,.1);color:var(--accent);cursor:pointer;transition:all .15s;white-space:nowrap;}
-.btn-sched-email:hover{background:rgba(79,142,247,.22);}
+.btn-sched-email{font-size:10px;font-weight:600;padding:3px 9px;border-radius:var(--r-xs);border:1px solid rgba(var(--accent-rgb,79,142,247),.35);background:rgba(var(--accent-rgb,79,142,247),.1);color:var(--accent);cursor:pointer;transition:all .15s;white-space:nowrap;}
+.btn-sched-email:hover{background:rgba(var(--accent-rgb,79,142,247),.22);}
 .btn-sched-add-email{font-size:10px;font-weight:600;padding:3px 9px;border-radius:var(--r-xs);border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.1);color:var(--amber);cursor:pointer;transition:all .15s;white-space:nowrap;}
 .btn-sched-add-email:hover{background:rgba(245,158,11,.22);}
 .btn-sched-copy{font-size:10px;font-weight:600;padding:3px 9px;border-radius:var(--r-xs);border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;transition:all .15s;white-space:nowrap;}
@@ -2240,6 +2240,89 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
   .landing #landingCompare .cmp-table th,.landing #landingCompare .cmp-table td{padding:12px 8px;}
   .landing #landingCompare .cmp-table th{font-size:12px;}
   .landing #landingCompare .cmp-table td.cmp-us strong{font-size:14px;}
+}
+/* ═══════ APP LOOK: the signed-in admin screens ═══════
+   Navy and amber, Inter for text and Archivo for page titles, six text sizes (12, 13, 14, 16, 20, 24).
+   body.app-look is set by syncAppLook() while an admin page is the open page and no company or site
+   chooser is on screen. The clock-in screen, the choosers, the sign-in pages and the website never carry
+   it, so every rule and variable below leaves them exactly as they were.
+   The shared parts are written as :where(body.app-look) so each rule weighs the same as the rule it
+   replaces: anything a single screen says more precisely still wins. */
+body.app-look{
+  --bg:#0C1224;--surface:#141B31;--surface2:#1B2440;--surface3:#232E50;--border:#29345A;--border2:#3A477A;
+  --text:#EEF1F8;--text2:#B1BAD0;--text3:#8E99B6;
+  --accent:#8FB0FF;--accent2:#8FB0FF;--accent-rgb:143,176,255;--accent-soft:rgba(143,176,255,.13);
+  --green:#5DD39E;--red:#FF8A7A;--amber:#FFC857;
+  --primary:#FFB020;--on-primary:#1A1404;--field:#0F162B;--nav-on:#fff;--nav-on-bg:rgba(143,176,255,.14);
+  --ok-bg:rgba(93,211,158,.14);--bad-bg:rgba(255,138,122,.14);--warn-bg:rgba(255,200,87,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.35);--shadow-lg:0 24px 60px rgba(0,0,0,.55);
+  --f-num:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--caps:none;--caps-on:0;--num-c:var(--text);--row-ic:var(--text2);
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased;
+}
+[data-theme="light"] body.app-look{
+  --bg:#F4F6FA;--surface:#fff;--surface2:#EEF1F7;--surface3:#E4E8F1;--border:#DDE2EC;--border2:#C5CCDA;
+  --text:#131A2C;--text2:#4A5468;--text3:#5C667C;
+  --accent:#2952CC;--accent2:#2952CC;--accent-rgb:41,82,204;--accent-soft:rgba(41,82,204,.08);
+  --green:#16794C;--red:#B42318;--amber:#8A5A00;
+  --primary:#1B2A5C;--on-primary:#fff;--field:#fff;--nav-on:#1B2A5C;--nav-on-bg:#E7ECF7;
+  --ok-bg:#E5F4EC;--bad-bg:#FDECEA;--warn-bg:#FFF2D2;
+  --shadow:0 1px 2px rgba(16,26,64,.06);--shadow-lg:0 30px 70px rgba(16,26,64,.16);
+}
+/* page titles */
+:where(body.app-look) .page-header h1,:where(body.app-look) .set-head h1{font-family:'Archivo','Inter',system-ui,sans-serif;font-size:24px;font-weight:700;letter-spacing:-.015em;line-height:1.2;}
+body.app-look .qbp .q-head h1{font-family:'Archivo','Inter',system-ui,sans-serif;font-size:24px;font-weight:700;letter-spacing:-.015em;line-height:1.2;}
+:where(body.app-look) .page-header{margin-bottom:20px;}
+:where(body.app-look) .page-header p{margin-top:4px;}
+/* buttons: one filled colour, quiet outlines */
+:where(body.app-look) .btn-primary{background:var(--primary);color:var(--on-primary);}
+:where(body.app-look) .btn-secondary,:where(body.app-look) .btn-export{background:var(--surface);border-color:var(--border2);}
+:where(body.app-look) .btn-secondary:hover,:where(body.app-look) .btn-export:hover{background:var(--surface2);border-color:var(--text3);color:var(--text);}
+:where(body.app-look) .btn-danger{background:transparent;border-color:var(--border2);}
+:where(body.app-look) .btn-danger:hover{background:var(--bad-bg);border-color:var(--red);}
+:where(body.app-look) .icon-btn{color:var(--text2);}
+:where(body.app-look) .icon-btn:hover{border-color:var(--text3);background:var(--surface2);color:var(--text);}
+:where(body.app-look) .icon-btn.danger:hover{border-color:var(--red);background:var(--bad-bg);color:var(--red);}
+/* surfaces */
+:where(body.app-look) .card,:where(body.app-look) .table-wrap,:where(body.app-look) .filter-bar,:where(body.app-look) .stat-card{border-radius:10px;}
+:where(body.app-look) .modal{border-radius:14px;box-shadow:var(--shadow-lg);}
+:where(body.app-look) .modal h3{font-family:'Archivo','Inter',system-ui,sans-serif;letter-spacing:-.01em;}
+/* tables */
+:where(body.app-look) th{background:var(--surface);padding:10px 15px;font-size:13px;text-transform:none;letter-spacing:0;}
+:where(body.app-look) td{font-size:14px;}
+:where(body.app-look) td.num,body.app-look [style*="--f-num"]{font-variant-numeric:tabular-nums;}
+/* labels and fields: sentence case, white fields, one thin line */
+:where(body.app-look) .filter-bar label,:where(body.app-look) .form-group label,:where(body.app-look) .stat-card .lbl{font-size:13px;text-transform:none;letter-spacing:0;}
+:where(body.app-look) .filter-bar input,:where(body.app-look) .filter-bar select,:where(body.app-look) .form-group input:not([type="checkbox"]):not([type="radio"]),:where(body.app-look) .form-group select,:where(body.app-look) .form-group textarea{background-color:var(--field);border:1px solid var(--border2);border-radius:8px;}
+:where(body.app-look) .filter-bar input,:where(body.app-look) .filter-bar select{font-size:14px;}
+:where(body.app-look) .filter-bar input:focus,:where(body.app-look) .filter-bar select:focus,:where(body.app-look) .form-group input:not([type="checkbox"]):not([type="radio"]):focus,:where(body.app-look) .form-group select:focus,:where(body.app-look) .form-group textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+body.app-look input[type="checkbox"],body.app-look input[type="radio"]{accent-color:var(--primary);}
+:where(body.app-look) .mini-toggle.on{background:var(--primary);}
+:where(body.app-look) .mini-toggle.on .mini-toggle-thumb{background:var(--on-primary);}
+/* counters: the figure in the text colour, normal digits */
+:where(body.app-look) .stat-card{padding:16px 18px;}
+:where(body.app-look) .stat-card .val,:where(body.app-look) .stat-card .val.green,:where(body.app-look) .stat-card .val.blue,:where(body.app-look) .stat-card .val.purple,:where(body.app-look) .stat-card .val.amber{font-family:inherit;font-size:24px;letter-spacing:-.01em;color:var(--text);font-variant-numeric:tabular-nums;}
+:where(body.app-look) .act-time,:where(body.app-look) .geo-slider-val{font-family:inherit;font-variant-numeric:tabular-nums;}
+/* pills: colour only for a state */
+:where(body.app-look) .pill{font-size:12px;}
+:where(body.app-look) .pill.in{background:var(--ok-bg);}
+:where(body.app-look) .pill.out{background:var(--bad-bg);}
+:where(body.app-look) .pill.site{background:var(--surface2);color:var(--text2);}
+:where(body.app-look) .pill.act-warn,:where(body.app-look) .pill.ph-wait{background:var(--warn-bg);}
+:where(body.app-look) .act-label,:where(body.app-look) .ci-label{font-size:12px;font-weight:600;}
+/* menu, top bar, tabs */
+:where(body.app-look) .sn-item,:where(body.app-look) .sn-sub .sn-item{font-size:14px;}
+:where(body.app-look) .sn-item.active,:where(body.app-look) .nav-btn.active{background:var(--nav-on-bg);color:var(--nav-on);}
+:where(body.app-look) .sn-label{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;}
+:where(body.app-look) .lang-btn{font-size:12px;letter-spacing:0;}
+:where(body.app-look) .lang-btn.active{background:var(--primary);color:var(--on-primary);box-shadow:none;}
+:where(body.app-look) .tab.active,:where(body.app-look) .set-tab.active,:where(body.app-look) .act-view-seg button[aria-pressed="true"]{box-shadow:0 1px 2px rgba(16,26,64,.14);}
+/* small labels that were in capitals */
+:where(body.app-look) .recip-tag,:where(body.app-look) .help-sec,:where(body.app-look) .rv-share-head,:where(body.app-look) .plabel-tile em,:where(body.app-look) .sched-grid th,:where(body.app-look) .sched-shift .shift-dept{text-transform:none;letter-spacing:0;}
+/* filled marks that sat on the old blue */
+:where(body.app-look) .kw-num,:where(body.app-look) .kiosk-step-num,:where(body.app-look) .show-me-tip,:where(body.app-look) .popular-badge,:where(body.app-look) .price-cta.accent,:where(body.app-look) .sched-copy-day-chip.active{background:var(--primary);color:var(--on-primary);}
+@media(max-width:768px){
+  :where(body.app-look) .page-header{margin-bottom:18px;}
+  :where(body.app-look) .page-header h1,:where(body.app-look) .set-head h1,body.app-look .qbp .q-head h1{font-size:20px;}
 }
 </style>
 <script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
@@ -3242,7 +3325,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
         </div>
         <!-- Profile -->
         <button class="user-dd-item" onclick="closeUserMenu();openProfile()">
-          <div class="dd-icon" style="background:rgba(79,142,247,.12)"><svg style="width:16px;height:16px;color:var(--accent)"><use href="#i-user"/></svg></div>
+          <div class="dd-icon" style="background:rgba(var(--accent-rgb,79,142,247),.12)"><svg style="width:16px;height:16px;color:var(--accent)"><use href="#i-user"/></svg></div>
           <div>
             <div id="ddProfileLabel" data-i18n="profile.title">My Profile</div>
             <div style="font-size:10px;color:var(--text3);margin-top:1px" data-i18n="nav.dd.profileSub">Account settings &amp; password</div>
@@ -3250,7 +3333,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
         </button>
         <!-- Company Info -->
         <button class="user-dd-item" id="ddCompanyInfoBtn" onclick="closeUserMenu();openSettings()" style="display:none">
-          <div class="dd-icon" style="background:rgba(79,142,247,.12)"><svg style="width:16px;height:16px;color:var(--accent)"><use href="#i-nav-building"/></svg></div>
+          <div class="dd-icon" style="background:rgba(var(--accent-rgb,79,142,247),.12)"><svg style="width:16px;height:16px;color:var(--accent)"><use href="#i-nav-building"/></svg></div>
           <div>
             <div data-i18n="nav.dd.companyInfo">Company Info</div>
             <div style="font-size:10px;color:var(--text3);margin-top:1px" data-i18n="nav.dd.companyInfoSub">Edit company details &amp; payroll</div>
@@ -3313,7 +3396,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
           <div><div data-i18n="nav.dd.help">Help</div></div>
         </button>
         <button class="user-dd-item" onclick="closeUserMenu();startTour()">
-          <div class="dd-icon" style="background:rgba(79,142,247,.12)"><svg style="width:16px;height:16px;color:var(--accent)"><use href="#i-play"/></svg></div>
+          <div class="dd-icon" style="background:rgba(var(--accent-rgb,79,142,247),.12)"><svg style="width:16px;height:16px;color:var(--accent)"><use href="#i-play"/></svg></div>
           <div><div data-i18n="nav.dd.tour">Take the tour</div></div>
         </button>
         <button class="user-dd-item" onclick="closeUserMenu();showSupportModal()">
@@ -3436,7 +3519,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       <div class="clock-date" id="liveDate"></div>
     </div>
     <div class="context-banner" id="punchBanner">Loading...</div>
-    <div id="kioskSetupBar" style="display:none;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 16px;background:rgba(79,142,247,.06);border-bottom:1px solid var(--border)">
+    <div id="kioskSetupBar" style="display:none;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 16px;background:rgba(var(--accent-rgb,79,142,247),.06);border-bottom:1px solid var(--border)">
       <button class="btn-primary" style="width:auto;padding:7px 16px;font-size:12px" onclick="kioskMode()"><svg class="ic" style="margin-right:5px"><use href="#i-monitor"/></svg><span data-i18n="punch.kioskMode">Set up for employees (stay on this page)</span></button>
       <button class="btn-secondary" style="width:auto;padding:7px 16px;font-size:12px" onclick="logout()" data-i18n="punch.logoutHome">↩ Logout &amp; go to PunchClock.ca</button>
     </div>
@@ -3806,7 +3889,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <!-- Bulk action toolbar -->
-    <div id="empBulkBar" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(79,142,247,.08);border:1.5px solid rgba(79,142,247,.3);border-radius:var(--r-md);padding:10px 14px;margin-bottom:10px">
+    <div id="empBulkBar" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(var(--accent-rgb,79,142,247),.08);border:1.5px solid rgba(var(--accent-rgb,79,142,247),.3);border-radius:var(--r-md);padding:10px 14px;margin-bottom:10px">
       <span id="empBulkCount" style="font-size:13px;font-weight:600;color:var(--accent)">0 selected</span>
       <div style="flex:1"></div>
       <button class="btn-amber" style="width:auto;padding:6px 14px;font-size:12px" onclick="bulkSendReport()"><svg class="ic" style="margin-right:5px"><use href="#i-mail"/></svg><span data-i18n="bulk.sendReport">Send Report</span></button>
@@ -4146,7 +4229,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <button class="btn-secondary" style="font-size:12px;padding:6px 14px" onclick="stepReportPeriod(0)" data-i18n="reports.btnCurPeriod">Current Period</button>
   </div>
   <div class="card" style="margin-bottom:var(--s5)">
-    <p style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:8px" data-i18n="reports.selectEmployees">Select Employees</p>
+    <p style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);font-weight:600;margin-bottom:8px" data-i18n="reports.selectEmployees">Select Employees</p>
     <div class="sel-all-row">
       <button onclick="selAll(true)" data-i18n="reports.selectAll">Select All</button>
       <span style="color:var(--border)">|</span>
@@ -4175,7 +4258,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
        date filters, its own export set. Hidden entirely for companies without the feature. -->
   <div class="card" id="visitorReportSection" style="display:none;margin-top:var(--s5)">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
-      <p style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin:0" data-i18n="visitor.activityTitle">Visitor Check-Ins</p>
+      <p style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);font-weight:600;margin:0" data-i18n="visitor.activityTitle">Visitor Check-Ins</p>
       <div class="export-btns">
         <button class="btn-export" onclick="guardedExportVisitors('excel')"><svg class="ic" style="margin-right:5px"><use href="#i-download"/></svg>Excel</button>
         <button class="btn-export" onclick="guardedExportVisitors('csv')"><svg class="ic" style="margin-right:5px"><use href="#i-file"/></svg>CSV</button>
@@ -4477,7 +4560,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
   </div>
   <div class="stats-grid" id="activityStats"></div>
-  <div id="actBulkBar" style="display:none;background:rgba(79,142,247,.08);border:1px solid rgba(79,142,247,.3);border-radius:var(--r-md);padding:12px 16px;margin-bottom:14px;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">
+  <div id="actBulkBar" style="display:none;background:rgba(var(--accent-rgb,79,142,247),.08);border:1px solid rgba(var(--accent-rgb,79,142,247),.3);border-radius:var(--r-md);padding:12px 16px;margin-bottom:14px;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">
     <div style="display:flex;align-items:center;gap:10px"><span style="font-weight:600;font-size:13px" id="actBulkCount">0 selected</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn-secondary" style="padding:6px 14px;font-size:12px" onclick="openBulkReassignSite()" data-i18n="activity.bulkReassign">Reassign Site…</button>
@@ -4706,7 +4789,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
     <!-- Add holiday form -->
     <div style="background:var(--surface2);border-radius:var(--r-md);padding:16px;margin-bottom:20px">
-      <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:12px" data-i18n="sched.addHoliday">Add Holiday</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:12px" data-i18n="sched.addHoliday">Add Holiday</div>
       <div id="holidayFormMsg"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
         <div class="form-group" style="margin:0">
@@ -4736,7 +4819,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
     <!-- Holiday list -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px" data-i18n="sched.existingHolidays">Existing Holidays</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)" data-i18n="sched.existingHolidays">Existing Holidays</div>
       <select id="holidayYearFilter" style="padding:5px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:inherit;font-size:12px;outline:none" onchange="renderHolidayList()"></select>
     </div>
     <div id="holidayList" style="max-height:280px;overflow-y:auto"></div>
@@ -4802,7 +4885,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       <button class="btn-primary" style="width:auto;padding:8px 20px" onclick="saveAdminAvail()"><svg class="ic" style="margin-right:5px"><use href="#i-x"/></svg><span data-i18n="sched.addUnavail">Add Unavailability</span></button>
     </div>
     <!-- Current availability list -->
-    <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px" data-i18n="sched.currentUnavail">Current Unavailability</div>
+    <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:8px" data-i18n="sched.currentUnavail">Current Unavailability</div>
     <div id="adminAvailList" style="max-height:220px;overflow-y:auto"></div>
     <button class="btn-secondary" style="width:100%;margin-top:14px" onclick="closeModal('adminAvailModal')" data-i18n="modal.cancel">Close</button>
   </div>
@@ -4826,7 +4909,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <div id="profilePlanBadge" style="background:var(--surface2);border-radius:var(--r-md);padding:16px;margin-bottom:20px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
         <div>
-          <div style="font-size:11px;color:var(--text2);margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px" data-i18n="profile.plan">Subscription Plan</div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:3px;text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)" data-i18n="profile.plan">Subscription Plan</div>
           <div id="profilePlanName" style="font-weight:700;font-size:17px"></div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
@@ -4876,7 +4959,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <!-- Two-step sign-in: filled by ssProfileLoad() when the profile opens -->
     <div id="ssProf" style="display:none">
       <hr class="divider" style="margin:16px 0">
-      <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px" data-i18n="ss.title">Two-step sign-in</p>
+      <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:4px" data-i18n="ss.title">Two-step sign-in</p>
       <p style="font-size:11px;color:var(--text3);margin-bottom:10px" data-i18n="ss.hint">Ask for a second step after your password.</p>
       <div id="ssProfMsg"></div>
       <div id="ssProfBody"></div>
@@ -4885,7 +4968,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <!-- Connected accounts (Google, Apple): filled by providerAccountsLoad() when the profile opens -->
     <div id="provAcct" style="display:none">
       <hr class="divider" style="margin:16px 0">
-      <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px" data-i18n="auth.connTitle">Connected accounts</p>
+      <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:4px" data-i18n="auth.connTitle">Connected accounts</p>
       <p style="font-size:11px;color:var(--text3);margin-bottom:10px" data-i18n="auth.connHint">Sign in with Google or Apple instead of typing your password. Your password keeps working.</p>
       <div id="provAcctMsg"></div>
       <div id="provAcctList"></div>
@@ -4893,7 +4976,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </div>
 
     <hr class="divider" style="margin:16px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px" data-i18n="profile.emailNotifTitle">Email Notifications</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:4px" data-i18n="profile.emailNotifTitle">Email Notifications</p>
     <p style="font-size:11px;color:var(--text3);margin-bottom:10px" data-i18n="profile.emailNotifHint">Personal to your login — turning these off never changes what other admins or managers receive.</p>
     <label style="display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer">
       <input type="checkbox" id="profileNotifyAlerts" style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0">
@@ -4947,7 +5030,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
   <div class="modal" style="max-width:600px;padding:0;overflow:hidden">
     <div id="tourArt" style="background:var(--surface2);border-bottom:1px solid var(--border);padding:22px 22px 0;display:flex;align-items:flex-end;justify-content:center;min-height:190px"></div>
     <div style="padding:22px 26px 24px">
-      <div id="tourStepNum" style="font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--accent);margin-bottom:7px"></div>
+      <div id="tourStepNum" style="font-size:11px;font-weight:700;letter-spacing:calc(var(--caps-on,1) * .6px);text-transform:var(--caps,uppercase);color:var(--accent);margin-bottom:7px"></div>
       <h3 id="tourTitle" style="margin:0 0 8px;font-size:19px"></h3>
       <p id="tourBody" style="margin:0;font-size:14px;color:var(--text2);line-height:1.65;min-height:66px"></p>
       <div style="display:flex;align-items:center;gap:8px;margin-top:20px">
@@ -5021,7 +5104,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <div id="empModalMsg"></div>
     <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
       <div>
-        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px" data-i18n="emp.photo">Photo</div>
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)" data-i18n="emp.photo">Photo</div>
         <div class="upload-area" style="padding:10px;width:80px;height:80px;border-radius:var(--r-xs);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0" id="empPhotoArea">
           <input type="file" id="empPhotoInput" accept="image/*" onchange="previewUpload('empPhotoInput','empPhotoPreview','empPhotoArea',true)">
           <img id="empPhotoPreview" style="display:none;width:76px;height:76px;border-radius:var(--r-xs);object-fit:cover">
@@ -5051,7 +5134,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       <div style="display:flex;gap:8px;align-items:center">
         <input type="password" id="empPin" placeholder="&bull;&bull;&bull;&bull;" maxlength="4" style="letter-spacing:6px;font-family:'DM Mono',monospace;font-size:17px;width:100px">
         <button type="button" onclick="generatePin()" style="padding:8px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text2);font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap"><svg class="ic" style="margin-right:5px"><use href="#i-dice"/></svg><span data-i18n="emp.random">Random</span></button>
-        <span id="pinPreview" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent);display:none"></span>
+        <span id="pinPreview" style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--accent);display:none"></span>
       </div>
       <div style="font-size:11px;color:var(--text3);margin-top:4px" data-i18n="emp.pinHint">Exactly 4 digits. Share only with the employee.</div>
     </div>
@@ -5266,7 +5349,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
         <div style="margin-bottom:14px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <label style="font-size:13px;font-weight:600;color:var(--text)" data-i18n="geo.radius">Radius</label>
-            <span id="geoRadiusLabel" style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;color:var(--accent)">100m</span>
+            <span id="geoRadiusLabel" style="font-family:var(--f-num,'DM Mono',monospace);font-size:13px;font-weight:600;color:var(--accent)">100m</span>
           </div>
           <input type="range" id="geoRadiusSlider" class="geo-slider" min="25" max="500" step="25" value="100"
                  oninput="onGeoRadiusChange(this.value)">
@@ -5322,7 +5405,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       <div class="form-group"><label data-i18n="modal.description">Description</label><input type="text" id="companyDesc" data-i18n="modal.descPlaceholder" placeholder="Optional"></div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.companyLogo">Company Logo</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.companyLogo">Company Logo</p>
     <div class="upload-area" id="logoUploadArea">
       <input type="file" id="logoFileInput" accept="image/*" onchange="previewUpload('logoFileInput','logoPreviewImg','logoUploadArea')">
       <img id="logoPreviewImg" class="upload-preview" style="display:none;border-radius:var(--r-md)">
@@ -5335,7 +5418,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     <input type="hidden" id="existingLogoUrl">
     </div>
     <div class="set-sec" data-sec="pay">
-    <p id="payrollSettingsLabel" style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.payrollSettings">Payroll Settings</p>
+    <p id="payrollSettingsLabel" style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.payrollSettings">Payroll Settings</p>
     <div class="form-row">
       <div class="form-group">
         <label data-i18n="modal.weekStartsOn">Week Starts On</label>
@@ -5361,7 +5444,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.punchRounding">Punch Rounding</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.punchRounding">Punch Rounding</p>
     <div class="form-group">
       <label data-i18n="modal.punchRoundingLabel">Round punch times to</label>
       <select id="companyPunchRounding">
@@ -5374,7 +5457,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       <p style="font-size:11px;color:var(--text3);margin-top:4px" data-i18n="modal.punchRoundingHint">Rounds to the nearest interval in hour totals and payroll. Raw punch times are always kept.</p>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.overtimeSettings">Overtime Settings</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.overtimeSettings">Overtime Settings</p>
     <div id="otToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleOvertimeOpt()">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-alarm"/></svg><span data-i18n="modal.trackOvertime">Track Overtime</span></div>
@@ -5395,7 +5478,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.eveningSettings">Evening Hours</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.eveningSettings">Evening Hours</p>
     <label id="eveningToggleRow" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer">
       <input type="checkbox" id="companyEveningOn" style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;margin-top:2px" onchange="toggleEveningSettings()">
       <span>
@@ -5426,7 +5509,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </p>
     </div>
     <div class="set-sec" data-sec="clock">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.remoteAccessSettings">Remote Access</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.remoteAccessSettings">Remote Access</p>
     <div id="remotePunchToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleRemotePunchOpt()">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-clock"/></svg><span data-i18n="modal.enableRemotePunch">Allow Remote Clock-In</span></div>
@@ -5462,7 +5545,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       <div style="font-size:11px;color:var(--text3);margin-top:4px;line-height:1.5" data-i18n="modal.labelsAtPunchDesc">When on, employees pick what they are working on after entering their PIN, and a Switch task button lets them change tasks mid-shift. Create the labels from the Schedule page.</div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px"><span data-i18n="modal.lunchSettings">Lunch Breaks</span><span style="font-size:9.5px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:1px 6px;border-radius:var(--r-xl);vertical-align:middle;margin-left:8px;text-transform:none;letter-spacing:normal" data-i18n="modal.growthPlanBadge">GROWTH+</span></p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px"><span data-i18n="modal.lunchSettings">Lunch Breaks</span><span style="font-size:9.5px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:1px 6px;border-radius:var(--r-xl);vertical-align:middle;margin-left:8px;text-transform:none;letter-spacing:normal" data-i18n="modal.growthPlanBadge">GROWTH+</span></p>
     <div id="lunchToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleLunchOpt()">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-pause"/></svg><span data-i18n="modal.trackLunch">Track Lunch Breaks</span></div>
@@ -5483,7 +5566,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px"><span data-i18n="modal.visitorSettings">Visitor Check-In</span><span style="font-size:9.5px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:1px 6px;border-radius:var(--r-xl);vertical-align:middle;margin-left:8px;text-transform:none;letter-spacing:normal" data-i18n="modal.growthPlanBadge">GROWTH+</span></p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px"><span data-i18n="modal.visitorSettings">Visitor Check-In</span><span style="font-size:9.5px;font-weight:700;background:linear-gradient(135deg,#7c5cbf,#4f8ef7);color:#fff;padding:1px 6px;border-radius:var(--r-xl);vertical-align:middle;margin-left:8px;text-transform:none;letter-spacing:normal" data-i18n="modal.growthPlanBadge">GROWTH+</span></p>
     <div id="visitorCheckinToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleVisitorCheckinOpt()">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-users"/></svg><span data-i18n="modal.enableVisitorCheckin">Enable Visitor Check-In</span></div>
@@ -5500,7 +5583,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
     </p>
     </div>
     <div class="set-sec" data-sec="mgr">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px" data-i18n="modal.scheduleSettings">Schedule</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:12px" data-i18n="modal.scheduleSettings">Schedule</p>
     <div id="mgrAllSitesToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleMgrAllSitesOpt()">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-users"/></svg><span data-i18n="modal.mgrAllSites">Managers can schedule staff from all sites</span></div>
@@ -5520,7 +5603,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" data-i18n="modal.mgrPerms">What managers can do</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:6px" data-i18n="modal.mgrPerms">What managers can do</p>
     <p style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="modal.mgrPermsHint">For managers only. You and your co-admins can always do all of this.</p>
     <div id="mgrClockToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleMgrPerm('Clock')">
       <div>
@@ -5559,7 +5642,7 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
       </div>
     </div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" data-i18n="modal.alertSettings">Manager Alerts</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:6px" data-i18n="modal.alertSettings">Manager Alerts</p>
     <p style="font-size:11px;color:var(--text3);margin-bottom:12px" data-i18n="modal.alertSettingsHint">Email the account owner when something needs attention. Turn any of these off anytime.</p>
     <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-bottom:8px">
       <input type="checkbox" id="companyAlertsEnabled" style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0" onchange="var s=document.getElementById('alertSubSettings');s.style.opacity=this.checked?'1':'.45';s.style.pointerEvents=this.checked?'':'none'">
@@ -5907,10 +5990,10 @@ body:not(.nav-authed) .page.auth .auth-hold .link-btn{font-size:13.5px;font-weig
 <div class="modal-overlay" id="visitorModal">
   <div class="modal" style="max-width:460px">
     <h3><svg class="ic" style="margin-right:6px"><use href="#i-users"/></svg><span data-i18n="visitor.modalTitle">Visitor Check In</span></h3>
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:4px 0 8px" data-i18n="visitor.currentlyIn">Currently in the building</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin:4px 0 8px" data-i18n="visitor.currentlyIn">Currently in the building</p>
     <div id="visitorCurrentList" style="margin-bottom:16px"></div>
     <hr class="divider" style="margin:14px 0">
-    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px" data-i18n="visitor.newVisitor">New Visitor</p>
+    <p style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin-bottom:10px" data-i18n="visitor.newVisitor">New Visitor</p>
     <div id="visitorFormMsg"></div>
     <div class="form-group"><label data-i18n="visitor.fullName">Full Name</label><input type="text" id="visitorFullName" autocomplete="off"></div>
     <div class="form-group"><label data-i18n="visitor.companyName">Company Name</label><input type="text" id="visitorCompanyName" autocomplete="off"></div>
@@ -6204,7 +6287,7 @@ function renderRefer(){
   let h=`<p style="font-size:13.5px;color:var(--text2);line-height:1.55;margin:0 0 14px">${fill(t('ref.intro'))}</p>`;
   if(!p.open) h+=`<div class="msg info">${esc(t('ref.notOpen'))}</div>`;
   h+=`<div style="background:var(--surface2);border-radius:var(--r-md);padding:14px;margin-bottom:16px">
-    <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">${esc(t('ref.yourCode'))}</div>
+    <div style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:8px">${esc(t('ref.yourCode'))}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <input type="text" id="referCode" readonly value="${esc(d.code)}" onclick="this.select()" aria-label="${esc(t('ref.yourCode'))}" style="flex:1;min-width:150px;padding:10px 12px;font-size:20px;font-weight:600;letter-spacing:3px;text-align:center;font-family:'DM Mono',ui-monospace,Menlo,Consolas,monospace;background:var(--surface);color:var(--text);border:1.5px solid var(--border);border-radius:var(--r-sm)">
       <button class="btn-primary" style="width:auto;padding:10px 14px;font-size:12.5px;white-space:nowrap" onclick="referCopy('code')">${esc(t('ref.copy'))}</button>
@@ -6219,7 +6302,7 @@ function renderRefer(){
     <p style="${small};margin:0 0 ${d.on_free_plan?'6':'16'}px">${esc(t('ref.how3'))}</p>`;
   if(d.on_free_plan) h+=`<p style="${small};margin:0 0 16px"><strong>${esc(t('ref.howFree'))}</strong></p>`;
   const total=n(r.pending)+n(r.first_paid)+n(r.completed);
-  h+=`<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">${esc(t('ref.statsTitle'))}</div>`;
+  h+=`<div style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:8px">${esc(t('ref.statsTitle'))}</div>`;
   if(!total&&!n(c.delivered_cents)&&!n(c.waiting_cents)){
     h+=`<p style="${small};margin:0 0 16px">${esc(t('ref.none'))}</p>`;
   } else {
@@ -6277,7 +6360,7 @@ function renderReferralBanners(){
   renderTzNotice();
   renderAppsBanners();      // and so is the "phone apps are on the way" notice
   const open=referralOpen();
-  const strip=(k,text,cta,action)=>`<div class="ref-banner" role="note" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:10px 16px;background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(79,142,247,.14));border:1px solid var(--border);color:var(--text);font-size:13.5px;line-height:1.45">
+  const strip=(k,text,cta,action)=>`<div class="ref-banner" role="note" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:10px 16px;background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(var(--accent-rgb,79,142,247),.14));border:1px solid var(--border);color:var(--text);font-size:13.5px;line-height:1.45">
     <svg style="width:18px;height:18px;color:var(--green);flex-shrink:0" aria-hidden="true"><use href="#i-party"/></svg>
     <span style="flex:1;min-width:220px;max-width:760px">${esc(text)}</span>
     <button class="btn-primary" style="width:auto;padding:7px 14px;font-size:12.5px;white-space:nowrap" onclick="${action}">${esc(cta)}</button>
@@ -6450,7 +6533,7 @@ function renderAiApps(){
       <button class="btn-secondary" style="width:auto;padding:8px 14px;font-size:12px;white-space:nowrap" onclick="aiAppsCopy()">${esc(t('ai.copy'))}</button></div></div>`;
   }
   const gs=(Array.isArray(d.grants)?d.grants:[]).filter(x=>x&&UUID.test(String(x.id)));
-  h+=`<div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">${esc(t('ai.connections'))}</div>`;
+  h+=`<div style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:8px">${esc(t('ai.connections'))}</div>`;
   if(!gs.length){
     h+=`<p style="${small};margin:0">${esc(t('ai.none'))}</p>`;
   } else {
@@ -7297,7 +7380,7 @@ function showLimitGate(containerId, type, current, max, plan) {
       ${t('msg.empLimitDesc')||'Your'} <strong>${planDisplayName}</strong> ${t('msg.empLimitDesc2')||'plan allows up to'} <strong>${max}</strong> ${t('msg.empLimitDesc3')||'active employees'}. ${t('msg.empLimitDesc4')||'You have'} ${current}.
     </p>`;
     if(!isUnlimited) {
-      html += `<div style="border:1.5px solid var(--accent);border-radius:var(--r-md);padding:14px 16px;margin-bottom:10px;background:rgba(79,142,247,.06)">
+      html += `<div style="border:1.5px solid var(--accent);border-radius:var(--r-md);padding:14px 16px;margin-bottom:10px;background:rgba(var(--accent-rgb,79,142,247),.06)">
         <div style="font-weight:600;font-size:14px;margin-bottom:4px">${t('msg.addSeat')||'Add an Extra Seat'}</div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:12px">${t('msg.seatPrice')||'+$4.90/mo per additional employee, billed via Stripe.'}</div>
         <button class="btn-primary" style="width:100%;padding:9px;font-size:13px" onclick="closeAllLimitGates();startExtraSeatCheckout()">${t('msg.addSeatBtn')||'Add Seat — $4.90/mo'}</button>
@@ -7906,6 +7989,28 @@ function updateClock(){
 // ═══════════════════════════════════════════════════
 // PICKERS
 // ═══════════════════════════════════════════════════
+// The navy and amber look belongs to the admin screens. body.app-look is on while one of them is the open page and no
+// company or site chooser covers it; the clock-in screen, the choosers, the sign-in pages and the website keep their own
+// look. A browser too old for the stylesheet's :where() rules keeps the earlier look everywhere.
+const APP_LOOK_PAGES=['dashboard','admin','reports','sites','activity','schedule','timeoff','platform','accounts','settings','quickbooks'];
+const APP_LOOK_OK=(()=>{try{return !!(window.CSS&&CSS.supports&&CSS.supports('selector(:where(a))'));}catch(_){return false;}})();
+function syncAppLook(){
+  let on=false;
+  try{
+    on=APP_LOOK_OK&&(isLoggedIn()||isDemo())
+      &&APP_LOOK_PAGES.some(p=>{const e=document.getElementById('page-'+p);return !!e&&e.classList.contains('active');})
+      &&!document.querySelector('.picker-screen:not(.hidden)');
+  }catch(_){}
+  document.body.classList.toggle('app-look',on);
+}
+// Pages and choosers also change hands outside navigate() (the choosers, the landing page, sign-out): watch their class.
+(function(){
+  try{
+    const mo=new MutationObserver(syncAppLook);
+    document.querySelectorAll('.page,.picker-screen').forEach(el=>mo.observe(el,{attributes:true,attributeFilter:['class']}));
+  }catch(_){}
+})();
+
 function showCompanyPicker(){
   // If not logged in and no existing context — send to login instead
   if(!isLoggedIn()&&!Ctx.get()){
@@ -8124,6 +8229,7 @@ function navigate(page){
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('page-'+page);
   if(el){el.classList.add('active');currentPage=page;}
+  syncAppLook();
   // Sign-in pages on a clock-in tablet or phone: the navy band keeps the way back to the clock-in screen.
   { const ac=document.querySelector('.ab-clock'); if(ac) ac.hidden=!(window._kioskUrlMode||window._currentKioskSiteId||Ctx.get()); }
   if(page==='login'||page==='register'){ providerSyncRegister(); providerMount(page); }   // Google and Apple buttons
@@ -8492,10 +8598,10 @@ function _renderDemoBanner(){
   if(document.getElementById('demoBanner')){ _syncDemoBannerH(); return; }
   const bar=document.createElement('div');
   bar.id='demoBanner';
-  bar.style.cssText='position:sticky;top:0;z-index:9500;background:linear-gradient(90deg,var(--accent),#7c5cbf);color:#fff;padding:9px 16px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)';
+  bar.style.cssText='position:sticky;top:0;z-index:9500;background:#1B2A5C;color:#fff;padding:9px 16px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600';
   bar.innerHTML=`<span>${t('demo.banner')||'Demo mode — sample data, nothing is saved.'}</span>
-    <button onclick="exitDemo();navigate('register')" style="background:#fff;color:var(--accent);border:none;border-radius:var(--r-sm);padding:6px 15px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">${t('demo.cta')||'Create my free account'}</button>
-    <button onclick="exitDemo()" style="background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:var(--r-sm);padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit">${t('demo.exit')||'Exit demo'}</button>`;
+    <button onclick="exitDemo();navigate('register')" style="background:#FFB020;color:#1A1404;border:none;border-radius:var(--r-sm);padding:6px 15px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">${t('demo.cta')||'Create my free account'}</button>
+    <button onclick="exitDemo()" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:var(--r-sm);padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit">${t('demo.exit')||'Exit demo'}</button>`;
   document.body.insertBefore(bar,document.body.firstChild);
   _syncDemoBannerH();
 }
@@ -8755,7 +8861,7 @@ function renderSetupChecklist(){
   const row=(s,i)=>{
     const isNext=(s===next);
     return `<div style="display:flex;align-items:flex-start;gap:12px;padding:11px 0;${i<steps.length-1?'border-bottom:1px solid var(--border)':''}">
-      <div style="width:22px;height:22px;border-radius:50%;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;${s.done?'background:var(--green);color:#fff':(isNext?'background:rgba(79,142,247,.15);color:var(--accent);border:1.5px solid var(--accent)':'background:var(--surface2);color:var(--text3);border:1.5px solid var(--border)')}">${s.done?'✓':(i+1)}</div>
+      <div style="width:22px;height:22px;border-radius:50%;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;${s.done?'background:var(--green);color:#fff':(isNext?'background:rgba(var(--accent-rgb,79,142,247),.15);color:var(--accent);border:1.5px solid var(--accent)':'background:var(--surface2);color:var(--text3);border:1.5px solid var(--border)')}">${s.done?'✓':(i+1)}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:14px;font-weight:600;color:${s.done?'var(--text3)':'var(--text)'};${s.done?'text-decoration:line-through':''}">${s.title}</div>
         ${s.done?'':`<div style="font-size:12.5px;color:var(--text2);margin-top:2px;line-height:1.5">${s.desc}</div>`}
@@ -9221,7 +9327,7 @@ function renderDashboard(){
       sites=sites.filter(s=>s.company_id===ctxCo.id);
     } else {
       host.innerHTML=`<div style="background:var(--surface);border:1px dashed var(--border);border-radius:var(--r-lg);padding:38px 24px;text-align:center">
-        <div style="width:52px;height:52px;border-radius:var(--r-lg);background:rgba(79,142,247,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:var(--accent)"><svg style="width:26px;height:26px"><use href="#i-nav-admin"/></svg></div>
+        <div style="width:52px;height:52px;border-radius:var(--r-lg);background:rgba(var(--accent-rgb,79,142,247),.12);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:var(--accent)"><svg style="width:26px;height:26px"><use href="#i-nav-admin"/></svg></div>
         <div style="font-size:15px;font-weight:700;margin-bottom:6px">${t('dash.saNoCoTitle')||'No company selected'}</div>
         <div style="font-size:13px;color:var(--text2);line-height:1.6;max-width:420px;margin:0 auto 16px">${t('dash.saNoCoDesc')||'Pick a company to see its live activity here, or check account-level metrics (subscriptions, signups, who has gone quiet) in the Accounts Overview.'}</div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
@@ -9234,7 +9340,7 @@ function renderDashboard(){
   }
   sites.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
 
-  const card=(label,val,color)=>`<div class="card"><div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;font-weight:600">${label}</div><div style="font-size:24px;font-weight:700;margin-top:5px;color:${color||'var(--text)'}">${val}</div></div>`;
+  const card=(label,val,color)=>`<div class="card"><div style="font-size:11px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);font-weight:600">${label}</div><div style="font-size:24px;font-weight:700;margin-top:5px;color:var(--num-c,${color||'var(--text)'})">${val}</div></div>`;
   const panel=(title,inner)=>`<div class="card"><div style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:6px">${title}</div>${inner}</div>`;
 
   function sectionFor(site){
@@ -9298,7 +9404,7 @@ function renderDashboard(){
       : `<div style="color:var(--text3);font-size:13px;padding:12px 0">${t('dash.noActivity')||'No recent activity.'}</div>`;
     return `<section style="margin-bottom:26px">
       <div style="display:flex;align-items:center;gap:9px;margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid var(--border)">
-        <div style="width:32px;height:32px;border-radius:var(--r-sm);background:rgba(79,142,247,.14);display:flex;align-items:center;justify-content:center;color:var(--accent);flex-shrink:0"><svg style="width:17px;height:17px"><use href="#i-nav-sites"/></svg></div>
+        <div style="width:32px;height:32px;border-radius:var(--r-sm);background:rgba(var(--accent-rgb,79,142,247),.14);display:flex;align-items:center;justify-content:center;color:var(--accent);flex-shrink:0"><svg style="width:17px;height:17px"><use href="#i-nav-sites"/></svg></div>
         <div><div style="font-size:15px;font-weight:700">${esc(site.name)}</div><div style="font-size:12px;color:var(--text3)">${esc(co?co.name:'')}${emps.length?(' · '+emps.length+' '+(emps.length===1?(t('site.employee')||'employee'):(t('site.employees')||'employees'))):''}</div></div>
       </div>
       ${cards}
@@ -9310,7 +9416,7 @@ function renderDashboard(){
   host.innerHTML = sites.length
     ? sites.map(sectionFor).join('')
     : `<div style="background:var(--surface);border:1px dashed var(--border);border-radius:var(--r-lg);padding:38px 24px;text-align:center">
-        <div style="width:52px;height:52px;border-radius:var(--r-lg);background:rgba(79,142,247,.12);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:var(--accent)"><svg style="width:26px;height:26px"><use href="#i-nav-sites"/></svg></div>
+        <div style="width:52px;height:52px;border-radius:var(--r-lg);background:rgba(var(--accent-rgb,79,142,247),.12);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:var(--accent)"><svg style="width:26px;height:26px"><use href="#i-nav-sites"/></svg></div>
         <div style="font-size:15px;font-weight:700;margin-bottom:6px">${t('dash.emptyTitle')||'Your dashboard lights up once your team clocks in'}</div>
         <div style="font-size:13px;color:var(--text2);line-height:1.6;max-width:400px;margin:0 auto 16px">${t('dash.emptyDesc')||'Add a site and a few employees, and you\'ll see live clock-ins, hours, and activity right here.'}</div>
         <button class="btn-primary" style="width:auto;padding:9px 20px;font-size:13px" onclick="navigate('sites');setTimeout(openAddSiteModal,150)">${t('setup.s2c')||'Add site'}</button>
@@ -9783,7 +9889,7 @@ function renderAnnouncementsList(){
   body.innerHTML=authorRow+shown.map(a=>`
     <div style="border-bottom:1px solid var(--border);padding:16px 0">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-        <div style="font-weight:700;font-size:14.5px">${isNewR(a)?`<span style="display:inline-block;background:var(--accent,#4f8ef7);color:#fff;font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:2px 7px;border-radius:99px;margin-right:8px;vertical-align:2px">${esc(t('announce.new')||'New')}</span>`:''}${esc(a.title)}</div>
+        <div style="font-weight:700;font-size:14.5px">${isNewR(a)?`<span style="display:inline-block;background:var(--primary,var(--accent,#4f8ef7));color:var(--on-primary,#fff);font-size:10px;font-weight:700;letter-spacing:calc(var(--caps-on,1) * .4px);text-transform:var(--caps,uppercase);padding:2px 7px;border-radius:99px;margin-right:8px;vertical-align:2px">${esc(t('announce.new')||'New')}</span>`:''}${esc(a.title)}</div>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
           <div style="font-size:11.5px;color:var(--text3)">${fmtDate(a.created_at)}</div>
           ${isSuperAdmin()?`<button onclick="deleteAnnouncement('${a.id}')" aria-label="Delete" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:2px"><svg style="width:14px;height:14px"><use href="#i-trash"/></svg></button>`:''}
@@ -10445,13 +10551,13 @@ function renderSurveyCard(s){
   const statusColors={new:'#4f8ef7',planned:'#22c55e',dismissed:'#94a3b8'};
   const sc=statusColors[s.review_status]||'#4f8ef7';
   const stars=s.rating?('★'.repeat(s.rating)+'☆'.repeat(5-s.rating)):'';
-  const field=(label,val)=>val?`<div style="margin-top:6px"><span style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.3px">${label}</span><div style="font-size:13px;color:var(--text);line-height:1.5;white-space:pre-wrap">${esc(val)}</div></div>`:'';
+  const field=(label,val)=>val?`<div style="margin-top:6px"><span style="font-size:11px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .3px)">${label}</span><div style="font-size:13px;color:var(--text);line-height:1.5;white-space:pre-wrap">${esc(val)}</div></div>`:'';
   const date=s.created_at?new Date(s.created_at).toLocaleDateString():'';
   return `<div style="border:1px solid var(--border);border-radius:var(--r-md);padding:14px 16px;margin-bottom:10px;background:var(--surface)">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <div><div style="font-weight:600;font-size:13px">${esc(s.email||'—')} ${s.company_name?`<span style="color:var(--text3);font-weight:400">· ${esc(s.company_name)}</span>`:''}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:2px">${date}${stars?` · <span style="color:var(--amber)">${stars}</span>`:''}</div></div>
-      <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:${sc};border:1px solid ${sc};border-radius:var(--r-xl);padding:2px 10px">${esc(s.review_status)}</span>
+      <span style="font-size:10px;font-weight:600;text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);color:${sc};border:1px solid ${sc};border-radius:var(--r-xl);padding:2px 10px">${esc(s.review_status)}</span>
     </div>
     ${field('Main reason',s.reason)}
     ${field('Liked',s.liked)}
@@ -11745,7 +11851,7 @@ function ssOwnerRender(){
     +`<div id="ssOwnMsg"></div>`
     +`<div class="prov-row"><div class="prov-who"><b>${X('ss.o.require')}</b><span>${X(locked?'ss.o.plan':(on?'ss.on':'ss.off'))}</span></div>${toggle}</div>`
     +(needSelf?`<p style="font-size:12px;color:var(--text3);margin:0 0 10px">${X('ss.o.needOwner')}</p>`:'')
-    +(team.length?`<p style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px">${X('ss.o.who')}</p>${rows}`:`<p style="font-size:12px;color:var(--text3);margin:6px 0 0">${X('ss.o.noTeam')}</p>`)
+    +(team.length?`<p style="font-size:11px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);margin:12px 0 6px">${X('ss.o.who')}</p>${rows}`:`<p style="font-size:12px;color:var(--text3);margin:6px 0 0">${X('ss.o.noTeam')}</p>`)
     +`</div>`;
 }
 function ssOwnerRequire(on){
@@ -11988,9 +12094,9 @@ function showUpgradePlans(){
     {key:'business',nameKey:'plan.business',price:'$79.49/mo CAD', descKey:'upgrade.desc.business'},
   ];
   const html=plans.map(p=>`
-    <div style="border:1.5px solid ${p.popular?'var(--accent)':'var(--border)'};border-radius:var(--r-lg);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:${p.popular?'rgba(79,142,247,.06)':'var(--surface2)'}">
+    <div style="border:1.5px solid ${p.popular?'var(--accent)':'var(--border)'};border-radius:var(--r-lg);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:${p.popular?'rgba(var(--accent-rgb,79,142,247),.06)':'var(--surface2)'}">
       <div>
-        ${p.popular?`<span style="font-size:10px;background:var(--accent);color:#fff;border-radius:4px;padding:2px 7px;margin-bottom:5px;display:inline-block">${t('modal.mostPopular')}</span><br>`:''}
+        ${p.popular?`<span style="font-size:10px;background:var(--primary,var(--accent));color:var(--on-primary,#fff);border-radius:4px;padding:2px 7px;margin-bottom:5px;display:inline-block">${t('modal.mostPopular')}</span><br>`:''}
         <strong style="font-size:15px">${t(p.nameKey)}</strong>
         <span style="font-size:13px;color:var(--text2);margin-left:8px">${p.price}</span>
         <div style="font-size:12px;color:var(--text3);margin-top:3px">${t(p.descKey)}</div>
@@ -12220,11 +12326,11 @@ function showActivationSuccess(overlay, isExtraSeat, plan, planNames, planInclud
       form.innerHTML=`
         <div style="text-align:left;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);padding:18px;margin-bottom:16px">
           <div class="form-group" style="margin-bottom:12px">
-            <label style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px">${t('emp.fullName')||'Full Name'}</label>
+            <label style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)">${t('emp.fullName')||'Full Name'}</label>
             <input type="text" id="quickEmpName" placeholder="${t('emp.fullNamePlaceholder')||'John Smith'}" style="width:100%;padding:9px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:inherit;font-size:13px;outline:none;box-sizing:border-box">
           </div>
           <div class="form-group" style="margin-bottom:12px">
-            <label style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px">${t('emp.pin')||'4-Digit PIN'}</label>
+            <label style="font-size:12px;font-weight:600;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)">${t('emp.pin')||'4-Digit PIN'}</label>
             <input type="password" id="quickEmpPin" maxlength="4" placeholder="••••" style="width:100%;padding:9px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:inherit;font-size:13px;letter-spacing:6px;outline:none;box-sizing:border-box">
           </div>
           <div id="quickEmpMsg"></div>
@@ -14062,9 +14168,9 @@ function revealPin(empId){
   const cells=document.querySelectorAll('[data-pincell="'+empId+'"]');
   const emp=(C.employees||[]).find(e=>e.id===empId);
   if(!cells.length||!emp||!emp.pin) return;
-  cells.forEach(cell=>cell.innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;letter-spacing:2px;color:var(--green)">${esc(emp.pin)}</span>`);
+  cells.forEach(cell=>cell.innerHTML=`<span style="font-family:var(--f-num,'DM Mono',monospace);font-size:13px;font-weight:600;letter-spacing:2px;color:var(--green)">${esc(emp.pin)}</span>`);
   setTimeout(()=>{
-    document.querySelectorAll('[data-pincell="'+empId+'"]').forEach(c=>c.innerHTML=`<button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${empId}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button>`);
+    document.querySelectorAll('[data-pincell="'+empId+'"]').forEach(c=>c.innerHTML=`<button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:var(--f-num,'DM Mono',monospace);letter-spacing:1px" onclick="revealPin('${empId}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button>`);
   },8000);
 }
 
@@ -14570,7 +14676,7 @@ function renderEmployees(){
     // punch had no way to learn the 4 digits without opening Edit on every employee — the exact
     // point where trials stalled with employees added and zero punches.
     const pin=e.pin
-      ? `<span data-pincell="${e.id}"><button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:'DM Mono',monospace;letter-spacing:1px" onclick="revealPin('${e.id}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button></span>`
+      ? `<span data-pincell="${e.id}"><button class="btn-secondary" style="width:auto;padding:3px 10px;font-size:11px;font-family:var(--f-num,'DM Mono',monospace);letter-spacing:1px" onclick="revealPin('${e.id}')" title="${t('admin.pinShow')||'Show PIN'}">•••• <span style="font-family:inherit;letter-spacing:0;font-weight:600">${t('admin.pinShow')||'Show'}</span></button></span>`
       : `<span class="pill out"><svg class="ic" style="margin-right:4px"><use href="#i-warn"/></svg>${t('admin.pinNone')||'None'}</span>`;
     // A manager of someone's second site sees them, but their main site's manager runs the account.
     const canEdit=canEditEmp(e);
@@ -14588,20 +14694,20 @@ function renderEmployees(){
     const isOrphaned=e.dept==='Admin Deleted';
     const orphanBadge=isOrphaned?`<span style="display:inline-block;margin-left:6px;font-size:10px;padding:1px 6px;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);border-radius:4px"></span>`:'';
     const isSelected=_selectedEmps.has(e.id);
-    const rowBase=isOrphaned?'opacity:0.75;background:rgba(239,68,68,0.04)':isSelected?'background:rgba(79,142,247,.06)':'';
+    const rowBase=isOrphaned?'opacity:0.75;background:rgba(239,68,68,0.04)':isSelected?'background:rgba(var(--accent-rgb,79,142,247),.06)':'';
     return `<tr${rowBase?` style="${rowBase}"`:''}>
       <td style="width:36px;text-align:center"><input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected?'checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"></td>
       <td><div class="emp-row">${avatarHtml}<div><div style="font-weight:500">${esc(e.name)}${orphanBadge}</div></div></div></td>
       <td>${site?`<span class="pill site" style="font-size:11px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(site.name)}</span>`:'<span style="color:var(--text3)">—</span>'}${alsoAt.length?`<div class="emp-also" style="font-size:11px;color:var(--text3);margin-top:4px">${esc(t('emp.alsoShort'))} ${esc(alsoAt.join(', '))}</div>`:''}</td>
       <td style="font-size:12px;color:var(--text2)">${isOrphaned?'<span style="color:#ef4444;font-size:11px"><svg class="ic" style="margin-right:3px"><use href="#i-warn"/></svg>Deleted</span>':esc(e.dept||'—')}</td>
-      <td style="font-size:12px;color:var(--text3);font-family:'DM Mono',monospace">${esc(e.emp_code||'—')}</td>
+      <td style="font-size:12px;color:var(--text3);font-family:var(--f-num,'DM Mono',monospace)">${esc(e.emp_code||'—')}</td>
       <td>${pin}</td>
       <td class="ph-col">${emailStatus}</td>
       <td><span class="pill ${e.active?'in':'out'}" style="font-size:10px">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span></td>
       <td><div style="display:${canEdit?'flex':'none'};gap:4px;flex-wrap:nowrap">
         <button class="icon-btn" title="${t('common.edit')||'Edit'}" onclick="editEmployee('${e.id}')"><svg class="ic"><use href="#i-edit"/></svg></button>
-        ${mgrCan('staff',e.company_id)?`<button class="icon-btn" title="${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}" onclick="toggleEmp('${e.id}')" style="${e.active?'color:var(--amber)':'color:var(--green)'}"><svg class="ic"><use href="#${e.active?'i-pause':'i-play'}"/></svg></button>`:''}
-        <button class="icon-btn" title="${t('admin.sendReport')||'Send Report'}" onclick="openSendReportModal('${e.id}')" style="color:var(--amber)"><svg class="ic"><use href="#i-mail"/></svg></button>
+        ${mgrCan('staff',e.company_id)?`<button class="icon-btn" title="${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}" onclick="toggleEmp('${e.id}')" style="${e.active?'color:var(--row-ic,var(--amber))':'color:var(--green)'}"><svg class="ic"><use href="#${e.active?'i-pause':'i-play'}"/></svg></button>`:''}
+        <button class="icon-btn" title="${t('admin.sendReport')||'Send Report'}" onclick="openSendReportModal('${e.id}')" style="color:var(--row-ic,var(--amber))"><svg class="ic"><use href="#i-mail"/></svg></button>
         ${_isMgr?'':'<button class="icon-btn danger" title="'+( t('common.delete')||'Delete')+'" onclick="confirmDelete(\'emp\',\''+e.id+'\',\''+jsq(e.name)+'\')"><svg class="ic"><use href="#i-trash"/></svg></button>'}
       </div></td>
     </tr>`;
@@ -14612,7 +14718,7 @@ function renderEmployees(){
   if(cards) cards.innerHTML=rows.map(({e,site,avatarHtml,pin,emailStatus,alsoAt,canEdit})=>{
     const isOrphaned=e.dept==='Admin Deleted';
     const isSelected2=_selectedEmps.has(e.id);
-    const cardBorder=isOrphaned?'border-color:rgba(239,68,68,0.3);opacity:0.75':isSelected2?'border-color:rgba(79,142,247,.4);background:rgba(79,142,247,.04)':'';
+    const cardBorder=isOrphaned?'border-color:rgba(239,68,68,0.3);opacity:0.75':isSelected2?'border-color:rgba(var(--accent-rgb,79,142,247),.4);background:rgba(var(--accent-rgb,79,142,247),.04)':'';
     return `<div class="mobile-card-row"${cardBorder?` style="${cardBorder}"`:''}>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
         <input type="checkbox" class="emp-cb" data-id="${e.id}" ${isSelected2?'checked':''}${canEdit?'':' disabled'} onchange="toggleEmpSelect('${e.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0" onclick="event.stopPropagation()">
@@ -14624,10 +14730,10 @@ function renderEmployees(){
         <span class="pill ${e.active?'in':'out'}" style="font-size:10px;flex-shrink:0">${e.active?(t('admin.active')||'Active'):(t('admin.inactive')||'Inactive')}</span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
-        <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">PIN</div><div style="margin-top:3px">${pin}</div></div>
-        <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Code</div><div style="font-size:12px;color:var(--text2);font-family:'DM Mono',monospace;margin-top:3px">${esc(e.emp_code||'—')}</div></div>
+        <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)">PIN</div><div style="margin-top:3px">${pin}</div></div>
+        <div style="background:var(--surface2);border-radius:var(--r-sm);padding:7px 10px"><div style="font-size:10px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)">Code</div><div style="font-size:12px;color:var(--text2);font-family:var(--f-num,'DM Mono',monospace);margin-top:3px">${esc(e.emp_code||'—')}</div></div>
       </div>
-      <div class="ph-card" style="margin-bottom:10px"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">${esc(t('ph.col')||'Phone')}</div>${emailStatus}</div>
+      <div class="ph-card" style="margin-bottom:10px"><div style="font-size:10px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);margin-bottom:4px">${esc(t('ph.col')||'Phone')}</div>${emailStatus}</div>
       <div class="mc-actions"${canEdit?'':' style="display:none"'}>
         <button class="btn-secondary" style="font-size:12px" onclick="editEmployee('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-edit"/></svg>${t('common.edit')||'Edit'}</button>
         ${mgrCan('staff',e.company_id)?`<button class="btn-secondary" style="font-size:12px;color:${e.active?'var(--amber)':'var(--green)'}" onclick="toggleEmp('${e.id}')"><svg class="ic" style="margin-right:5px"><use href="#${e.active?'i-pause':'i-play'}"/></svg>${e.active?(t('admin.deactivate')||'Deactivate'):(t('admin.activate')||'Activate')}</button>`:''}
@@ -14669,7 +14775,7 @@ async function renderSitesAdmin(){
       ?siteMgrs.map(a=>`<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(124,92,191,.12);border:1px solid rgba(124,92,191,.2);border-radius:var(--r-xl);font-size:11px;padding:2px 9px;color:#a78bfa"><svg class="ic"><use href="#i-user"/></svg>${esc(a.name)}</span>`).join('')
       :`<span style="font-size:12px;color:var(--text3)">${t('site.noManagers')||'No managers assigned'}</span>`;
     return`<div class="site-item" style="flex-wrap:wrap">
-      <div style="width:34px;height:34px;border-radius:var(--r-md);background:rgba(79,142,247,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent)"><svg style="width:18px;height:18px"><use href="#i-pin"/></svg></div>
+      <div style="width:34px;height:34px;border-radius:var(--r-md);background:rgba(var(--accent-rgb,79,142,247),.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent)"><svg style="width:18px;height:18px"><use href="#i-pin"/></svg></div>
       <div style="flex:1;min-width:200px">
         <div class="site-name">${esc(s.name)} ${geoBadge}</div>
         <div class="site-meta">${co?esc(co.name)+' · ':''} ${empCnt} ${empCnt!==1?(t('site.employees')||'employees'):(t('site.employee')||'employee')} ${s.description?'· '+esc(s.description):''}</div>
@@ -15130,7 +15236,7 @@ function renderPerformance(rows, recentCoIds){
   // Billing ids are hidden from the browser by older server versions: say so rather than show wrong money.
   const idsHidden=rows.some(r=>r.cls!=='free'&&!r.isMe)&&!rows.some(r=>r.a.stripe_subscription_id);
 
-  const tile=(label,val,sub,color)=>`<div class="card"><div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;font-weight:600">${label}</div><div style="font-size:22px;font-weight:700;margin-top:5px;color:${color||'var(--text)'}">${val}</div>${sub?`<div style="font-size:11px;color:var(--text3);margin-top:2px">${sub}</div>`:''}</div>`;
+  const tile=(label,val,sub,color)=>`<div class="card"><div style="font-size:10.5px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);font-weight:600">${label}</div><div style="font-size:22px;font-weight:700;margin-top:5px;color:var(--num-c,${color||'var(--text)'})">${val}</div>${sub?`<div style="font-size:11px;color:var(--text3);margin-top:2px">${sub}</div>`:''}</div>`;
 
   // Revenue by plan (what is being billed now).
   const byPlan={};
@@ -15266,7 +15372,7 @@ async function renderAdmins(){
         return sum+base+seats+sched;
       },0);
       const attentionCount=rows.filter(r=>r.needsAttention).length;
-      const tile=(label,val,color)=>`<div class="card"><div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;font-weight:600">${label}</div><div style="font-size:22px;font-weight:700;margin-top:5px;color:${color||'var(--text)'}">${val}</div></div>`;
+      const tile=(label,val,color)=>`<div class="card"><div style="font-size:10.5px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);font-weight:600">${label}</div><div style="font-size:22px;font-weight:700;margin-top:5px;color:var(--num-c,${color||'var(--text)'})">${val}</div></div>`;
       statsGrid.innerHTML =
         tile(t('admin.stat.total')||'Total accounts', totalAccounts) +
         tile(t('admin.stat.paying')||'Paying', payingCount, 'var(--green)') +
@@ -16688,7 +16794,7 @@ async function loadSitesPage(){
     const companyLine=superAdmin&&co?`<div class="meta" style="margin-bottom:3px;color:var(--accent)">${esc(co.name)}</div>`:'';
     return`<div class="company-card">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div style="width:36px;height:36px;border-radius:var(--r-md);background:rgba(79,142,247,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent)"><svg class="ic" style="width:18px;height:18px"><use href="#i-nav-sites"/></svg></div>
+        <div style="width:36px;height:36px;border-radius:var(--r-md);background:rgba(var(--accent-rgb,79,142,247),.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent)"><svg class="ic" style="width:18px;height:18px"><use href="#i-nav-sites"/></svg></div>
         <div style="flex:1;min-width:0">
           ${companyLine}
           <h3 style="margin:0;font-size:14px;font-weight:600">${esc(s.name)}</h3>
@@ -17895,15 +18001,15 @@ async function generateReport(){
       const tot=_reportLabelSummary.reduce((n,g)=>n+g.hours,0);
       lsEl.style.display='';
       lsEl.innerHTML=`<div class="card" style="margin-bottom:var(--s5)">
-        <p style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:10px">${esc(t('reports.hoursByLabel')||'Hours by label')}</p>
+        <p style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);font-weight:600;margin-bottom:10px">${esc(t('reports.hoursByLabel')||'Hours by label')}</p>
         <div class="table-wrap" style="border:0"><table><thead><tr><th>${esc(t('labels.shiftField')||'Label')}</th><th class="num">${esc(t('reports.hours')||'Hours')}</th><th>${esc(t('reports.employeesCol')||'Employees')}</th></tr></thead><tbody>`
         +_reportLabelSummary.map(g=>{
           const lb=g.id?labelByIdAny(g.id):null;
           const chip=lb?`<span class="act-label" style="--lb:${esc(lb.color)};margin-left:0"><i></i>${esc(lb.name)}</span>`:`<span style="color:var(--text2)">${esc(g.name)}</span>`;
-          const emps=Object.entries(g.emps).sort((a,b)=>b[1]-a[1]).map(([n,h])=>`${esc(n)} <span style="font-family:'DM Mono',monospace;color:var(--text2)">${h.toFixed(2)}</span>`).join(' &middot; ');
-          return `<tr><td>${chip}</td><td class="num" style="font-family:'DM Mono',monospace;font-weight:600">${g.hours.toFixed(2)}</td><td style="font-size:12px;line-height:1.7">${emps}</td></tr>`;
+          const emps=Object.entries(g.emps).sort((a,b)=>b[1]-a[1]).map(([n,h])=>`${esc(n)} <span style="font-family:var(--f-num,'DM Mono',monospace);color:var(--text2)">${h.toFixed(2)}</span>`).join(' &middot; ');
+          return `<tr><td>${chip}</td><td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:600">${g.hours.toFixed(2)}</td><td style="font-size:12px;line-height:1.7">${emps}</td></tr>`;
         }).join('')
-        +`<tr style="border-top:2px solid var(--border)"><td style="font-weight:700">${esc(t('reports.total')||'Total')}</td><td class="num" style="font-family:'DM Mono',monospace;font-weight:700">${tot.toFixed(2)}</td><td></td></tr>`
+        +`<tr style="border-top:2px solid var(--border)"><td style="font-weight:700">${esc(t('reports.total')||'Total')}</td><td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:700">${tot.toFixed(2)}</td><td></td></tr>`
         +`</tbody></table></div></div>`;
     }else{ lsEl.style.display='none'; lsEl.innerHTML=''; }
   }
@@ -17975,7 +18081,7 @@ async function generateReport(){
        r.trackOT&&r.otHours>0 ? [t('reports.total')||'Total', r.hours.toFixed(2)] : null,
        r.evHours>0 ? [t('reports.col.evening')||'Evening Hrs', `<span style="color:var(--amber)">${r.evHours.toFixed(2)}</span>`] : null]);
     return mcard(
-      esc(r.empName||'') + (r.isManual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + (r.isPaidBreak?' <span class="break-badge">PAID BREAK</span>':'') + (r.isFixed?' <span class="break-badge">'+esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))+'</span>':''),
+      esc(r.empName||'') + (r.isManual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + (r.isPaidBreak?' <span class="break-badge">'+esc(t('reports.paidBreak')||'Paid break')+'</span>':'') + (r.isFixed?' <span class="break-badge">'+esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))+'</span>':''),
       [r.siteName!=='—' ? [t('admin.col.site')||'Site', esc(r.siteName)] : null,
        r.labelId ? [t('labels.shiftField')||'Label', labelBadge({label_id:r.labelId})] : null,
        [t('reports.date')||'Date', esc(r.date)],
@@ -17990,39 +18096,39 @@ async function generateReport(){
   }).join('');
 
   document.getElementById('reportTableBody').innerHTML=allRows.map(r=>{
-    if(r.isSiteHeader)return`<tr style="background:rgba(79,142,247,.1)">
+    if(r.isSiteHeader)return`<tr style="background:rgba(var(--accent-rgb,79,142,247),.1)">
       <td colspan="${7+LC+EV+TC}" style="font-weight:700;font-size:14px;color:var(--accent);padding:12px 15px;letter-spacing:.3px">
         <svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(r.siteName)}
       </td>
     </tr>`;
     // Reg column = regular hours only (total minus overtime), as on every worked row; the total is in the last column.
-    if(r.isSiteTotal)return`<tr style="background:rgba(79,142,247,.04);border-top:2px solid rgba(79,142,247,.3)">
+    if(r.isSiteTotal)return`<tr style="background:rgba(var(--accent-rgb,79,142,247),.04);border-top:2px solid rgba(var(--accent-rgb,79,142,247),.3)">
       <td colspan="${4+LC}" style="font-weight:700;color:var(--accent);font-size:13px;padding:10px 15px"><svg class="ic" style="margin-right:5px"><use href="#i-nav-reports"/></svg>${esc(r.siteName)} — Site Total</td>
       <td></td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--accent)">${regOf(r).toFixed(2)}</td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:14px;color:var(--amber)">${r.otHours>0?r.otHours.toFixed(2):''}</td>
-      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:14px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--accent)">${r.hours.toFixed(2)}</td>`:''}
+      <td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:700;font-size:16px;color:var(--accent)">${regOf(r).toFixed(2)}</td>
+      <td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:700;font-size:14px;color:var(--amber)">${r.otHours>0?r.otHours.toFixed(2):''}</td>
+      ${EV?`<td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:700;font-size:14px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}${TC?`<td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:700;font-size:16px;color:var(--accent)">${r.hours.toFixed(2)}</td>`:''}
     </tr>`;
     if(r.isSubtotal)return`<tr style="background:rgba(255,255,255,.02)">
       <td colspan="${4+LC}" style="font-weight:600;color:var(--text2);font-size:12px;padding:8px 15px;padding-left:28px">&#8627; ${esc(r.subtotalLabel)}</td>
       <td></td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:600;font-size:13px;color:var(--text2)">${regOf(r).toFixed(2)}</td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.trackOT&&r.otHours>0?r.otHours.toFixed(2):''}</td>
-      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-weight:600;font-size:13px;color:var(--text2)">${r.hours.toFixed(2)}</td>`:''}
+      <td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:600;font-size:13px;color:var(--text2)">${regOf(r).toFixed(2)}</td>
+      <td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--amber)">${r.trackOT&&r.otHours>0?r.otHours.toFixed(2):''}</td>
+      ${EV?`<td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):''}</td>`:''}${TC?`<td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:600;font-size:13px;color:var(--text2)">${r.hours.toFixed(2)}</td>`:''}
     </tr>`;
     const otCell=r.trackOT&&r.otHours>0
-      ?`<span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber);font-weight:600">${r.otHours.toFixed(2)}</span>`
+      ?`<span style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--amber);font-weight:600">${r.otHours.toFixed(2)}</span>`
       :`<span style="color:var(--text3)">—</span>`;
     return`<tr ${r.trackOT&&r.otHours>0?'style="background:rgba(245,158,11,.04)"':''}>
       <td><span style="font-weight:500">${esc(r.empName)}</span>${r.empCode?`<span style="color:var(--text2);font-size:11px;margin-left:6px">${esc(r.empCode)}</span>`:''}${r.isManual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${r.isPaidBreak?`<span class="break-badge">${t('reports.paidBreak')}</span>`:''}${r.isFixed?`<span class="break-badge" title="${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}">${esc((t('reports.fixedBadge')||'FIXED {h}').replace('{h}',_fixedHM(r.fixedMin/60)))}</span>`:''}</td>
       <td style="font-size:12px;color:var(--text2)">${r.siteName!=='—'?`<span class="pill site" style="font-size:10px"><svg class="ic" style="margin-right:4px"><use href="#i-pin"/></svg>${esc(r.siteName)}</span>`:''}</td>
       ${LC?`<td>${labelBadge({label_id:r.labelId}).replace('margin-left:6px','')||''}</td>`:''}
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text2)">${esc(r.date)}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--green)">${esc(r.punchIn)}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--red)">${r.punchOut!=='—'?esc(r.punchOut):'<span style="color:var(--text3)">—</span>'}</td>
-      <td class="num" style="font-family:'DM Mono',monospace;font-weight:600">${r.hours!==null?(r.trackOT?(r.hours-(r.otHours||0)).toFixed(2):r.hours.toFixed(2)):'<span style="color:var(--text3)">'+(r.isFixed?(t('reports.onRun')||'On a run'):t('reports.stillIn'))+'</span>'}${r.isFixed&&r.hours!==null?`<div style="font-size:10.5px;color:var(--text3);font-weight:400">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</div>`:''}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--text2)">${esc(r.date)}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--green)">${esc(r.punchIn)}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--red)">${r.punchOut!=='—'?esc(r.punchOut):'<span style="color:var(--text3)">—</span>'}</td>
+      <td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-weight:600">${r.hours!==null?(r.trackOT?(r.hours-(r.otHours||0)).toFixed(2):r.hours.toFixed(2)):'<span style="color:var(--text3)">'+(r.isFixed?(t('reports.onRun')||'On a run'):t('reports.stillIn'))+'</span>'}${r.isFixed&&r.hours!==null?`<div style="font-size:10.5px;color:var(--text3);font-weight:400">${esc((t('reports.fixedReal')||'Real time {h}').replace('{h}',_fixedHM(r.realHours)))}</div>`:''}</td>
       <td class="num">${r.hours!==null?otCell:'<span style="color:var(--text3)">—</span>'}</td>
-      ${EV?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}${TC?`<td class="num" style="font-family:'DM Mono',monospace;font-size:12px">${r.hours!==null?r.hours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}
+      ${EV?`<td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--amber)">${r.evHours>0?r.evHours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}${TC?`<td class="num" style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${r.hours!==null?r.hours.toFixed(2):'<span style="color:var(--text3)">—</span>'}</td>`:''}
     </tr>`;
   }).join('');
 }
@@ -18221,8 +18327,8 @@ async function generateVisitorReport(coId, siteId, startDate, endDate){
       <td style="font-size:12px">${esc(v.phone||'—')}</td>
       <td style="font-size:12px">${esc(v.email||'—')}</td>
       <td style="font-size:12px">${esc([co?.name,site?.name].filter(Boolean).join(' · ')||'—')}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px">${fmtDt(v.checked_in_at)}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px">${v.checked_out_at?fmtDt(v.checked_out_at):`<span class="pill in">${t('visitor.stillIn')||'Still in'}</span>`}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${fmtDt(v.checked_in_at)}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${v.checked_out_at?fmtDt(v.checked_out_at):`<span class="pill in">${t('visitor.stillIn')||'Still in'}</span>`}</td>
     </tr>`;
   }).join('');
   if(cards) cards.innerHTML=rows.map(v=>{
@@ -18299,7 +18405,7 @@ function exportVisitorReport(fmt){
 // as kiosk, matching the database default every real row already got via the migration.
 function channelBadge(p){
   if((p.source||'kiosk')!=='mobile') return '';
-  return `<span class="mobile-badge"><svg><use href="#i-smartphone"/></svg>${t('activity.mobile')||'MOBILE'}</span>`+lateSyncBadge(p);
+  return `<span class="mobile-badge"><svg><use href="#i-smartphone"/></svg>${t('activity.mobile')||'Mobile'}</span>`+lateSyncBadge(p);
 }
 // A phone punch made without signal reaches the server later. Normally the phone's own time is kept
 // (shown as a quiet LATE SYNC tag). If it arrived so late the server could not trust the phone's
@@ -18343,7 +18449,7 @@ function geoNoteLine(p){
 }
 function breakBadge(p){
   if(!p.is_break) return '';
-  return `<span class="break-badge"><svg><use href="#i-pause"/></svg>${t('activity.break')||'BREAK'}</span>`;
+  return `<span class="break-badge"><svg><use href="#i-pause"/></svg>${t('activity.break')||'Break'}</span>`;
 }
 // Admin side: labels across all the admin's companies (Activity, Add/Edit punch). Only fetched for an
 // account that has the Scheduling add-on, since there is nothing to fetch otherwise.
@@ -18540,8 +18646,8 @@ async function loadActivityPage(){
       <td style="font-weight:500">${esc(p.emp_name)}${emp?.emp_code?`<span style="color:var(--text3);font-size:11px;margin-left:5px">${esc(emp.emp_code)}</span>`:''}${p.is_manual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${channelBadge(p)}${reviewBadges(p)}${breakBadge(p)}${switchBadge(p)}${labelBadge(p)}${punchMapBtn(p)}${geoNoteLine(p)}</td>
       <td style="font-size:12px">${esc(coSite||'—')}</td>
       <td><span class="pill ${p.type==='IN'?'in':'out'}">${p.type==="IN"?t("punch.in").replace("✓ ",""):t("punch.out").replace("✕ ","")}</span></td>
-      <td style="color:var(--text2);font-size:12px;font-family:'DM Mono',monospace">${esc(p.punch_date)}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px">${esc(p.punch_time)}</td>
+      <td style="color:var(--text2);font-size:12px;font-family:var(--f-num,'DM Mono',monospace)">${esc(p.punch_date)}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${esc(p.punch_time)}</td>
       <td><div style="display:flex;gap:5px">
         ${_actCanEdit(p)?`
         <button class="btn-amber" style="padding:4px 10px;font-size:11px" onclick="openEditPunch('${p.id}')">${t('common.edit')}</button>
@@ -18920,8 +19026,8 @@ async function loadActivityVisitors(coId, siteId, startDate, endDate){
       <td style="font-size:12px">${esc(v.phone||'—')}</td>
       <td style="font-size:12px">${esc(v.email||'—')}</td>
       <td style="font-size:12px">${esc([co?.name,site?.name].filter(Boolean).join(' · ')||'—')}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px">${fmtDt(v.checked_in_at)}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px">${v.checked_out_at?fmtDt(v.checked_out_at):`<span class="pill in">${t('visitor.stillIn')||'Still in'}</span>`}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${fmtDt(v.checked_in_at)}</td>
+      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${v.checked_out_at?fmtDt(v.checked_out_at):`<span class="pill in">${t('visitor.stillIn')||'Still in'}</span>`}</td>
       <td><button class="btn-secondary" style="font-size:12px" onclick="openEditVisitor('${v.id}')">${t('common.edit')||'Edit'}</button></td>
     </tr>`;
   }).join('');
@@ -19549,7 +19655,7 @@ function renderReportTimeOff(start,end){
   };
   host.style.display='';
   host.innerHTML=`<div style="margin-top:22px">
-    <div style="font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin-bottom:10px">${t('to.inPeriod')||'Time off in this period'}</div>
+    <div style="font-size:11px;font-weight:700;letter-spacing:calc(var(--caps-on,1) * .5px);text-transform:var(--caps,uppercase);color:var(--text3);margin-bottom:10px">${t('to.inPeriod')||'Time off in this period'}</div>
     <div class="table-wrap"><table>
       <thead><tr><th>${t('to.employee')||'Employee'}</th><th>${t('to.kind')||'Type'}</th><th>${t('to.dates')||'Dates'}</th><th class="num">${t('to.days')||'Days'}</th><th class="num">${t('to.hours')||'Hours'}</th></tr></thead>
       <tbody>${_reportTimeOff.map(r=>{const c=clip(r);
@@ -20033,7 +20139,7 @@ function openSendReportModal(empId, isBulk){
   // Highlight selected option
   document.querySelectorAll('.send-period-option').forEach(el=>{
     el.style.borderColor = el.querySelector('input').checked?'var(--accent)':'var(--border)';
-    el.style.background = el.querySelector('input').checked?'rgba(79,142,247,.08)':'var(--surface2)';
+    el.style.background = el.querySelector('input').checked?'rgba(var(--accent-rgb,79,142,247),.08)':'var(--surface2)';
   });
 
   openModal('sendReportModal');
@@ -20044,7 +20150,7 @@ function selectSendPeriod(label, val){
   document.querySelectorAll('.send-period-option').forEach(el=>{
     const isThis = el===label;
     el.style.borderColor = isThis?'var(--accent)':'var(--border)';
-    el.style.background = isThis?'rgba(79,142,247,.08)':'var(--surface2)';
+    el.style.background = isThis?'rgba(var(--accent-rgb,79,142,247),.08)':'var(--surface2)';
   });
   document.getElementById('customRangeInputs').style.display = val==='custom'?'block':'none';
 }
@@ -20443,7 +20549,7 @@ function renderKioskDevices(devs, siteId){
   const codeCount = {};
   devs.forEach(d => { const c = kioskTabletCode(d.device_id); codeCount[c] = (codeCount[c]||0) + 1; });
   const btn = (op, id, cls) => `<button class="${cls}" style="padding:4px 10px;font-size:11px;width:auto" data-kw-op="${op}" data-kw-id="${esc(id)}">${esc(t('kw.'+op))}</button>`;
-  el.innerHTML = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin:14px 0 8px">'
+  el.innerHTML = '<div style="font-size:11px;font-weight:700;letter-spacing:calc(var(--caps-on,1) * .5px);text-transform:var(--caps,uppercase);color:var(--text3);margin:14px 0 8px">'
     + esc(t('kw.connectedTablets')||'Connected tablets') + '</div>'
     + (canEdit ? '' : `<div class="kw-dev-meta" style="margin:-4px 0 8px">${esc(t('kw.mgrNote'))}</div>`)
     + sorted.map(d=>{ try { const st = state(d), unclaimed = st==='waiting' && d.claimed===false, dup = codeCount[kioskTabletCode(d.device_id)] > 1; return `<div class="kw-dev"${st==='removed'?' style="opacity:.7"':''}>
@@ -22901,8 +23007,8 @@ en:{
 'reports.statOT':'Overtime Hours',
 'reports.statEmps':'Employees',
 'reports.statAvg':'Avg Hrs / Session',
-'reports.manual':'MANUAL',
-'reports.paidBreak':'PAID BREAK',
+'reports.manual':'Manual',
+'reports.paidBreak':'Paid break',
 'sendReport.title':'Send Report to Employee',
 'sendReport.selectPeriod':'Select Period to Send',
 'sendReport.lastPeriod':'Last Pay Period',
@@ -23519,12 +23625,12 @@ en:{
 'activity.addPunch':'+ Add Punch','activity.refresh':'↻ Refresh',
 'activity.recordsShown':'Records Shown','activity.todayPunches':"Today's Punches",
 'activity.currentlyIn':'Currently In','activity.periodCustom':'Custom dates','activity.periodCurrent':'Current pay period','activity.periodLast':'Previous pay period','activity.prevPeriod':'Previous period','activity.nextPeriod':'Next period','activity.manualEntries':'Manual Entries',
-'activity.employee':'EMPLOYEE','activity.companySite':'COMPANY / SITE',
-'activity.type':'TYPE','activity.date':'DATE','activity.time':'TIME','activity.actions':'ACTIONS',
+'activity.employee':'Employee','activity.companySite':'Company / Site',
+'activity.type':'Type','activity.date':'Date','activity.time':'Time','activity.actions':'Actions',
 'activity.employeeFilter':'Employee','common.allEmployees':'All Employees',
 'activity.bulkReassign':'Reassign Site…','activity.bulkDelete':'Delete Selected','activity.bulkClear':'Clear',
 'activity.bulkReassignTitle':'Reassign Site','activity.bulkReassignDesc':'Move the selected punches to a different site.','activity.bulkReassignDescTail':'punches will be updated.','activity.bulkReassignConfirm':'Reassign',
-'activity.mobile':'MOBILE','activity.viewLocation':'View location','activity.break':'BREAK',
+'activity.mobile':'Mobile','activity.viewLocation':'View location','activity.break':'Break',
 'punchMap.title':'Punch Location','punchMap.site':'Site (registered)','punchMap.punch':'Punch location',
 'map.street':'Map','map.satellite':'Satellite','punchMap.statusOk':'Inside the geofence','punchMap.statusOutside':'Outside the geofence','punchMap.statusUnavailable':'Location unavailable when punched','punchMap.statusSkipped':'No geofence configured for this site','punchMap.statusEdge':'At the edge of the geofence (within the phone\'s GPS accuracy)','punchMap.statusRemote':'Remote clock-in allowed',
 'punchMap.distance':'Distance from site: {d}','geo.radiusHint':'50 to 100 m works for most workplaces. Phones are often 10 to 30 m off indoors, so a very small radius can turn people away who are standing at the door.','geo.radiusSmallWarn':'With Strict mode, a radius under 50 m can block people who are really on site.','punchMap.accuracy':'GPS accuracy: ±{m} m','punchMap.legendIn':'Filled = IN','punchMap.legendOut':'Ring = OUT','punchMap.legendAccuracy':'Light circle = GPS accuracy','crewMap.btn':'Map','crewMap.title':'Where punches happened','crewMap.none':'No punches with a location in this filter. Punches made from a phone save one. Tablet punches do not.','crewMap.summary':'{n} punches with a location, {o} outside the geofence.','crewMap.capped':'Showing the latest {n}; narrow the dates or site to see the rest.',
@@ -23544,7 +23650,7 @@ en:{
 'common.days.mon':'Mon','common.days.tue':'Tue','common.days.wed':'Wed',
 'common.days.thu':'Thu','common.days.fri':'Fri','common.days.sat':'Sat','common.days.sun':'Sun',
 'common.startDate':'Start Date','common.endDate':'End Date',
-'reports.selectEmployees':'SELECT EMPLOYEES',
+'reports.selectEmployees':'Select employees',
 'plan.free':'Free','plan.starter':'Starter','plan.growth':'Growth','plan.business':'Business','plan.unlimited':'Unlimited',
 'land.features':'Features','land.themeNav':'Light / dark mode','land.pricing':'Pricing','land.terms':'Terms','land.privacy':'Privacy',
 'land.geoNav':'Geofencing',
@@ -24105,7 +24211,7 @@ en:{
 'emp.portalInviteTitle':'Employee Portal Access',
 'emp.remotePunchTitle':'Remote Clock-In','emp.remotePunchDesc':'Lets this employee clock in/out from their own phone or computer in the Employee Portal, instead of only the physical kiosk',
 'emp.fixedTitle':'Fixed paid time per shift','emp.fixedDesc':'Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.','emp.fixedMinutes':'Paid minutes per shift','emp.fixedFrom':'Starting','emp.fixedLock':'Fixed paid time is part of the Growth plan and above.','emp.fixedMgr':'Only the account owner or an admin can change this.','emp.fixedBadMinutes':'Paid minutes must be a whole number from 5 to 720.','emp.fixedBadDate':'Choose the date the fixed paid time starts.','emp.fixedRecalc':'Hours of this employee\'s shifts since {date} will be recalculated, including periods already reported. Continue?',
-'reports.fixedBadge':'FIXED {h}','reports.fixedReal':'Real time {h}','reports.fixedCount':'{n} fixed shifts','reports.onRun':'On a run','activity.fixedPaid':'Fixed · real {r}','activity.fixedLater':'Counts {p} once clocked out',
+'reports.fixedBadge':'Fixed {h}','reports.fixedReal':'Real time {h}','reports.fixedCount':'{n} fixed shifts','reports.onRun':'On a run','activity.fixedPaid':'Fixed · real {r}','activity.fixedLater':'Counts {p} once clocked out',
 'emp.arrivalTitle':'Arrival and departure reminders','emp.arrivalDesc':'The phone app asks this employee to clock in when they arrive at a site and to clock out when they leave. They also have to agree on their phone.',
 'emp.remotePunchNeedsCompany':'Turn on "Allow Remote Clock-In" in Settings → Clocking first to make this available.',
 'emp.remotePunchConfirm':'This employee will get access to the clock in/out page from their own account, and will be able to clock in and out from anywhere, on any device they have. If this is intended, press Confirm — otherwise cancel, and this employee will keep clocking in only at the physical kiosk at their site.',
@@ -24219,8 +24325,8 @@ fr:{
 'reports.statOT':'Heures supplémentaires',
 'reports.statEmps':'Employés',
 'reports.statAvg':'Moy. h / session',
-'reports.manual':'MANUEL',
-'reports.paidBreak':'PAUSE PAYÉE',
+'reports.manual':'Manuel',
+'reports.paidBreak':'Pause payée',
 'sendReport.title':'Envoyer le rapport à l\'employé',
 'sendReport.selectPeriod':'Période à envoyer',
 'sendReport.lastPeriod':'Dernière période de paie',
@@ -24837,12 +24943,12 @@ fr:{
 'activity.addPunch':'+ Ajouter pointage','activity.refresh':'↻ Actualiser',
 'activity.recordsShown':'Entrées affichées','activity.todayPunches':"Pointages aujourd'hui",
 'activity.currentlyIn':'Actuellement pointés','activity.periodCustom':'Dates personnalisées','activity.periodCurrent':'Période de paie en cours','activity.periodLast':'Période de paie précédente','activity.prevPeriod':'Période précédente','activity.nextPeriod':'Période suivante','activity.manualEntries':'Entrées manuelles',
-'activity.employee':'EMPLOYÉ','activity.companySite':'COMPAGNIE / SITE',
-'activity.type':'TYPE','activity.date':'DATE','activity.time':'HEURE','activity.actions':'ACTIONS',
+'activity.employee':'Employé','activity.companySite':'Compagnie / Site',
+'activity.type':'Type','activity.date':'Date','activity.time':'Heure','activity.actions':'Actions',
 'activity.employeeFilter':'Employé','common.allEmployees':'Tous les employés',
 'activity.bulkReassign':"Réassigner le site…",'activity.bulkDelete':'Supprimer la sélection','activity.bulkClear':'Effacer',
 'activity.bulkReassignTitle':'Réassigner le site','activity.bulkReassignDesc':"Déplacer les pointages sélectionnés vers un autre site.",'activity.bulkReassignDescTail':"pointages seront mis à jour.",'activity.bulkReassignConfirm':"Réassigner",
-'activity.mobile':'MOBILE','activity.viewLocation':'Voir l\'emplacement','activity.break':'PAUSE',
+'activity.mobile':'Mobile','activity.viewLocation':'Voir l\'emplacement','activity.break':'Pause',
 'punchMap.title':'Emplacement du pointage','punchMap.site':'Site (enregistré)','punchMap.punch':'Emplacement du pointage',
 'map.street':'Plan','map.satellite':'Satellite','punchMap.statusOk':'À l\'intérieur de la zone','punchMap.statusOutside':'À l\'extérieur de la zone','punchMap.statusUnavailable':'Position indisponible au moment du pointage','punchMap.statusSkipped':'Aucune zone géographique configurée pour ce site','punchMap.statusEdge':'En bordure de la zone (dans la marge de précision du GPS)','punchMap.statusRemote':'Pointage à distance autorisé',
 'punchMap.distance':'Distance du site : {d}','geo.radiusHint':'De 50 à 100 m convient à la plupart des lieux de travail. Un téléphone se trompe souvent de 10 à 30 m à l’intérieur : un rayon très petit peut refuser quelqu’un qui est à la porte.','geo.radiusSmallWarn':'En mode Strict, un rayon sous 50 m peut bloquer des personnes qui sont vraiment sur place.','punchMap.accuracy':'Précision GPS : ±{m} m','punchMap.legendIn':'Plein = ENTRÉE','punchMap.legendOut':'Anneau = SORTIE','punchMap.legendAccuracy':'Cercle pâle = précision GPS','crewMap.btn':'Carte','crewMap.title':'Où les pointages ont eu lieu','crewMap.none':'Aucun pointage avec position pour ce filtre. Les pointages faits par téléphone en enregistrent une. Ceux de la tablette, non.','crewMap.summary':'{n} pointages avec position, {o} hors de la zone.','crewMap.capped':'Les {n} plus récents sont affichés; réduisez les dates ou le site pour voir le reste.',
@@ -24862,7 +24968,7 @@ fr:{
 'common.days.mon':'Lun','common.days.tue':'Mar','common.days.wed':'Mer',
 'common.days.thu':'Jeu','common.days.fri':'Ven','common.days.sat':'Sam','common.days.sun':'Dim',
 'common.startDate':'Date de début','common.endDate':'Date de fin',
-'reports.selectEmployees':'SÉLECTIONNER LES EMPLOYÉS',
+'reports.selectEmployees':'Sélectionner les employés',
 'plan.free':'Gratuit','plan.starter':'Débutant','plan.growth':'Croissance','plan.business':'Entreprise','plan.unlimited':'Illimité',
 'land.features':'Fonctionnalités','land.themeNav':'Mode clair / sombre','land.pricing':'Tarifs','land.terms':'CGU','land.privacy':'Confidentialité',
 'land.geoNav':'Géorepérage',
@@ -25425,7 +25531,7 @@ fr:{
 'emp.portalInviteTitle':'Accès portail employé',
 'emp.remotePunchTitle':'Pointage à distance','emp.remotePunchDesc':'Permet à cet employé de pointer l\'entrée/sortie depuis son propre téléphone ou ordinateur dans le portail employé, au lieu du pointeau physique seulement',
 'emp.fixedTitle':'Temps payé fixe par quart','emp.fixedDesc':'Chaque quart terminé compte pour ce temps payé, peu importe sa durée réelle (par exemple 1 h par tournée de livraison). Les heures réelles d\'entrée et de sortie sont conservées.','emp.fixedMinutes':'Minutes payées par quart','emp.fixedFrom':'À partir du','emp.fixedLock':'Le temps payé fixe fait partie du forfait Croissance et plus.','emp.fixedMgr':'Seul le propriétaire du compte ou un administrateur peut modifier ce réglage.','emp.fixedBadMinutes':'Les minutes payées doivent être un nombre entier de 5 à 720.','emp.fixedBadDate':'Choisissez la date où le temps payé fixe commence.','emp.fixedRecalc':'Les heures des quarts de cet employé depuis le {date} seront recalculées, y compris les périodes déjà déclarées. Continuer?',
-'reports.fixedBadge':'FIXE {h}','reports.fixedReal':'Temps réel {h}','reports.fixedCount':'{n} quarts fixes','reports.onRun':'En tournée','activity.fixedPaid':'Fixe · réel {r}','activity.fixedLater':'Comptera {p} à la sortie',
+'reports.fixedBadge':'Fixe {h}','reports.fixedReal':'Temps réel {h}','reports.fixedCount':'{n} quarts fixes','reports.onRun':'En tournée','activity.fixedPaid':'Fixe · réel {r}','activity.fixedLater':'Comptera {p} à la sortie',
 'emp.arrivalTitle':'Rappels d\'arrivée et de départ','emp.arrivalDesc':'L\'application demande à cet employé de pointer l\'entrée en arrivant sur un site et la sortie en le quittant. Il doit aussi accepter sur son téléphone.',
 'emp.remotePunchNeedsCompany':'Activez d\'abord « Permettre le pointage à distance » dans Paramètres → Pointage pour rendre ceci disponible.',
 'emp.remotePunchConfirm':'Cet employé obtiendra l\'accès à la page de pointage depuis son propre compte, et pourra pointer l\'entrée et la sortie de n\'importe où, sur n\'importe quel appareil. Si c\'est voulu, appuyez sur Confirmer — sinon annulez, et cet employé continuera de pointer uniquement au pointeau physique de son site.',
