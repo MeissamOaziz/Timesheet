@@ -47,15 +47,8 @@ for(const lang of ['en','fr']){
     getComputedStyle(document.querySelector('#activityBody').closest('table')).display==='none'));
 
   // Reports — generate one, then check the results render.
-  // The dates are set to the days of the sample punches: the page opens on the current pay period, and the sample
-  // company has no punches in it on some days (2027-01-02 and 01-03), so the report was rightly empty and this failed.
   await page.evaluate(()=>navigate('reports'));
   await page.waitForTimeout(500);
-  await page.evaluate(()=>{
-    const days=C.punches.map(p=>p.punch_date).sort();
-    document.getElementById('reportStart').value=days[0];
-    document.getElementById('reportEnd').value=days[days.length-1];
-  });
   await page.evaluate(()=>{ try{ generateReport(); }catch(e){ window.__genErr=e.message; } });
   await page.waitForTimeout(900);
   const rep = await visibleText(page,'#reportCardsContainer');

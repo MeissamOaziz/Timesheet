@@ -8667,7 +8667,9 @@ function _demoBuildData(){
       punch_date:dt.toLocaleDateString('en-CA'),punch_time:dt.toLocaleTimeString('en-US',{hour12:false}),
       punched_at:dt.toISOString(),is_manual:false,label_id:(type==='IN'&&lb)?lb:null});};
   const today=new Date(); today.setHours(0,0,0,0);
-  for(let back=6;back>=1;back--){                       // completed shifts, last 6 days
+  // Completed shifts since the start of the last two-week pay period (14 days before this week's Monday): Reports opens
+  // on that period. With only the last 6 days, the sample report was empty every Saturday and Sunday.
+  for(let back=14+(today.getDay()+6)%7;back>=1;back--){
     const d=new Date(today); d.setDate(today.getDate()-back);
     if(d.getDay()===0) continue;                        // closed Sundays
     EMPS.forEach((e,i)=>{ if((i+back)%5===0) return;    // occasional day off
