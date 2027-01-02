@@ -96,8 +96,8 @@ const SHOTS = [
     before: async p => { await p.evaluate(() => openAddEmpModal()); await sleep(500); },
     title: T('Step 2 — Every employee needs a 4-digit PIN', 'Étape 2 — Chaque employé a besoin d\'un NIP à 4 chiffres'),
     annotate: [
-      { fn:'badge', sel:'#empName', n:'1', corner:'left' },
       { fn:'ring',  sel:'#empName' },
+      { fn:'badge', sel:'#empName', n:'1', corner:'tr' },
       { fn:'badge', sel:'#empPin', n:'2', corner:'left' },
       { fn:'ring',  sel:'#empPin' },
       { fn:'arrow', sel:'#empPin', side:'auto',

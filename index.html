@@ -190,7 +190,7 @@ if (window.top !== window.self) {
       "name": "Can employees check their own schedule, hours and time off without contacting me?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes — every employee gets their own self-service portal, included on every paid plan (Starter and above; free accounts have it during their 14-day preview). From Admin → Employees, turn on email for an employee and click Send Invitation; they set their own password from the link and can then log in from any phone, tablet or computer. From there they can check their upcoming schedule (if the account has Scheduling), review their hours for the current pay period, request time off, report a clock-in or clock-out they forgot, set their availability (if you turn that on), and change their own password — all without calling or texting you. You can resend the invitation or revoke access at any time from the same screen."
+        "text": "Yes — every employee gets their own self-service portal, included on every paid plan (Starter and above; free accounts have it during their 14-day preview). From Admin → Employees, open an employee, turn on Email their hours each pay period, enter their address and click Send invitation; they set their own password from the link and can then log in from any phone, tablet or computer. From there they can check their upcoming schedule (if the account has Scheduling), review their hours for the current pay period, request time off, report a clock-in or clock-out they forgot, set their availability (if you turn that on), and change their own password — all without calling or texting you. You can resend the invitation or revoke access at any time from the same screen."
       }
     },
     {
@@ -2382,6 +2382,122 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 .emp-more{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:var(--text2);font-size:18px;}
 .emp-edit:hover,.emp-more:hover,.emp-more.open{background:var(--surface2);color:var(--text);}
 .emp-edit:focus-visible,.emp-more:focus-visible,.emp-pin:focus-visible,.emp-fbtn:focus-visible,.emp-prow-head:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+/* ── Add / Edit employee window ─────────────────────────────────────────────────────────────────────────────
+   Its frame is its own: a title bar, a middle that scrolls, and a bottom bar with Cancel and Save always in
+   sight. Every rule starts at #addEmpModal, so the other windows keep .modal as it is. Admin screens only:
+   the clock-in tablet never opens this window.
+   What the script reads stays inline on the elements: display on the rows, left on the switch thumbs. */
+#addEmpModal .ew{max-width:560px;padding:0;display:flex;flex-direction:column;overflow:hidden;max-height:92vh;max-height:min(92dvh,860px);border-radius:16px;box-shadow:0 24px 64px rgba(16,24,48,.28);}
+#addEmpModal .ew-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 28px 16px;border-bottom:1px solid var(--border);flex:0 0 auto;}
+#addEmpModal .ew-titles{min-width:0;}
+#addEmpModal .ew-head h3{margin:0;font-size:19px;font-weight:650;line-height:1.25;}
+#addEmpModal .ew-sub{font-size:13px;color:var(--text2);margin-top:3px;overflow-wrap:anywhere;}
+#addEmpModal .ew-sub:empty{display:none;}
+#addEmpModal .ew-x{width:34px;height:34px;flex:0 0 34px;padding:0;border:0;background:none;border-radius:8px;color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:pointer;margin:-4px -8px 0 0;}
+#addEmpModal .ew-x:hover{background:var(--surface2);color:var(--text);}
+#addEmpModal .ew-x svg{width:18px;height:18px;}
+#addEmpModal .ew-body{padding:20px 28px 8px;overflow-y:auto;flex:1 1 auto;min-height:0;overscroll-behavior:contain;}
+#addEmpModal .modal-footer{margin:0;padding:14px 28px;border-top:1px solid var(--border);background:var(--surface);flex:0 0 auto;align-items:center;flex-wrap:nowrap;flex-direction:row;gap:9px;}
+#addEmpModal .modal-footer>.btn-secondary,#addEmpModal .modal-footer>.btn-primary{flex:0 0 auto;width:auto;min-width:96px;height:40px;padding:0 18px;margin:0;}
+/* Availability and Promote to manager: quiet, left of the bar (at the end of the form on a phone) */
+#addEmpModal .ew-more{display:flex;flex-wrap:wrap;gap:2px;margin-right:auto;min-width:0;}
+#addEmpModal .ew-quiet{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 10px;border:0;background:none;border-radius:8px;color:var(--text2);font-family:inherit;font-size:13.5px;font-weight:500;white-space:nowrap;cursor:pointer;}
+#addEmpModal .ew-quiet:hover{background:var(--surface2);color:var(--text);}
+#addEmpModal .ew-quiet:disabled{opacity:.55;cursor:default;}
+#addEmpModal .ew-quiet svg{width:15px;height:15px;margin:0;}
+/* the two states that stop before the form ("create a site first", "employee limit reached"): only the message shows */
+#addEmpModal .ew-blocked .ew-body>*:not(#empModalMsg),#addEmpModal .ew-blocked .ew-more,#addEmpModal .ew-blocked .modal-footer .btn-primary{display:none!important;}
+
+/* first part: photo circle, name, department, ID, site, PIN */
+#addEmpModal .ew-id{display:flex;gap:16px;align-items:flex-start;margin-bottom:16px;}
+#addEmpModal .ew-photo{flex:0 0 84px;text-align:center;}
+#addEmpModal .ew-grow{flex:1 1 auto;min-width:0;}
+#addEmpModal .ew-grow .form-group{margin-bottom:0;}
+#addEmpModal #empPhotoArea{width:64px;height:64px;padding:0;margin:2px auto 0;border:1.5px dashed var(--border2,var(--border));border-radius:50%;background:var(--surface2);overflow:hidden;display:flex;align-items:center;justify-content:center;}
+#addEmpModal #empPhotoArea.ew-has{border-style:solid;border-color:transparent;}
+#addEmpModal #empPhotoArea:hover{border-color:var(--accent);border-style:dashed;}
+#addEmpModal #empPhotoArea:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
+#addEmpModal #empPhotoArea input[type=file]{z-index:2;}
+#addEmpModal #empPhotoPreview{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;}
+#addEmpModal #empPhotoHint{color:var(--text3);line-height:0;}
+#addEmpModal #empPhotoHint svg{width:22px;height:22px;}
+#addEmpModal .ew-ini{position:absolute;inset:0;width:auto;height:auto;flex:none;display:none;align-items:center;justify-content:center;border-radius:50%;font-size:20px;font-weight:650;}
+#addEmpModal .ew-ini.emp-ini{display:flex;}
+#addEmpModal .ew-photo-cap{display:block;margin:6px auto 0;font-size:12px;font-weight:600;line-height:1.25;color:var(--text2);cursor:pointer;}
+[data-theme="light"] #addEmpModal .ew-photo-cap{color:var(--primary);}
+#addEmpModal .form-group{margin-bottom:16px;}
+#addEmpModal .form-group>label{font-size:13px;font-weight:550;color:var(--text);margin-bottom:6px;text-transform:none;letter-spacing:0;}
+#addEmpModal .ew-opt{color:var(--text3);font-weight:400;}
+#addEmpModal .form-row{gap:14px;}
+#addEmpModal .ew-hint{font-size:12px;line-height:1.45;color:var(--text3);margin-top:5px;}
+#addEmpModal .ew-ticks{display:flex;flex-direction:column;gap:6px;}
+#addEmpModal .ew-ticks label{background:var(--surface);}
+#addEmpModal .ew-pinrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+#addEmpModal .ew-pinwrap{position:relative;display:inline-flex;}
+#addEmpModal #empPin{width:132px;height:40px;padding:0 40px 0 13px;font-family:inherit;font-size:18px;letter-spacing:7px;}
+#addEmpModal #empPin::placeholder{letter-spacing:4px;}
+#addEmpModal .ew-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;border:0;background:none;border-radius:6px;color:var(--text3);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+#addEmpModal .ew-eye:hover,#addEmpModal .ew-eye.on{color:var(--text);}
+#addEmpModal .ew-eye svg{width:17px;height:17px;}
+#addEmpModal .ew-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 14px;background:var(--surface);border:1px solid var(--border2,var(--border));border-radius:8px;color:var(--text);font-family:inherit;font-size:13.5px;font-weight:550;white-space:nowrap;cursor:pointer;}
+#addEmpModal .ew-btn:hover{background:var(--surface2);}
+#addEmpModal .ew-btn:disabled{opacity:.6;cursor:default;}
+#addEmpModal .ew-btn.ew-danger{color:var(--red);border-color:rgba(239,68,68,.4);}
+#addEmpModal .ew-btn svg{width:15px;height:15px;margin:0;}
+#addEmpModal #pinPreview{font-family:var(--f-num,'DM Mono',monospace);font-size:12.5px;color:var(--text2);}
+
+/* the two headings ("Email and phone clock-in", "Pay"): a line across the whole window, then the title */
+#addEmpModal .ew-sec{font-family:'Archivo','Inter',system-ui,sans-serif;font-size:14.5px;font-weight:650;color:var(--text);margin:22px -28px 2px;padding:18px 28px 0;border-top:1px solid var(--border);}
+/* switch rows: plain lines, the switch on the right */
+#addEmpModal .ew-sw{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:14px 0;cursor:pointer;}
+#addEmpModal .ew-sw:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px;}
+#addEmpModal .ew-sw-text{flex:1 1 auto;min-width:0;}
+#addEmpModal .ew-sw-title{font-size:14px;font-weight:600;line-height:1.35;color:var(--text);}
+#addEmpModal .ew-sw-desc{font-size:12.5px;line-height:1.45;color:var(--text2);margin-top:3px;}
+#addEmpModal .ew-track{position:relative;flex:0 0 42px;width:42px;height:24px;margin-top:2px;border-radius:12px;transition:background .2s;}
+#addEmpModal .ew-thumb{position:absolute;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s;}
+#addEmpModal .ew-line{border-top:1px solid var(--border);}
+#addEmpModal #emailReportSection{margin-top:2px;}
+#addEmpModal #emailReportSection>.form-group{margin-bottom:14px;}
+#addEmpModal .ew-portal{padding:14px 0;border-top:1px solid var(--border);}
+#addEmpModal .ew-portal-main{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+#addEmpModal .ew-portal-text{flex:1 1 100%;min-width:0;}
+#addEmpModal .ew-portal-main .ew-btn{height:36px;margin-left:auto;}
+#addEmpModal #empPortalInviteMsg:not(:empty){margin-top:8px;}
+#addEmpModal .ew-cal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);}
+#addEmpModal .ew-cal .ew-sw-desc{margin-top:0;}
+#addEmpModal .ew-cal .ew-btn{height:32px;font-size:12.5px;padding:0 12px;}
+/* what belongs to "Remote clock-in": set in from the left with a bar */
+#addEmpModal .ew-under{padding:4px 0 12px 16px;border-left:2px solid var(--border);}
+#addEmpModal .ew-sw.ew-under{padding-top:10px;}
+#addEmpModal .ew-under-title{font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:8px;}
+#addEmpModal .ew-boxnote{margin:6px 0 12px;padding:9px 12px;font-size:12px;line-height:1.5;color:var(--text2);background:var(--surface2);border-radius:8px;}
+#addEmpModal .ew-note{font-size:12px;line-height:1.5;color:var(--text3);margin:2px 0 10px;}
+#addEmpModal #empPaidLockHint{margin:0 0 12px;}
+#addEmpModal #empFixedFields{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 8px;}
+#addEmpModal #empFixedFields label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:500;color:var(--text2);}
+#addEmpModal #empFixedFields input{height:40px;padding:0 12px;font-family:inherit;font-size:14px;color:var(--text);background-color:var(--field,var(--surface2));border:1px solid var(--border2,var(--border));border-radius:8px;outline:none;}
+#addEmpModal #empFixedFields input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft,transparent);}
+#addEmpModal #empFixedFields input:disabled{opacity:.6;}
+#addEmpModal #empFixedMinutes{width:128px;}
+#addEmpModal #empFixedFrom{width:170px;}
+#addEmpModal #empFixedRow>.ew-hint{margin:0 0 12px;}
+
+/* phone: a sheet from the bottom, under the demo bar when there is one; Cancel and Save across the bottom */
+@media(max-width:600px){
+  #addEmpModal{padding-top:var(--demo-h,0px);align-items:flex-end;}
+  #addEmpModal .ew{width:100%;max-width:none;margin:0;border-radius:16px 16px 0 0;max-height:calc(100vh - var(--demo-h,0px) - 14px);max-height:calc(100dvh - var(--demo-h,0px) - 14px);}
+  #addEmpModal .ew-head{padding:18px 18px 14px;}
+  #addEmpModal .ew-body{padding:16px 18px 6px;}
+  #addEmpModal .ew-sec{margin:20px -18px 2px;padding:16px 18px 0;}
+  #addEmpModal .form-row{grid-template-columns:1fr 1fr;}
+  #addEmpModal .modal-footer{padding:12px 18px calc(12px + env(safe-area-inset-bottom));gap:8px;}
+  #addEmpModal .modal-footer>.btn-secondary,#addEmpModal .modal-footer>.btn-primary{height:46px;}
+  #addEmpModal .modal-footer>.btn-secondary{min-width:0;}
+  #addEmpModal .modal-footer>.btn-primary{flex:1 1 auto;}
+  #addEmpModal .ew-body .ew-more{margin:18px -18px 0;padding:6px 8px;border-top:1px solid var(--border);}
+  #addEmpModal .ew-body .ew-more .ew-quiet{height:44px;font-size:14.5px;}
+}
 /* the small menu behind the three dots and behind "More" */
 .pop-menu{position:fixed;z-index:990;min-width:200px;max-width:min(320px,calc(100vw - 16px));background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(8,14,40,.22);padding:6px;}
 .pop-menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:9px 10px;font-family:inherit;font-size:14px;font-weight:500;color:var(--text);cursor:pointer;}
@@ -5199,151 +5315,157 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 </div>
 
 <!-- ADD EMPLOYEE MODAL -->
+<!-- Title bar, a middle that scrolls, and a bottom bar that stays in sight (styles: "Add / Edit employee window").
+     What the script reads stays on the elements: display on the rows, left on the switch thumbs. -->
 <div class="modal-overlay" id="addEmpModal">
-  <div class="modal">
-    <h3 id="empModalTitle">Add Employee</h3>
-    <div id="empModalMsg"></div>
-    <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
-      <div>
-        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px)" data-i18n="emp.photo">Photo</div>
-        <div class="upload-area" style="padding:10px;width:80px;height:80px;border-radius:var(--r-xs);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0" id="empPhotoArea">
-          <input type="file" id="empPhotoInput" accept="image/*" onchange="previewUpload('empPhotoInput','empPhotoPreview','empPhotoArea',true)">
-          <img id="empPhotoPreview" style="display:none;width:76px;height:76px;border-radius:var(--r-xs);object-fit:cover">
-          <div id="empPhotoHint" style="color:var(--text3)"><svg style="width:20px;height:20px"><use href="#i-user"/></svg></div>
-        </div>
-        <input type="hidden" id="existingPhotoUrl">
+  <div class="modal ew" role="dialog" aria-modal="true" aria-labelledby="empModalTitle">
+    <div class="ew-head">
+      <div class="ew-titles">
+        <h3 id="empModalTitle">Add employee</h3>
+        <div class="ew-sub" id="empModalSub"></div>
       </div>
-      <div style="flex:1">
-        <div class="form-group" style="margin-bottom:0"><label data-i18n="emp.fullName">Full Name</label><input type="text" id="empName" data-i18n="emp.fullNamePlaceholder" placeholder="John Smith"></div>
-      </div>
+      <button type="button" class="ew-x" onclick="closeModal('addEmpModal')" title="Close" data-i18n-title="common.close"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label data-i18n="emp.department">Department</label><input type="text" id="empDept" data-i18n="emp.departmentPlaceholder" placeholder="Engineering..."></div>
-      <div class="form-group"><label data-i18n="emp.employeeId">Employee ID</label><input type="text" id="empIdCode" placeholder="EMP-001"></div>
-    </div>
-    <div class="form-group"><label data-i18n="emp.site">Site</label><select id="empSiteSelect" onchange="_empMainChanged()"></select></div>
-    <!-- "Also works at": the other sites of someone who works at more than one. Owners and co-admins, companies with 2+ sites. -->
-    <div class="form-group" id="empExtraSitesRow" style="display:none">
-      <label><span data-i18n="emp.alsoWorks">Also works at</span> <span style="color:var(--text3);font-weight:400" data-i18n="labels.optional">(optional)</span></label>
-      <div id="empExtraSites" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div id="empSitesHint" style="font-size:11px;color:var(--text3);margin-top:5px" data-i18n="emp.alsoWorksHint">The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.</div>
-      <div id="empSitesPreview" style="display:none;font-size:11px;color:var(--text3);margin-top:5px"></div>
-      <div id="empSitesLock" style="display:none;font-size:11.5px;color:var(--text3)"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span id="empSitesLockText"></span></div>
-    </div>
-    <div class="form-group">
-      <label><span data-i18n="emp.pin">4-Digit PIN</span> <span style="color:var(--text3);font-weight:400" data-i18n="emp.pinRequired">(required)</span></label>
-      <div style="display:flex;gap:8px;align-items:center">
-        <input type="password" id="empPin" placeholder="&bull;&bull;&bull;&bull;" maxlength="4" style="letter-spacing:6px;font-family:'DM Mono',monospace;font-size:17px;width:100px">
-        <button type="button" onclick="generatePin()" style="padding:8px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-sm);color:var(--text2);font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap"><svg class="ic" style="margin-right:5px"><use href="#i-dice"/></svg><span data-i18n="emp.random">Random</span></button>
-        <span id="pinPreview" style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px;color:var(--accent);display:none"></span>
-      </div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px" data-i18n="emp.pinHint">Exactly 4 digits. Share only with the employee.</div>
-    </div>
-    <hr class="divider" style="margin:14px 0">
-    <!-- EMAIL REPORT TOGGLE -->
-    <div id="emailReportToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(245,158,11,.08);border:2px solid var(--amber);border-radius:var(--r-md);cursor:pointer;transition:background .25s,border-color .25s" onclick="toggleEmailReport()">
-      <div>
-        <div style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-mail"/></svg><span data-i18n="emp.emailToggleTitle">Enable email (for automated reports)</span></div>
-        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.emailToggleDesc">Automatically email this employee their punch summary at end of each pay period</div>
-      </div>
-      <div id="emailReportToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
-        <div id="emailReportThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
-      </div>
-    </div>
-    <div id="emailReportOffHint" style="margin-top:6px;padding:9px 12px;font-size:11.5px;color:var(--amber);font-weight:600;display:flex;align-items:center;gap:8px;background:rgba(245,158,11,.06);border-radius:var(--r-sm)">
-      <span data-i18n="emp.emailToggleOffHint">Toggle ON to add employee email for automated timesheet reports</span>
-    </div>
-    <div id="emailReportSection" style="display:none;margin-top:10px">
-      <div class="form-group" style="margin-bottom:0">
-        <label data-i18n="emp.emailLabel">Employee Email Address</label>
-        <input type="email" id="empEmail" data-i18n="emp.emailPlaceholder" placeholder="employee@email.com">
-        <div style="font-size:11px;color:var(--text3);margin-top:4px" data-i18n="emp.emailHint">Report will be sent automatically at the end of each pay period.</div>
-      </div>
-      <!-- Employee portal invite -->
-      <div id="empPortalInviteRow" style="display:none;margin-top:12px;padding:12px 14px;background:rgba(124,92,191,.08);border:1px solid rgba(124,92,191,.25);border-radius:var(--r-md)">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div>
-            <div style="font-size:12px;font-weight:600;color:#a78bfa;margin-bottom:2px;display:flex;align-items:center;gap:6px"><svg style="width:14px;height:14px"><use href="#i-link"/></svg><span data-i18n="emp.portalInviteTitle">Employee Portal Access</span></div>
-            <div style="font-size:11px;color:var(--text3)" id="empPortalStatus"></div>
+    <div class="ew-body">
+      <div id="empModalMsg"></div>
+      <div class="ew-id">
+        <div class="ew-photo">
+          <div class="upload-area" id="empPhotoArea">
+            <input type="file" id="empPhotoInput" accept="image/*" onchange="previewUpload('empPhotoInput','empPhotoPreview','empPhotoArea',true)">
+            <img id="empPhotoPreview" alt="" style="display:none">
+            <span class="ew-ini" id="empPhotoIni" aria-hidden="true"></span>
+            <div id="empPhotoHint"><svg aria-hidden="true"><use href="#i-user"/></svg></div>
           </div>
-          <!-- No inline onclick: the handler is assigned per employee so it can never fire with
-               stale or missing arguments. -->
-          <span id="empInviteLangWrap" style="display:none"></span>
-          <button type="button" id="empPortalInviteBtn" style="background:rgba(124,92,191,.2);border:1px solid rgba(124,92,191,.4);border-radius:var(--r-sm);color:#a78bfa;font-family:inherit;font-size:12px;font-weight:600;padding:6px 13px;cursor:pointer;white-space:nowrap;transition:all .15s"></button>
+          <label class="ew-photo-cap" id="empPhotoCap" for="empPhotoInput">Add photo</label>
+          <input type="hidden" id="existingPhotoUrl">
         </div>
-        <div id="empPortalInviteMsg" style="margin-top:8px"></div>
-        <!-- The employee's own calendar link ("Add my shifts to my calendar" in the portal). An admin can only see that it exists and cancel it. -->
-        <div id="empCalFeedRow" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid rgba(124,92,191,.2)">
-          <div style="font-size:11px;color:var(--text3)" id="empCalFeedStatus"></div>
-          <button type="button" id="empCalFeedCancelBtn" style="background:none;border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text2);font-family:inherit;font-size:11px;font-weight:600;padding:5px 11px;cursor:pointer;white-space:nowrap"></button>
+        <div class="ew-grow">
+          <div class="form-group"><label for="empName" data-i18n="emp.nameLabel">Full name</label><input type="text" id="empName" data-i18n="emp.namePh" placeholder="First and last name" oninput="_empPhotoRefresh()"></div>
         </div>
       </div>
-      <!-- Remote clock-in: per-employee, only ever meaningful once the company-wide switch in
-           Settings is on -- this row is the actual grant, since "has portal access" and
-           "can punch from anywhere" must stay two separate decisions. -->
-      <div id="empRemotePunchRow" style="display:none;margin-top:12px;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleEmpRemotePunchOpt()">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <div>
-            <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-clock"/></svg><span data-i18n="emp.remotePunchTitle">Remote Clock-In</span></div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.remotePunchDesc">Lets this employee clock in/out from their own phone or computer in the Employee Portal, instead of only the physical kiosk</div>
+      <div class="form-row">
+        <div class="form-group"><label for="empDept" data-i18n="emp.department">Department</label><input type="text" id="empDept" data-i18n="emp.departmentPlaceholder" placeholder="Kitchen, Delivery…"></div>
+        <div class="form-group"><label for="empIdCode" data-i18n="emp.employeeId">Employee ID</label><input type="text" id="empIdCode" placeholder="EMP-001"></div>
+      </div>
+      <div class="form-group"><label for="empSiteSelect" data-i18n="emp.site">Site</label><select id="empSiteSelect" onchange="_empMainChanged()"></select></div>
+      <!-- "Also works at": the other sites of someone who works at more than one. Owners and co-admins, companies with 2+ sites. -->
+      <div class="form-group" id="empExtraSitesRow" style="display:none">
+        <label><span data-i18n="emp.alsoWorks">Also works at</span> <span class="ew-opt" data-i18n="labels.optional">(optional)</span></label>
+        <div class="ew-ticks" id="empExtraSites"></div>
+        <div class="ew-hint" id="empSitesHint" data-i18n="emp.alsoWorksHint">The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.</div>
+        <div class="ew-hint" id="empSitesPreview" style="display:none"></div>
+        <div class="ew-hint" id="empSitesLock" style="display:none"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px" aria-hidden="true"><use href="#i-lock"/></svg><span id="empSitesLockText"></span></div>
+      </div>
+      <div class="form-group">
+        <label for="empPin"><span data-i18n="emp.pinLabel">4-digit PIN</span> <span class="ew-opt" data-i18n="emp.pinRequired">(required)</span></label>
+        <div class="ew-pinrow">
+          <span class="ew-pinwrap">
+            <input type="password" id="empPin" placeholder="&bull;&bull;&bull;&bull;" maxlength="4" inputmode="numeric" autocomplete="off" oninput="if(this.type==='text')setEmpPinEye(true)">
+            <!-- Shows or hides what is typed in the field, nothing more: the PIN goes nowhere else. -->
+            <button type="button" class="ew-eye" id="empPinEye" onclick="toggleEmpPinEye()" aria-pressed="false" title="Show PIN"><svg aria-hidden="true"><use href="#i-eye"/></svg></button>
+          </span>
+          <button type="button" class="ew-btn" onclick="generatePin()"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg><span data-i18n="emp.random">Random</span></button>
+          <span id="pinPreview" style="display:none"></span>
+        </div>
+        <div class="ew-hint" data-i18n="emp.pinHint">Exactly 4 digits. Share only with the employee.</div>
+      </div>
+
+      <div class="ew-sec" data-i18n="emp.secContact">Email and phone clock-in</div>
+      <!-- EMAIL REPORT TOGGLE -->
+      <div class="ew-sw" id="emailReportToggleRow" role="switch" tabindex="0" aria-checked="false" onclick="toggleEmailReport()" onkeydown="empSwKey(event)">
+        <div class="ew-sw-text">
+          <div class="ew-sw-title" data-i18n="emp.emailToggleTitle">Email their hours each pay period</div>
+          <div class="ew-sw-desc" data-i18n="emp.emailToggleDesc">A summary of their punches at the end of each pay period. An email address is also needed for phone clock-in.</div>
+        </div>
+        <div class="ew-track" id="emailReportToggle" style="background:var(--border)"><div class="ew-thumb" id="emailReportThumb" style="left:2px"></div></div>
+      </div>
+      <div id="emailReportSection" style="display:none">
+        <div class="form-group">
+          <label for="empEmail" data-i18n="emp.emailLabel">Email address</label>
+          <input type="email" id="empEmail" data-i18n="emp.emailPlaceholder" placeholder="employee@email.com">
+          <div class="ew-hint" data-i18n="emp.emailHint">Report will be sent automatically at the end of each pay period.</div>
+        </div>
+        <!-- Employee portal invite -->
+        <div class="ew-portal" id="empPortalInviteRow" style="display:none">
+          <div class="ew-portal-main">
+            <div class="ew-portal-text">
+              <div class="ew-sw-title" data-i18n="emp.portalInviteTitle">Employee portal access</div>
+              <div class="ew-sw-desc" id="empPortalStatus"></div>
+            </div>
+            <!-- No inline onclick: the handler is assigned per employee so it can never fire with
+                 stale or missing arguments. -->
+            <span id="empInviteLangWrap" style="display:none"></span>
+            <button type="button" class="ew-btn" id="empPortalInviteBtn"></button>
           </div>
-          <div id="empRemotePunchToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
-            <div id="empRemotePunchThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+          <div id="empPortalInviteMsg"></div>
+          <!-- The employee's own calendar link ("Add my shifts to my calendar" in the portal). An admin can only see that it exists and cancel it. -->
+          <div class="ew-cal" id="empCalFeedRow" style="display:none">
+            <div class="ew-sw-desc" id="empCalFeedStatus"></div>
+            <button type="button" class="ew-btn" id="empCalFeedCancelBtn"></button>
           </div>
         </div>
-      </div>
-      <!-- Where the phone may be used, for someone who works at more than one site. -->
-      <div id="empPhoneSitesRow" style="display:none;margin-top:8px;margin-left:20px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md)">
-        <div style="font-size:12.5px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:14px;height:14px"><use href="#i-pin"/></svg><span data-i18n="emp.phoneSites">Phone clock-in allowed at</span></div>
-        <div id="empPhoneSites" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
-        <div style="font-size:11px;color:var(--text3);margin-top:6px" data-i18n="emp.phoneSitesHint">At a site that is not ticked, this employee clocks in on the tablet only.</div>
-      </div>
-      <!-- Arrival reminders: per employee, shown only when the company switch is on (Growth and up) and this
-           employee has phone clock-in. Mixed crews: an admin picks who gets them. -->
-      <div id="empArrivalRow" style="display:none;margin-top:8px;margin-left:20px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer" onclick="toggleEmpArrivalOpt()">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <div>
-            <div style="font-size:12.5px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:14px;height:14px"><use href="#i-bell"/></svg><span data-i18n="emp.arrivalTitle">Arrival and departure reminders</span></div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.arrivalDesc">The phone app asks this employee to clock in when they arrive at a site and to clock out when they leave. They also have to agree on their phone.</div>
+        <!-- Remote clock-in: per-employee, only ever meaningful once the company-wide switch in
+             Settings is on -- this row is the actual grant, since "has portal access" and
+             "can punch from anywhere" must stay two separate decisions. -->
+        <div class="ew-sw ew-line" id="empRemotePunchRow" style="display:none" role="switch" tabindex="0" aria-checked="false" onclick="toggleEmpRemotePunchOpt()" onkeydown="empSwKey(event)">
+          <div class="ew-sw-text">
+            <div class="ew-sw-title" data-i18n="emp.remotePunchTitle">Remote clock-in</div>
+            <div class="ew-sw-desc" data-i18n="emp.remotePunchDesc">Lets this employee clock in/out from their own phone or computer in the Employee Portal, instead of only the physical kiosk</div>
           </div>
-          <div id="empArrivalToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
-            <div id="empArrivalThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
+          <div class="ew-track" id="empRemotePunchToggle" style="background:var(--border)"><div class="ew-thumb" id="empRemotePunchThumb" style="left:2px"></div></div>
+        </div>
+        <!-- Where the phone may be used, for someone who works at more than one site. -->
+        <div class="ew-under" id="empPhoneSitesRow" style="display:none">
+          <div class="ew-under-title" data-i18n="emp.phoneSites">Phone clock-in allowed at</div>
+          <div class="ew-ticks" id="empPhoneSites"></div>
+          <div class="ew-hint" data-i18n="emp.phoneSitesHint">At a site that is not ticked, this employee clocks in on the tablet only.</div>
+        </div>
+        <!-- Arrival reminders: per employee, shown only when the company switch is on (Growth and up) and this
+             employee has phone clock-in. Mixed crews: an admin picks who gets them. -->
+        <div class="ew-sw ew-under" id="empArrivalRow" style="display:none" role="switch" tabindex="0" aria-checked="false" onclick="toggleEmpArrivalOpt()" onkeydown="empSwKey(event)">
+          <div class="ew-sw-text">
+            <div class="ew-sw-title" data-i18n="emp.arrivalTitle">Arrival and departure reminders</div>
+            <div class="ew-sw-desc" data-i18n="emp.arrivalDesc">The phone app asks this employee to clock in when they arrive at a site and to clock out when they leave. They also have to agree on their phone.</div>
           </div>
+          <div class="ew-track" id="empArrivalToggle" style="background:var(--border)"><div class="ew-thumb" id="empArrivalThumb" style="left:2px"></div></div>
         </div>
+        <div id="empPaidLockHint">
+          <svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="emp.paidLock">The employee portal and remote clock-in are part of the Starter plan and above.</span>
+          <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a>
+        </div>
+        <div class="ew-boxnote" id="empRemotePunchOffHint" style="display:none" data-i18n="emp.remotePunchNeedsCompany">Turn on "Allow Remote Clock-In" in Settings → Clocking first to make this available.</div>
       </div>
-      <div id="empPaidLockHint">
-        <svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.paidLock">The employee portal and remote clock-in are part of the Starter plan and above.</span>
-        <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a>
+      <!-- Fixed paid time per shift (Growth and up). Owners and co-admins change it; managers see it read-only.
+           The server checks the plan, the role and the values again. Kept OUTSIDE emailReportSection on purpose:
+           it must show whatever the email switch says (it was hidden for employees without email, 2026-12-21).
+           The "Pay" heading sits inside the row, so it hides with it. -->
+      <div id="empFixedRow" style="display:none">
+        <div class="ew-sec" data-i18n="emp.secPay">Pay</div>
+        <div class="ew-sw" id="empFixedSwitch" role="switch" tabindex="0" aria-checked="false" onclick="toggleEmpFixedOpt()" onkeydown="empSwKey(event)">
+          <div class="ew-sw-text">
+            <div class="ew-sw-title" data-i18n="emp.fixedTitle">Fixed paid time per shift</div>
+            <div class="ew-sw-desc" data-i18n="emp.fixedDesc">Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.</div>
+          </div>
+          <div class="ew-track" id="empFixedToggle" style="background:var(--border)"><div class="ew-thumb" id="empFixedThumb" style="left:2px"></div></div>
+        </div>
+        <div id="empFixedFields" style="display:none">
+          <label><span data-i18n="emp.fixedMinutes">Paid minutes per shift</span><input type="number" id="empFixedMinutes" min="5" max="720" step="5" value="60"></label>
+          <label><span data-i18n="emp.fixedFrom">Starting</span><input type="date" id="empFixedFrom"></label>
+        </div>
+        <div class="ew-hint" id="empFixedLock" style="display:none"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="emp.fixedLock">Fixed paid time is part of the Growth plan and above.</span>
+          <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a></div>
+        <div class="ew-hint" id="empFixedMgr" style="display:none" data-i18n="emp.fixedMgr">Only the account owner or an admin can change this.</div>
       </div>
-      <div id="empRemotePunchOffHint" style="display:none;margin-top:6px;padding:9px 12px;font-size:11.5px;color:var(--text3);background:var(--surface2);border-radius:var(--r-sm)" data-i18n="emp.remotePunchNeedsCompany">Turn on "Allow Remote Clock-In" in Settings → Clocking first to make this available.</div>
+      <input type="hidden" id="editEmpUid">
     </div>
-    <!-- Fixed paid time per shift (Growth and up). Owners and co-admins change it; managers see it read-only.
-         The server checks the plan, the role and the values again. Kept OUTSIDE emailReportSection on purpose:
-         it must show whatever the email switch says (it was hidden for employees without email, 2026-12-21). -->
-    <div id="empFixedRow" style="display:none;margin-top:12px;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md)">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer" onclick="toggleEmpFixedOpt()">
-        <div>
-          <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-clock"/></svg><span data-i18n="emp.fixedTitle">Fixed paid time per shift</span></div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="emp.fixedDesc">Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.</div>
-        </div>
-        <div id="empFixedToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
-          <div id="empFixedThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
-        </div>
-      </div>
-      <div id="empFixedFields" style="display:none;gap:12px;flex-wrap:wrap;margin-top:10px">
-        <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedMinutes">Paid minutes per shift</span><input type="number" id="empFixedMinutes" min="5" max="720" step="5" value="60" style="width:120px"></label>
-        <label style="font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px"><span data-i18n="emp.fixedFrom">Starting</span><input type="date" id="empFixedFrom" style="width:160px"></label>
-      </div>
-      <div id="empFixedLock" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px"><svg class="ic" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg><span data-i18n="emp.fixedLock">Fixed paid time is part of the Growth plan and above.</span>
-        <a href="#" style="color:var(--accent);font-weight:600" onclick="event.preventDefault();closeModal('addEmpModal');showUpgradePlans()" data-i18n="modal.upgradeLink">Upgrade now</a></div>
-      <div id="empFixedMgr" style="display:none;font-size:11.5px;color:var(--text3);margin-top:8px" data-i18n="emp.fixedMgr">Only the account owner or an admin can change this.</div>
-    </div>
-    <input type="hidden" id="editEmpUid">
     <div class="modal-footer">
-      <button class="btn-secondary" onclick="closeModal('addEmpModal')" data-i18n="modal.cancel">Cancel</button>
-      <button class="btn-secondary" id="promoteToManagerBtn" onclick="handlePromoteButtonClick()" style="display:none;border-color:rgba(124,92,191,.4);color:#a78bfa"><svg class="ic" style="margin-right:5px"><use href="#i-upload"/></svg><span data-i18n="emp.promoteBtn">Promote</span></button>
-      <button class="btn-secondary" id="manageAvailBtn" onclick="openAdminAvailModal()" style="display:none"><svg class="ic" style="margin-right:5px"><use href="#i-x"/></svg><span data-i18n="sched.manageAvailBtn">Availability</span></button>
-      <button class="btn-primary" style="width:auto;padding:9px 18px" onclick="withBusy(this,saveEmployee)" data-i18n="modal.save">Save</button>
+      <!-- The two quiet buttons: left of this bar on a computer, at the end of the form on a phone (_empWinPlace). -->
+      <div class="ew-more" id="empMoreBtns" style="display:none">
+        <button type="button" class="ew-quiet" id="manageAvailBtn" onclick="openAdminAvailModal()" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span data-i18n="sched.manageAvailBtn">Availability</span></button>
+        <button type="button" class="ew-quiet" id="promoteToManagerBtn" onclick="handlePromoteButtonClick()" style="display:none"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span data-i18n="emp.promoteBtn">Promote to manager</span></button>
+      </div>
+      <button type="button" class="btn-secondary" onclick="closeModal('addEmpModal')" data-i18n="modal.cancel">Cancel</button>
+      <button type="button" class="btn-primary" onclick="withBusy(this,saveEmployee)" data-i18n="modal.save">Save</button>
     </div>
   </div>
 </div>
@@ -7199,6 +7321,7 @@ function previewUpload(inputId, previewId, areaId, isRound=false) {
     if(logoHint && inputId==='logoFileInput') logoHint.style.display = 'none';
     const empHint = document.getElementById('empPhotoHint');
     if(empHint && inputId==='empPhotoInput') empHint.style.display = 'none';
+    if(inputId==='empPhotoInput') _empPhotoRefresh();
   };
   reader.readAsDataURL(file);
 }
@@ -7293,6 +7416,7 @@ function resetPhotoUpload(existingUrl) {
   const hint = document.getElementById('empPhotoHint');
   if(existingUrl){ img.src=existingUrl; img.style.display='block'; if(hint)hint.style.display='none'; }
   else { img.style.display='none'; if(hint)hint.style.display=''; }
+  _empPhotoRefresh();
 }
 
 // ═══════════════════════════════════════════════════
@@ -16214,16 +16338,61 @@ function setEmailToggle(on){
   const wasOff = sec.style.display==='none';
   sec.style.display=on?'':'none';
   if(on && wasOff){ sec.style.animation='none'; void sec.offsetWidth; sec.style.animation='fadeSlideDown .28s ease'; }
-  document.getElementById('emailReportToggle').style.background=on?'var(--accent)':'var(--border)';
+  document.getElementById('emailReportToggle').style.background=on?'var(--primary)':'var(--border)';
   document.getElementById('emailReportThumb').style.left=on?'20px':'2px';
-  const row=document.getElementById('emailReportToggleRow');
-  if(row){
-    row.style.borderColor = on ? 'var(--border)' : 'var(--amber)';
-    row.style.borderWidth = on ? '1.5px' : '2px';
-    row.style.background  = on ? 'var(--surface2)' : 'rgba(245,158,11,.08)';
-  }
-  const hint=document.getElementById('emailReportOffHint');
-  if(hint) hint.style.display = on ? 'none' : 'flex';
+  _empSwAria('emailReportToggleRow',on);
+}
+// ── The employee window's frame ─────────────────────────────────────────────────────────────────
+// The switch rows are divs: aria-checked says their state, Space or Enter does what a click does.
+function _empSwAria(id,on){ const el=document.getElementById(id); if(el) el.setAttribute('aria-checked',on?'true':'false'); }
+function empSwKey(e){
+  if(e.target!==e.currentTarget||(e.key!==' '&&e.key!=='Enter')) return;
+  e.preventDefault(); e.currentTarget.click();
+}
+// The eye in the PIN field shows or hides what is typed there. Nothing is read or sent.
+function setEmpPinEye(show){
+  const i=document.getElementById('empPin'), b=document.getElementById('empPinEye'); if(!i||!b) return;
+  i.type=show?'text':'password';
+  b.classList.toggle('on',!!show);
+  b.setAttribute('aria-pressed',show?'true':'false');
+  b.title=show?t('emp.hidePin'):t('emp.showPin');
+  clearTimeout(setEmpPinEye.timer);
+  if(show) setEmpPinEye.timer=setTimeout(()=>setEmpPinEye(false),8000);   // a revealed PIN never stays on screen
+}
+function toggleEmpPinEye(){ setEmpPinEye(document.getElementById('empPin').type==='password'); }
+// The photo circle: the photo when there is one, else the initials of the name being typed (same colours as the
+// list), else the empty outline. Only textContent and fixed class names: the name never becomes markup.
+function _empPhotoRefresh(){
+  const area=document.getElementById('empPhotoArea'), ini=document.getElementById('empPhotoIni'); if(!area||!ini) return;
+  const name=document.getElementById('empName').value.trim();
+  const hasPhoto=document.getElementById('empPhotoPreview').style.display!=='none';
+  const show=!!name&&!hasPhoto;
+  let h=0; for(const ch of name) h=(h*31+ch.codePointAt(0))>>>0;
+  ini.textContent=show?(initialsOf(name)||'?'):'';
+  ini.className='ew-ini'+(show?' emp-ini emp-ini-'+(h%6):'');
+  const hint=document.getElementById('empPhotoHint'); if(hint) hint.style.display=(show||hasPhoto)?'none':'';
+  area.classList.toggle('ew-has',show||hasPhoto);
+  const cap=document.getElementById('empPhotoCap'); if(cap) cap.textContent=hasPhoto?t('emp.changePhoto'):t('emp.addPhoto');
+}
+// "Create a site first" and "employee limit reached" show their message alone; the form comes back on the next open.
+function _empWinBlocked(on){ const m=document.querySelector('#addEmpModal .ew'); if(m) m.classList.toggle('ew-blocked',!!on); }
+// Availability and Promote to manager sit left of the bottom bar on a computer and end the form on a phone,
+// so the bar there holds only Cancel and Save.
+function _empWinPlace(){
+  const m=document.querySelector('#addEmpModal .ew'), more=document.getElementById('empMoreBtns'); if(!m||!more||!window.matchMedia) return;
+  if(!_empWinPlace.mq){ _empWinPlace.mq=window.matchMedia('(max-width:600px)'); if(_empWinPlace.mq.addEventListener) _empWinPlace.mq.addEventListener('change',_empWinPlace); }
+  const home=m.querySelector(_empWinPlace.mq.matches?'.ew-body':'.modal-footer');
+  if(more.parentElement===home) return;
+  if(_empWinPlace.mq.matches) home.appendChild(more); else home.insertBefore(more,home.firstChild);
+}
+// Called once the window is open: title and company, top of the form, PIN hidden again.
+function _empWinOpen(title,co){
+  const m=document.querySelector('#addEmpModal .ew'); if(!m) return;
+  document.getElementById('empModalTitle').textContent=title;
+  document.getElementById('empModalSub').textContent=(co&&co.name)||'';
+  setEmpPinEye(false);
+  _empWinPlace();
+  m.querySelector('.ew-body').scrollTop=0;
 }
 
 // Remote clock-in per employee. The row itself is only ever shown when the company-wide switch
@@ -16247,8 +16416,9 @@ function _refreshEmpRemotePunchRowState(companyId){
   _refreshEmpArrivalRow(companyId);
 }
 function setEmpRemotePunchToggle(on){
-  document.getElementById('empRemotePunchToggle').style.background=on?'var(--accent)':'var(--border)';
+  document.getElementById('empRemotePunchToggle').style.background=on?'var(--primary)':'var(--border)';
   document.getElementById('empRemotePunchThumb').style.left=on?'20px':'2px';
+  _empSwAria('empRemotePunchRow',on);
   _refreshEmpArrivalRow();
 }
 // Arrival reminders for one employee: offered only when the company has them on (Growth and up) and this
@@ -16324,8 +16494,9 @@ function _refreshEmpArrivalRow(companyId){
   row.style.display=_empArrivalAvailable(companyId)?'':'none';
 }
 function setEmpArrivalToggle(on){
-  document.getElementById('empArrivalToggle').style.background=on?'var(--accent)':'var(--border)';
+  document.getElementById('empArrivalToggle').style.background=on?'var(--primary)':'var(--border)';
   document.getElementById('empArrivalThumb').style.left=on?'20px':'2px';
+  _empSwAria('empArrivalRow',on);
 }
 function toggleEmpArrivalOpt(){
   setEmpArrivalToggle(document.getElementById('empArrivalThumb').style.left!=='20px');
@@ -16336,8 +16507,9 @@ let _empFixedStored=null;   // the rule of the employee being edited when the wi
 function _empFixedCanEdit(){ const s=Sess.get(); return !!(s&&s.role!=='manager'); }
 function setEmpFixed(rule){
   const on=!!rule;
-  document.getElementById('empFixedToggle').style.background=on?'var(--accent)':'var(--border)';
+  document.getElementById('empFixedToggle').style.background=on?'var(--primary)':'var(--border)';
   document.getElementById('empFixedThumb').style.left=on?'20px':'2px';
+  _empSwAria('empFixedSwitch',on);
   document.getElementById('empFixedFields').style.display=on?'flex':'none';
   if(on){ document.getElementById('empFixedMinutes').value=String(rule.minutes); document.getElementById('empFixedFrom').value=rule.from; }
 }
@@ -16385,9 +16557,8 @@ function openAddEmpModal(){
   const coSites=C.sites.filter(s=>s.company_id===ctx.co.id);
   if(!coSites.length){
     openModal('addEmpModal');
-    document.getElementById('empModalTitle').textContent=t('admin.addEmployee')||'Add Employee';
-    document.querySelectorAll('#addEmpModal .form-group, #addEmpModal hr, #addEmpModal .pin-row').forEach(el=>el.style.display='none');
-    document.querySelectorAll('#addEmpModal button.btn-primary').forEach(el=>el.style.display='none');
+    _empWinOpen(t('emp.addTitle'),ctx.co);
+    _empWinBlocked(true);
     const msg=t('msg.noSiteFirst')||'You need to create at least one site before adding employees.';
     const btnLabel=t('msg.goToSites')||'→ Go to Sites tab';
     document.getElementById('empModalMsg').innerHTML=`<div class="upgrade-wall" style="border-color:var(--amber)">
@@ -16402,17 +16573,14 @@ function openAddEmpModal(){
   const {ok,current,max,plan}=canAddEmployee(ctx.co);
   if(!ok){
     openModal('addEmpModal');
-    document.getElementById('empModalTitle').textContent=t('admin.addEmployee')||'Add Employee';
-    document.querySelectorAll('#addEmpModal .form-group, #addEmpModal hr, #addEmpModal .pin-row, #addEmpModal [id="emp-email-plan-hint"]').forEach(el=>el.style.display='none');
-    document.querySelectorAll('#addEmpModal button.btn-primary').forEach(el=>el.style.display='none');
+    _empWinOpen(t('emp.addTitle'),ctx.co);
+    _empWinBlocked(true);
     showLimitGate('empModalMsg','employee',current,max,plan);
     return;
   }
 
-  // Show all fields and save button in case they were hidden from a previous limit-reached state
-  document.querySelectorAll('#addEmpModal .form-group').forEach(el=>el.style.display='');
-  document.querySelectorAll('#addEmpModal button.btn-primary').forEach(el=>el.style.display='');
-  document.getElementById('empModalTitle').textContent=(t('emp.addTitle')||'Add Employee')+' — '+ctx.co.name;
+  // The form and Save come back in case a "create a site first" or limit-reached message hid them
+  _empWinBlocked(false);
   ['empName','empDept','empIdCode','empPin','empEmail'].forEach(id=>document.getElementById(id).value='');
   resetPhotoUpload(null);
   document.getElementById('pinPreview').style.display='none';
@@ -16428,6 +16596,7 @@ function openAddEmpModal(){
   if(manageAvailBtnAdd) manageAvailBtnAdd.style.display='none';
   const promoteBtnAdd = document.getElementById('promoteToManagerBtn');
   if(promoteBtnAdd) promoteBtnAdd.style.display='none';
+  document.getElementById('empMoreBtns').style.display='none';
   // Reset the portal invite row. Without this it kept the state — and the click handler — from
   // whichever employee was edited last, so pressing it here invited that person instead.
   showEmpPortalRowForNew();
@@ -16440,7 +16609,7 @@ function openAddEmpModal(){
   if(document.getElementById('emailReportSection')) document.getElementById('emailReportSection').style.display = 'none';
   if(!isPaid && document.getElementById('emailReportToggleRow')) {
     let hint = document.getElementById('emp-email-plan-hint');
-    if(!hint){ hint=document.createElement('p'); hint.id='emp-email-plan-hint'; hint.style.cssText='font-size:11px;color:var(--text3);margin-top:6px'; hint.textContent=t('emp.paidPlansHint')||'Automated email reports available on paid plans.'; document.getElementById('emailReportToggleRow').insertAdjacentElement('afterend',hint); }
+    if(!hint){ hint=document.createElement('p'); hint.id='emp-email-plan-hint'; hint.className='ew-note'; hint.textContent=t('emp.paidPlansHint')||'Automated email reports available on paid plans.'; document.getElementById('emailReportToggleRow').insertAdjacentElement('afterend',hint); }
   } else {
     const hint = document.getElementById('emp-email-plan-hint');
     if(hint) hint.remove();
@@ -16448,6 +16617,7 @@ function openAddEmpModal(){
   populateSiteDropdown('empSiteSelect',ctx.co.id,null);
   setEmpSites(null);
   openModal('addEmpModal');
+  _empWinOpen(t('emp.addTitle'),ctx.co);
 }
 
 async function getEmployeeRoleState(e){
@@ -16477,7 +16647,6 @@ async function refreshRoleButton(empId){
   const promoteBtn = document.getElementById('promoteToManagerBtn');
   if(!promoteBtn || promoteBtn.style.display==='none') return;
   promoteBtn.disabled = true;
-  promoteBtn.style.borderColor='rgba(124,92,191,.4)'; promoteBtn.style.color='#a78bfa';
   const rs = await getEmployeeRoleState(e);
   promoteBtn.disabled = false;
   promoteBtn.dataset.roleState = rs.state;
@@ -16487,13 +16656,10 @@ async function refreshRoleButton(empId){
   const labelSpan = promoteBtn.querySelector('span');
   if(rs.state==='active_manager'){
     if(labelSpan) labelSpan.textContent = (_appLang==='fr'?'Rétrograder':'Demote');
-    promoteBtn.style.borderColor='rgba(245,158,11,.5)'; promoteBtn.style.color='#f59e0b';
   } else if(rs.state==='pending_invite'){
-    if(labelSpan) labelSpan.textContent = (_appLang==='fr'?"Annuler l'invitation":'Cancel Invitation');
-    promoteBtn.style.borderColor='rgba(239,68,68,.4)'; promoteBtn.style.color='#ef4444';
+    if(labelSpan) labelSpan.textContent = (_appLang==='fr'?"Annuler l'invitation":'Cancel invitation');
   } else {
-    if(labelSpan) labelSpan.textContent = (_appLang==='fr'?'Promouvoir':'Promote');
-    promoteBtn.style.borderColor='rgba(124,92,191,.4)'; promoteBtn.style.color='#a78bfa';
+    if(labelSpan) labelSpan.textContent = t('emp.promoteBtn');
   }
 }
 
@@ -16535,7 +16701,7 @@ async function handlePromoteButtonClick(){
 function editEmployee(id){
   const e=C.employees.find(e=>e.id===id);if(!e)return;
   const ctx=Ctx.get();
-  document.getElementById('empModalTitle').textContent=t('emp.editTitle')||'Edit Employee';
+  _empWinBlocked(false);
   document.getElementById('empName').value=e.name;
   document.getElementById('empDept').value=e.dept||'';
   document.getElementById('empIdCode').value=e.emp_code||'';
@@ -16555,6 +16721,7 @@ function editEmployee(id){
   // Show manage availability button only in edit mode
   const manageAvailBtn = document.getElementById('manageAvailBtn');
   if(manageAvailBtn) manageAvailBtn.style.display = '';
+  document.getElementById('empMoreBtns').style.display='';
   // Promote to Manager button — visible to primary admin and co-admins only
   const promoteBtn = document.getElementById('promoteToManagerBtn');
   if(promoteBtn){
@@ -16566,6 +16733,7 @@ function editEmployee(id){
   // Load portal invite status if employee has email
   loadEmpPortalStatus(e);
   openModal('addEmpModal');
+  _empWinOpen(t('emp.editTitle'),C.companies.find(c=>c.id===e.company_id)||ctx?.co);
 }
 
 // ═══════════════════════════════════════════════════
@@ -16584,9 +16752,7 @@ function resetEmpPortalRow(){
   if(btn){
     btn.onclick=null;
     btn.disabled=false;
-    btn.style.background='rgba(124,92,191,.2)';
-    btn.style.borderColor='rgba(124,92,191,.4)';
-    btn.style.color='#a78bfa';
+    btn.classList.remove('ew-danger');
   }
   if(row) row.style.display='none';
 }
@@ -16654,9 +16820,7 @@ async function loadEmpPortalStatus(emp) {
     } else {
       statusEl.textContent = (t('emp.portalActive')||'Active') + (portal.last_login ? ` · ${t('emp.lastLogin')||'Last login'}: ${new Date(portal.last_login).toLocaleDateString()}` : '');
       inviteBtn.textContent = t('emp.portalRevoke')||'Revoke Access';
-      inviteBtn.style.background = 'rgba(239,68,68,.1)';
-      inviteBtn.style.borderColor = 'rgba(239,68,68,.3)';
-      inviteBtn.style.color = 'var(--red)';
+      inviteBtn.classList.add('ew-danger');
       inviteBtn.disabled = false;
       inviteBtn.onclick = () => revokeEmpPortalAccess(emp.id);
       loadEmpCalFeed(emp);
@@ -16731,7 +16895,7 @@ async function sendEmpPortalInvite(empId, email, empName) {
     await portalInviteCore(empId, email, langSel ? langSel.value : undefined);
     renderEmployees();
 
-    if(msgEl) msgEl.innerHTML=`<div style="font-size:11px;color:var(--green);margin-top:4px">✓ ${t('emp.inviteSentOk')||'Invitation sent to'} ${email}</div>`;
+    if(msgEl) msgEl.innerHTML=`<div style="font-size:11px;color:var(--green);margin-top:4px">✓ ${t('emp.inviteSentOk')||'Invitation sent to'} ${esc(email)}</div>`;
     // Reload status
     const emp = C.employees.find(e=>e.id===empId);
     if(emp) setTimeout(()=>loadEmpPortalStatus(emp),600);
@@ -16794,7 +16958,7 @@ async function saveEmployee(opts){
   const empSitesForm=_empSitesForm();
   // Remote Clock-In on with every site unticked would look allowed and be refused everywhere.
   if(empSitesForm&&empSitesForm.sites.length&&remote_punch_enabled&&!empSitesForm.main_phone_ok&&!empSitesForm.sites.some(x=>x.phone_ok)){
-    showMsg('empModalMsg',t('emp.phoneNowhere')||'Tick at least one site for phone clock-in, or turn off Remote Clock-In.','error');return null;
+    showMsg('empModalMsg',t('emp.phoneNowhere')||'Tick at least one site for phone clock-in, or turn off Remote clock-in.','error');return null;
   }
   // Fixed paid time: sent only when an owner or co-admin changed it, so a manager's save and an ordinary save on a
   // downgraded account never carry it (the server refuses it from both).
@@ -16856,7 +17020,7 @@ async function saveEmployee(opts){
     }
     closeModal('addEmpModal');
     return savedRow;
-  }catch(e){showMsg('empModalMsg',e.message,'error');return null;}
+  }catch(e){showMsg('empModalMsg',esc(e.message),'error');return null;}
 }
 
 async function toggleEmp(id){
@@ -20273,12 +20437,14 @@ function uiAlert(message, opts){
 }
 
 function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');if(id==='addEmpModal')setEmpPinEye(false);}
 document.querySelectorAll('.modal-overlay').forEach(el=>{
   if(el.hasAttribute('data-no-dismiss'))return;
-  el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('open');});
+  el.addEventListener('click',e=>{if(e.target===el){el.classList.remove('open');if(el.id==='addEmpModal')setEmpPinEye(false);}});
 });
-function showMsg(id,msg,type){const el=document.getElementById(id);if(el)el.innerHTML=`<div class="msg ${type}">${msg}</div>`;}
+function showMsg(id,msg,type){const el=document.getElementById(id);if(!el)return;el.innerHTML=`<div class="msg ${type}">${msg}</div>`;
+  const sc=el.closest('.ew-body');if(sc)sc.scrollTop=0;   // the employee window scrolls: a message at its top must come into sight
+}
 
 let _toastTimer=null;
 function showToast(msg, type=''){
@@ -23773,17 +23939,18 @@ en:{
 'geo.locating':'Getting your location...',
 'geo.locationError':'Could not get location. Please search for an address.',
 'emp.photo':'Photo','emp.fullName':'Full Name','emp.fullNamePlaceholder':'John Smith',
-'emp.department':'Department','emp.departmentPlaceholder':'Engineering...',
+'emp.department':'Department','emp.departmentPlaceholder':'Kitchen, Delivery…',
 'emp.employeeId':'Employee ID','emp.site':'Site',
-'emp.alsoWorks':'Also works at','emp.alsoLock':'Your plan does not include working at more than one site.','emp.alsoPreview':'Working at more than one site is included until {date} with your new account.','emp.alsoFromGrowth':'It is part of the Growth plan and above.','emp.alsoFromStarter':'For your account, it is included from the Starter plan.','emp.alsoWorksHint':'The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.','emp.alsoShort':'also at','emp.mainSite':'main site','emp.phoneSites':'Phone clock-in allowed at','emp.phoneSitesHint':'At a site that is not ticked, this employee clocks in on the tablet only.','emp.phoneNowhere':'Tick at least one site for phone clock-in, or turn off Remote Clock-In.','emp.sitesNotSaved':'The employee is saved, but not the sites they also work at:','reports.sharedHint':'People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift, and filter by site.','msg.deleteSiteShared':'{n} employee(s) who also work at another site are kept there; only their punches at this site are deleted.',
+'emp.alsoWorks':'Also works at','emp.alsoLock':'Your plan does not include working at more than one site.','emp.alsoPreview':'Working at more than one site is included until {date} with your new account.','emp.alsoFromGrowth':'It is part of the Growth plan and above.','emp.alsoFromStarter':'For your account, it is included from the Starter plan.','emp.alsoWorksHint':'The tablet of each ticked site lists this employee too. It stays one employee: hours from every site are added together under the site above.','emp.alsoShort':'also at','emp.mainSite':'main site','emp.phoneSites':'Phone clock-in allowed at','emp.phoneSitesHint':'At a site that is not ticked, this employee clocks in on the tablet only.','emp.phoneNowhere':'Tick at least one site for phone clock-in, or turn off Remote clock-in.','emp.sitesNotSaved':'The employee is saved, but not the sites they also work at:','reports.sharedHint':'People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift, and filter by site.','msg.deleteSiteShared':'{n} employee(s) who also work at another site are kept there; only their punches at this site are deleted.',
 'emp.pin':'4-Digit PIN','emp.pinRequired':'(required)','emp.random':'Random',
+'emp.nameLabel':'Full name','emp.namePh':'First and last name','emp.pinLabel':'4-digit PIN','emp.showPin':'Show PIN','emp.hidePin':'Hide PIN',
+'emp.addPhoto':'Add photo','emp.changePhoto':'Change photo','emp.secContact':'Email and phone clock-in','emp.secPay':'Pay',
 'emp.pinHint':'Exactly 4 digits. Share only with the employee.',
-'emp.emailToggleTitle':'Enable email (for automated reports)',
-'emp.emailToggleDesc':'Automatically email this employee their punch summary at end of each pay period',
-'emp.emailToggleOffHint':'Toggle ON to add employee email for automated timesheet reports',
-'emp.emailLabel':'Employee Email Address','emp.emailPlaceholder':'employee@email.com',
+'emp.emailToggleTitle':'Email their hours each pay period',
+'emp.emailToggleDesc':'A summary of their punches at the end of each pay period. An email address is also needed for phone clock-in.',
+'emp.emailLabel':'Email address','emp.emailPlaceholder':'employee@email.com',
 'emp.emailHint':'Report will be sent automatically at the end of each pay period.',
-'emp.addTitle':'Add Employee','emp.editTitle':'Edit Employee',
+'emp.addTitle':'Add employee','emp.editTitle':'Edit employee',
 'emp.paidPlansHint':'Automated email reports available on paid plans.',
 'admin.addEmployee':'+ Add employee','admin.tabs.employees':'Employees',
 'admin.tabs.sites':'Sites','admin.tabs.admins':'Admins',
@@ -23811,11 +23978,11 @@ en:{
 'ph.confirm':'These {n} employee(s) will be able to clock in and out from anywhere, on any device they have, and each punch will carry its time and location. They will receive an email invitation. Continue?',
 'ph.lockNote':'Phone clock-in is part of the Starter plan and above.','ph.bulk':'Invite to phone clock-in',
 'admin.col.actions':'Actions','admin.active':'Active','admin.inactive':'Inactive','admin.allStatuses':'All',
-'admin.deactivate':'Deactivate','admin.activate':'Activate','emp.noSiteAssigned':'No Site Assigned','admin.sendReport':'Send Report',
+'admin.deactivate':'Deactivate','admin.activate':'Activate','emp.noSiteAssigned':'No site assigned','admin.sendReport':'Send Report',
 'site.noManagers':'No managers assigned','site.editManagers':'Edit Managers',
 'site.managersFor':'Managers for','site.noManagersYet':'No managers yet. Invite a team member as Manager first.',
 'site.managersUpdated':'Manager assignments updated',
-'emp.promoteBtn':'Promote','emp.promoteTitle':'Promote to Manager',
+'emp.promoteBtn':'Promote to manager','emp.promoteTitle':'Promote to Manager',
 'emp.promoteNote':'This does not remove them as an employee — they keep all punch records and time tracking.',
 'emp.promoteEmail':'Email Address','emp.promoteSiteHint':'(select at least one)','emp.promoteSendInvite':'Send Invitation',
 'emp.promoteDescPrefix':'Promote','emp.promoteDescSuffix':'to Manager? They will receive an email invitation to create their account password. Once accepted, they can manage assigned sites.',
@@ -24200,7 +24367,7 @@ en:{
 'help.schedTitle':'Build a schedule','help.labelsTitle':"Work labels: schedule people for specific tasks, jobs or projects",'help.labelsDesc':"<strong>Work labels</strong> let you say <em>what</em> a shift is for: snow removal, a client job, a project, a task your business tracks. They are part of Scheduling (included in Growth and Business, an add-on on Starter), and the names are entirely yours.<br><br><strong>Set up</strong><ol><li>Open <strong>Schedule</strong> and click <strong>Create labels</strong> (or <strong>Manage labels</strong> once you have some) above the grid.</li><li>Type a name (for example <em>Snow removal</em>), pick a colour and click <strong>Add label</strong>. Repeat for each kind of work.</li></ol><strong>Use it</strong><ol><li>Click <em>+</em> in a cell, or click an existing shift, and choose the <strong>Label</strong>.</li><li>A day with two kinds of work? Add a second shift for the same person and day with a different label (8:00 to 12:00 Snow removal, 13:00 to 17:00 Transport).</li><li>Use <strong>Also apply this shift to</strong> (other days) and <strong>Also assign this shift to</strong> (other employees) to give the same labelled shift to several days and people in one save.</li><li>Click a label above the grid to see only those shifts. The Hours column then shows the scheduled hours for that label alone. Click <strong>All</strong> to come back.</li></ol><strong>At clock-in (optional)</strong><ol><li>Open <strong>Sites</strong>, edit your company and set <strong>Work labels at clock-in</strong> to <em>Ask, but allow skipping</em> or <em>Required</em>. It is <em>Off</em> by default.</li><li>From then on, after entering their PIN to clock IN, employees pick what they are working on. If they have a shift today with a label, that label is highlighted as <em>Scheduled</em>.</li><li>Changing tasks mid-shift? They select their name and tap <strong>Switch task</strong>, enter their PIN and pick the new task. Their hours carry on without a gap and the Activity page shows a <em>Switch</em> tag.</li><li>Coming back from a break returns them to the same task automatically.</li><li>On the <strong>Activity</strong> page each IN shows its label, and you can filter by label. Editing a punch or adding a missed one lets you set the label too.</li></ol><strong>In Reports</strong><ul><li>Once punches carry labels, <strong>Reports</strong> gets a <strong>Label</strong> filter, a Label column, and an <strong>Hours by label</strong> table showing the hours each label received and who worked them. Export to PDF, Excel or CSV includes both.</li><li>Hours are counted from the IN punch that started the work. Filtering by a label never changes which hours count as overtime: overtime is still worked out from everything the person worked that week.</li><li>Time worked before you turned labels on shows as <em>No label</em>.</li></ul><strong>Good to know</strong><ul><li>The clock-in picker only appears on a kiosk when the setting above is on, and only shows your active labels.</li><li>Employees see the label on their shifts in the Employee Portal and in the schedule email.</li><li><strong>Archive</strong> a label you no longer use: it leaves the picker but stays on past shifts. <strong>Delete</strong> removes it; shifts that used it keep their hours but lose the label.</li><li>A label is not the same as an employee's <em>Department</em>. A department says who someone is (one per person). A label says what a particular shift is for, so one person can do different work on different days or hours.</li><li>Owners and admins create and edit labels. Site managers can use them when scheduling.</li></ul>",
 'help.schedDesc':"<strong>Schedule</strong> shows one week at a time, employees down the side and days across the top. Click a <em>+</em> in any cell to add a shift, or click a shift to edit it. The grid flags conflicts for you — it marks days an employee is unavailable, and shows approved time off before you assign anything. You record unavailable days in the employee's profile (<strong>Availability</strong>). To let employees mark their own, turn on <strong>Employees can set their availability</strong> in <strong>Settings → Managers and alerts</strong>; it is off by default, and they request time off instead. Most weeks repeat: use <strong>↺ Copy last week</strong> next to a single employee's row to copy just their shifts forward, or the toolbar's <strong>Copy last week (all)</strong> to copy the whole roster's shifts into the current week in one click — a shift is left out only where the employee already has one at an overlapping time, so split days copy in full. When adding a shift you can also give it to other days and other employees in the same save (<strong>Also apply this shift to</strong> and <strong>Also assign this shift to</strong>); anyone who already has a shift at an overlapping time, or is off that day, is skipped. <strong>Clear week</strong> on an employee's row removes all of their shifts for the week on screen, after a confirmation. If you have site managers, they only see and schedule the staff at their own sites; to let them plan staff from every site, turn on <strong>Managers can schedule staff from all sites</strong> in the company's settings. To say what each shift is for (a task, job or project), see <strong>Work labels</strong>. Scheduling is included in Growth and Business, and is a $14.95/mo add-on on Starter.",
 'help.portalTitle':'Give an employee access to their own hours',
-'help.portalDesc':'The employee portal lets staff check their own punches, hours and schedule, and request time off — without an admin doing it for them. Open <strong>Admin → Employees</strong>, edit the employee, turn on email and enter their address, then use <em>Send Invitation</em>. They set their own password from the emailed link. You can resend or revoke access from the same place at any time. <strong>Shifts in their own calendar</strong> (with Scheduling): in the portal, under <em>My Schedule</em>, the employee chooses <em>Add my shifts to my calendar</em> and adds the link once to Google Calendar, Apple Calendar or Outlook; their own shifts then show there, with the work label, the site and the note. The link is private to that employee. Calendar apps refresh on their own timetable (Google about once or twice a day), so a same-day change can show late. In the employee\'s profile you see <em>Calendar link: on</em> and when a calendar last read it, and you can <em>Cancel link</em>; revoking portal access cancels it too.',
+'help.portalDesc':'The employee portal lets staff check their own punches, hours and schedule, and request time off — without an admin doing it for them. Open <strong>Admin → Employees</strong>, edit the employee, turn on <em>Email their hours each pay period</em>, enter their address, then use <em>Send invitation</em>. They set their own password from the emailed link. You can resend or revoke access from the same place at any time. <strong>Shifts in their own calendar</strong> (with Scheduling): in the portal, under <em>My Schedule</em>, the employee chooses <em>Add my shifts to my calendar</em> and adds the link once to Google Calendar, Apple Calendar or Outlook; their own shifts then show there, with the work label, the site and the note. The link is private to that employee. Calendar apps refresh on their own timetable (Google about once or twice a day), so a same-day change can show late. In the employee\'s profile you see <em>Calendar link: on</em> and when a calendar last read it, and you can <em>Cancel link</em>; revoking portal access cancels it too.',
 'help.billTitle':'Plans, billing and adding seats',
 'help.billDesc':'Your plan sets how many employees, sites and admins you can have. Open the menu under your name and choose <strong>Manage Billing</strong> to change plan, update your card or download invoices. If you only need a little more room, extra employee or admin seats can be added to your current plan rather than upgrading it outright.',
 'help.lunchTitle':'Track Lunch Breaks',
@@ -24210,7 +24377,7 @@ en:{
 'help.visitorTitle':'Visitor Check-In',
 'help.visitorDesc':'Available on the <strong>Growth plan and above</strong>. In <strong>Settings → Clocking → Visitor Check-In</strong>, turn on <strong>Enable Visitor Check-In</strong> — every clock-in screen then gets a <strong>Visitor Check In</strong> button, no PIN or employee record required. A visitor taps it, enters their full name, company, phone and email, and checks in. To leave, they tap the same button and pick their name off the <strong>Currently in the building</strong> list — no need to fill out the form again. Useful for front-desk sign-in and knowing exactly who\'s on-site alongside your staff.',
 'help.remoteTitle':'Remote Clock-In',
-'help.remoteDesc':'<strong>The quick way:</strong> open <strong>Settings</strong> (left menu, or your profile menu), go to the <strong>Clocking</strong> tab, find <strong>Remote Access</strong> and press <em>Set up phone clock-in</em> (once phone clock-in is on, it also appears as <strong>Phone clock-in</strong> under Team in the left menu; until then it stays out of sight). Tick the people who may clock in from their phone, add any email that is missing, choose where they can clock in, then press <em>Send N invitation(s)</em> (N is how many you ticked). That one window turns on remote clock-in for your company, invites each person and grants it. The <em>Phone</em> column on the Employees list then shows where each person stands: <em>Needs an email</em>, <em>Not invited</em>, <em>Invited</em>, <em>Portal only</em> or <em>Can clock in</em>, with the next step as a button. The explanation below is what the window does for you, for anyone who prefers to go one step at a time. Available on <strong>every paid plan</strong> (Starter and above). It\'s a two-step grant, on purpose: nobody gets remote access just because they have a portal login. Step 1 — in <strong>Settings → Clocking → Remote Access</strong>, turn on <strong>Allow Remote Clock-In</strong>; this only makes the feature available for your account, it doesn\'t turn it on for anyone yet. Step 2 — in <strong>Employees</strong>, open an employee and turn on their <strong>Remote Clock-In</strong> toggle (you\'ll see a confirmation explaining what it grants), or select several employees — e.g. filter to one site first — and use the bulk <strong>Enable Remote Clock-In</strong> button. Once granted, that employee sees a Clock In/Out bar at the top of their Employee Portal and can punch from their own phone or computer; punches are logged the same way a kiosk punch is, and show a mobile badge in the Activity log so you can tell them apart. Every phone punch records the GPS location (and the distance from the employee\'s site, if it has a location) and shows as a map pin in Activity. Remote punches count against the employee\'s assigned site and are only blocked outside the boundary when that site is set to Strict mode; Lenient mode just records the distance. For crews that move between job sites, open the site, choose <strong>Strict</strong> and leave the address empty: location is then required on every phone punch, from anywhere. A punch with location refused or switched off is blocked, and every punch shows where it was made. Employees must allow location access on their phone.',
+'help.remoteDesc':'<strong>The quick way:</strong> open <strong>Settings</strong> (left menu, or your profile menu), go to the <strong>Clocking</strong> tab, find <strong>Remote Access</strong> and press <em>Set up phone clock-in</em> (once phone clock-in is on, it also appears as <strong>Phone clock-in</strong> under Team in the left menu; until then it stays out of sight). Tick the people who may clock in from their phone, add any email that is missing, choose where they can clock in, then press <em>Send N invitation(s)</em> (N is how many you ticked). That one window turns on remote clock-in for your company, invites each person and grants it. The <em>Phone</em> column on the Employees list then shows where each person stands: <em>Needs an email</em>, <em>Not invited</em>, <em>Invited</em>, <em>Portal only</em> or <em>Can clock in</em>, with the next step as a button. The explanation below is what the window does for you, for anyone who prefers to go one step at a time. Available on <strong>every paid plan</strong> (Starter and above). It\'s a two-step grant, on purpose: nobody gets remote access just because they have a portal login. Step 1 — in <strong>Settings → Clocking → Remote Access</strong>, turn on <strong>Allow Remote Clock-In</strong>; this only makes the feature available for your account, it doesn\'t turn it on for anyone yet. Step 2 — in <strong>Employees</strong>, open an employee and turn on their <strong>Remote clock-in</strong> switch (you\'ll see a confirmation explaining what it grants), or select several employees — e.g. filter to one site first — and use the bulk <strong>Enable Remote Clock-In</strong> button. Once granted, that employee sees a Clock In/Out bar at the top of their Employee Portal and can punch from their own phone or computer; punches are logged the same way a kiosk punch is, and show a mobile badge in the Activity log so you can tell them apart. Every phone punch records the GPS location (and the distance from the employee\'s site, if it has a location) and shows as a map pin in Activity. Remote punches count against the employee\'s assigned site and are only blocked outside the boundary when that site is set to Strict mode; Lenient mode just records the distance. For crews that move between job sites, open the site, choose <strong>Strict</strong> and leave the address empty: location is then required on every phone punch, from anywhere. A punch with location refused or switched off is blocked, and every punch shows where it was made. Employees must allow location access on their phone.',
 'help.s1title':'Set Up Your Account',
 'help.s1desc':'During registration, enter your company name, address, industry, and payroll settings. Verify your email, then add your first site to get started.',
 'help.s2title':'Create a Site',
@@ -24307,7 +24474,7 @@ en:{
 'faq.q23':'Do I have to delete employees who have left to stay within my plan limit?',
 'faq.a23':'No. Your plan limit counts <strong>active employees only</strong>, so the simple answer is to <strong>deactivate</strong> anyone who has left — the seat frees up immediately and you keep everything. Go to <strong>Admin → Employees</strong> and click the three dots on their row, then choose <strong>Deactivate</strong>, or choose <strong>Delete</strong> and then <strong>"No longer works here"</strong>; their status becomes "Inactive". You can reactivate them any time if they come back, which is handy for seasonal or on-call staff.<br><br><strong>Avoid the Delete button for departed staff.</strong> Deleting removes the employee <em>and every punch they ever made</em>, permanently. Since employers generally have to keep payroll and hours records for several years, deactivating is almost always the right choice. If you do need a report covering someone who has left, tick <strong>"Include inactive employees"</strong> on the Reports page.',
 'faq.q24':'Can employees check their own schedule, hours and time off without contacting me?',
-'faq.a24':'Yes — every employee gets their own self-service portal, included on every paid plan (Starter and above; free accounts have it during their 14-day preview). From <strong>Admin → Employees</strong>, turn on email for an employee and click <strong>Send Invitation</strong>; they set their own password from the link and can then log in from any phone, tablet or computer. From there they can check their upcoming schedule (if the account has Scheduling), review their hours for the current pay period, request time off, report a clock-in or clock-out they forgot, set their availability (if you turn that on), and change their own password — all without calling or texting you. You can resend the invitation or revoke access at any time from the same screen.',
+'faq.a24':'Yes — every employee gets their own self-service portal, included on every paid plan (Starter and above; free accounts have it during their 14-day preview). From <strong>Admin → Employees</strong>, open an employee, turn on <strong>Email their hours each pay period</strong>, enter their address and click <strong>Send invitation</strong>; they set their own password from the link and can then log in from any phone, tablet or computer. From there they can check their upcoming schedule (if the account has Scheduling), review their hours for the current pay period, request time off, report a clock-in or clock-out they forgot, set their availability (if you turn that on), and change their own password — all without calling or texting you. You can resend the invitation or revoke access at any time from the same screen.',
 'faq.q25':'Can I track lunch breaks separately from clocking out?',
 'faq.a25':'Yes, on the <strong>Growth plan and above</strong>. Turn on <strong>Track Lunch Breaks</strong> in Settings → Clocking → Lunch Breaks, and a dedicated Break button appears on the clock-in screen, separate from IN/OUT. Break time is already excluded from worked hours either way — with tracking on, it also shows up as its own line in reports and a BREAK badge in the Activity log, instead of you having to infer it from a gap. You can also set <strong>Paid Break Minutes</strong> to pay part of a break automatically — say 30 of a 60-minute lunch — while the rest stays unpaid with no extra work.',
 'faq.q26':'Can visitors sign in and out, not just employees?',
@@ -24457,8 +24624,8 @@ en:{
 'sched.shiftOverAvail':'Shift overlaps unavailability',
 'sched.overlapWarning':'Overlap',
 'sched.unavailableHint':'Employee unavailable — add shift anyway?',
-'emp.portalInviteTitle':'Employee Portal Access',
-'emp.remotePunchTitle':'Remote Clock-In','emp.remotePunchDesc':'Lets this employee clock in/out from their own phone or computer in the Employee Portal, instead of only the physical kiosk',
+'emp.portalInviteTitle':'Employee portal access',
+'emp.remotePunchTitle':'Remote clock-in','emp.remotePunchDesc':'Lets this employee clock in/out from their own phone or computer in the Employee Portal, instead of only the physical kiosk',
 'emp.fixedTitle':'Fixed paid time per shift','emp.fixedDesc':'Each completed shift counts as this much paid time, whatever its real length (for example 1:00 per delivery run). Real clock-in and clock-out times are kept.','emp.fixedMinutes':'Paid minutes per shift','emp.fixedFrom':'Starting','emp.fixedLock':'Fixed paid time is part of the Growth plan and above.','emp.fixedMgr':'Only the account owner or an admin can change this.','emp.fixedBadMinutes':'Paid minutes must be a whole number from 5 to 720.','emp.fixedBadDate':'Choose the date the fixed paid time starts.','emp.fixedRecalc':'Hours of this employee\'s shifts since {date} will be recalculated, including periods already reported. Continue?',
 'reports.fixedBadge':'Fixed {h}','reports.fixedReal':'Real time {h}','reports.fixedCount':'{n} fixed shifts','reports.onRun':'On a run','activity.fixedPaid':'Fixed · real {r}','activity.fixedLater':'Counts {p} once clocked out',
 'emp.arrivalTitle':'Arrival and departure reminders','emp.arrivalDesc':'The phone app asks this employee to clock in when they arrive at a site and to clock out when they leave. They also have to agree on their phone.',
@@ -24466,16 +24633,16 @@ en:{
 'emp.remotePunchConfirm':'This employee will get access to the clock in/out page from their own account, and will be able to clock in and out from anywhere, on any device they have. If this is intended, press Confirm — otherwise cancel, and this employee will keep clocking in only at the physical kiosk at their site.',
 'emp.portalLoading':'Checking...',
 'emp.portalNotInvited':'No portal access yet',
-'emp.portalSendInvite':'Send Invitation',
+'emp.portalSendInvite':'Send invitation',
 'emp.portalSaveAndInvite':'Save & send invitation',
 'emp.portalNewHint':'Enter an email above, then this will save the employee and send the invitation.',
 'emp.portalNeedEmail':'Enter a valid email address above first.',
 'emp.portalSaveFirst':'Save the employee first, then send the invitation.',
-'emp.portalResend':'Resend Invitation',
+'emp.portalResend':'Resend invitation',
 'emp.portalInviteSent':'Invitation sent — awaiting activation',
 'emp.portalActive':'✓ Active',
 'emp.lastLogin':'Last login',
-'emp.portalRevoke':'Revoke Access',
+'emp.portalRevoke':'Revoke access',
 'emp.portalRevokeConfirm':'Revoke this employee\'s portal access? They will no longer be able to log in.',
 'emp.portalRevoked':'Portal access revoked.',
 'emp.calFeedOn':'Calendar link: on',
@@ -25093,15 +25260,16 @@ fr:{
 'geo.locating':'Localisation en cours...',
 'geo.locationError':'Impossible d\'obtenir la position. Veuillez rechercher une adresse.',
 'emp.photo':'Photo','emp.fullName':'Nom complet','emp.fullNamePlaceholder':'Jean Dupont',
-'emp.department':'Département','emp.departmentPlaceholder':'Ingénierie...',
+'emp.department':'Département','emp.departmentPlaceholder':'Cuisine, Livraison…',
 'emp.employeeId':'ID employé','emp.site':'Site',
 'emp.alsoWorks':'Travaille aussi à','emp.alsoLock':'Votre forfait n’inclut pas le travail à plus d’un site.','emp.alsoPreview':'Le travail à plus d’un site est inclus jusqu’au {date} avec votre nouveau compte.','emp.alsoFromGrowth':'Il fait partie du forfait Croissance et des forfaits supérieurs.','emp.alsoFromStarter':'Pour votre compte, il est inclus à partir du forfait Débutant.','emp.alsoWorksHint':'La tablette de chaque site coché affiche aussi cet employé. Il reste un seul employé : ses heures de tous les sites s’additionnent sous le site ci-dessus.','emp.alsoShort':'aussi à','emp.mainSite':'site principal','emp.phoneSites':'Pointage par téléphone permis à','emp.phoneSitesHint':'À un site non coché, cet employé pointe seulement sur la tablette.','emp.phoneNowhere':'Cochez au moins un site pour le pointage par téléphone, ou désactivez le Pointage à distance.','emp.sitesNotSaved':'L’employé est enregistré, mais pas les sites où il travaille aussi :','reports.sharedHint':'Les personnes qui travaillent à plus d’un site sont sous leur site principal, avec leurs heures de tous les sites. Pour un seul site, utilisez Activité, Par quart, et filtrez par site.','msg.deleteSiteShared':'{n} employé(s) qui travaillent aussi à un autre site y sont conservés; seuls leurs pointages à ce site sont supprimés.',
 'emp.pin':'NIP à 4 chiffres','emp.pinRequired':'(requis)','emp.random':'Aléatoire',
+'emp.nameLabel':'Nom complet','emp.namePh':'Prénom et nom','emp.pinLabel':'NIP à 4 chiffres','emp.showPin':'Afficher le NIP','emp.hidePin':'Masquer le NIP',
+'emp.addPhoto':'Ajouter une photo','emp.changePhoto':'Changer la photo','emp.secContact':'Courriel et pointage par téléphone','emp.secPay':'Paie',
 'emp.pinHint':'Exactement 4 chiffres. Partagez uniquement avec l\'employé.',
-'emp.emailToggleTitle':'Activer le courriel (pour les rapports automatisés)',
-'emp.emailToggleDesc':'Envoi automatique du résumé de pointage à la fin de chaque période de paie',
-'emp.emailToggleOffHint':'Activez pour ajouter le courriel de l\'employé et envoyer automatiquement les rapports',
-'emp.emailLabel':'Adresse courriel de l\'employé','emp.emailPlaceholder':'employe@courriel.com',
+'emp.emailToggleTitle':'Envoyer ses heures par courriel à chaque période de paie',
+'emp.emailToggleDesc':'Un résumé de ses pointages à la fin de chaque période de paie. Une adresse courriel est aussi requise pour le pointage par téléphone.',
+'emp.emailLabel':'Adresse courriel','emp.emailPlaceholder':'employe@courriel.com',
 'emp.emailHint':'Le rapport sera envoyé automatiquement à la fin de chaque période de paie.',
 'emp.addTitle':'Ajouter un employé','emp.editTitle':'Modifier l\'employé',
 'emp.paidPlansHint':'Les rapports par courriel sont disponibles sur les plans payants.',
@@ -25135,7 +25303,7 @@ fr:{
 'site.noManagers':'Aucun gestionnaire attribué','site.editManagers':'Modifier les gestionnaires',
 'site.managersFor':'Gestionnaires pour','site.noManagersYet':'Aucun gestionnaire. Invitez un membre de l\'équipe comme gestionnaire d\'abord.',
 'site.managersUpdated':'Affectations des gestionnaires mises à jour',
-'emp.promoteBtn':'Promouvoir','emp.promoteTitle':'Promouvoir en gestionnaire',
+'emp.promoteBtn':'Promouvoir gestionnaire','emp.promoteTitle':'Promouvoir en gestionnaire',
 'emp.promoteNote':'Ceci ne le retire pas en tant qu\'employé — ils conservent tous leurs pointages et leur suivi du temps.',
 'emp.promoteEmail':'Adresse courriel','emp.promoteSiteHint':'(sélectionnez au moins un)','emp.promoteSendInvite':'Envoyer l\'invitation',
 'emp.promoteDescPrefix':'Promouvoir','emp.promoteDescSuffix':'en gestionnaire ? Ils recevront une invitation par courriel. Une fois acceptée, ils pourront gérer les sites attribués.',
@@ -25518,7 +25686,7 @@ fr:{
 'help.schedTitle':'Créer un horaire','help.labelsTitle':"Étiquettes de travail : planifier des personnes pour des tâches, chantiers ou projets précis",'help.labelsDesc':"Les <strong>étiquettes de travail</strong> indiquent <em>à quoi sert</em> un quart : déneigement, un chantier client, un projet, une tâche que votre entreprise veut suivre. Elles font partie de la planification (incluse dans Croissance et Entreprise, en complément sur Débutant), et les noms sont entièrement les vôtres.<br><br><strong>Configuration</strong><ol><li>Ouvrez <strong>Horaires</strong> et cliquez sur <strong>Créer des étiquettes</strong> (ou <strong>Gérer les étiquettes</strong> une fois que vous en avez) au-dessus de la grille.</li><li>Saisissez un nom (par exemple <em>Déneigement</em>), choisissez une couleur et cliquez sur <strong>Ajouter une étiquette</strong>. Répétez pour chaque type de travail.</li></ol><strong>Utilisation</strong><ol><li>Cliquez sur <em>+</em> dans une case, ou sur un quart existant, et choisissez l'<strong>Étiquette</strong>.</li><li>Une journée avec deux types de travail? Ajoutez un deuxième quart pour la même personne et le même jour avec une autre étiquette (8 h à 12 h Déneigement, 13 h à 17 h Transport).</li><li>Servez-vous de <strong>Appliquer aussi ce quart à</strong> (autres jours) et <strong>Assigner aussi ce quart à</strong> (autres employés) pour donner le même quart étiqueté à plusieurs jours et personnes en un seul enregistrement.</li><li>Cliquez sur une étiquette au-dessus de la grille pour n'afficher que ces quarts. La colonne Heures montre alors seulement les heures planifiées pour cette étiquette. Cliquez sur <strong>Toutes</strong> pour revenir.</li></ol><strong>Au pointage (facultatif)</strong><ol><li>Ouvrez <strong>Sites</strong>, modifiez votre entreprise et réglez <strong>Étiquettes de travail au pointage</strong> à <em>Demander, mais permettre de passer</em> ou <em>Obligatoire</em>. C'est <em>Désactivé</em> par défaut.</li><li>Dès lors, après avoir entré leur NIP pour pointer leur entrée, les employés choisissent sur quoi ils travaillent. S'ils ont un quart étiqueté aujourd'hui, cette étiquette est mise en évidence comme <em>Prévu</em>.</li><li>Changement de tâche en cours de quart? Ils sélectionnent leur nom et touchent <strong>Changer de tâche</strong>, entrent leur NIP et choisissent la nouvelle tâche. Leurs heures se poursuivent sans interruption et la page Activité affiche une pastille <em>Changement</em>.</li><li>Au retour d'une pause, ils reprennent automatiquement la même tâche.</li><li>Sur la page <strong>Activité</strong>, chaque entrée affiche son étiquette et vous pouvez filtrer par étiquette. En modifiant un pointage ou en ajoutant un pointage oublié, vous pouvez aussi définir l'étiquette.</li></ol><strong>Dans les rapports</strong><ul><li>Une fois que des pointages portent des étiquettes, <strong>Rapports</strong> offre un filtre <strong>Étiquette</strong>, une colonne Étiquette et un tableau <strong>Heures par étiquette</strong> qui montre les heures de chaque étiquette et qui les a travaillées. L'exportation PDF, Excel ou CSV inclut les deux.</li><li>Les heures sont comptées à partir du pointage d'entrée qui a commencé le travail. Filtrer par étiquette ne change jamais quelles heures comptent comme du temps supplémentaire : celui-ci est toujours calculé à partir de tout ce que la personne a travaillé dans la semaine.</li><li>Le temps travaillé avant l'activation des étiquettes apparaît comme <em>Sans étiquette</em>.</li></ul><strong>Bon à savoir</strong><ul><li>Le choix au pointage n'apparaît sur une borne que si le réglage ci-dessus est activé, et il n'affiche que vos étiquettes actives.</li><li>Les employés voient l'étiquette sur leurs quarts dans le portail employé et dans le courriel d'horaire.</li><li><strong>Archivez</strong> une étiquette que vous n'utilisez plus : elle disparaît du choix mais reste sur les quarts passés. <strong>Supprimer</strong> la retire; les quarts qui l'utilisaient conservent leurs heures mais perdent l'étiquette.</li><li>Une étiquette n'est pas la même chose que le <em>Département</em> d'un employé. Un département dit qui est la personne (un seul par personne). Une étiquette dit à quoi sert un quart précis, donc une même personne peut faire un travail différent selon les jours ou les heures.</li><li>Les propriétaires et les administrateurs créent et modifient les étiquettes. Les gestionnaires de site peuvent les utiliser en planifiant.</li></ul>",
 'help.schedDesc':"<strong>Horaires</strong> affiche une semaine à la fois : les employés en colonne, les jours en rangée. Cliquez sur un <em>+</em> dans une case pour ajouter un quart, ou sur un quart pour le modifier. La grille signale les conflits : elle indique les jours où un employé n'est pas disponible et affiche les congés approuvés avant que vous n'assigniez quoi que ce soit. Vous notez les jours non disponibles dans la fiche de l'employé (<strong>Disponibilité</strong>). Pour que les employés indiquent les leurs, activez <strong>Les employés peuvent indiquer leurs disponibilités</strong> dans <strong>Paramètres → Gestionnaires et alertes</strong>; c'est désactivé par défaut, et ils font plutôt une demande de congé. La plupart des semaines se répètent : utilisez <strong>↺ Copier la semaine dernière</strong> à côté de la rangée d'un employé pour copier seulement ses quarts, ou <strong>Copier la semaine dernière (tous)</strong> dans la barre d'outils pour copier les quarts de toute l'équipe dans la semaine actuelle en un clic — un quart est laissé de côté seulement si l'employé en a déjà un qui chevauche ces heures; les journées en deux quarts sont donc copiées au complet. En ajoutant un quart, vous pouvez aussi le donner à d'autres jours et à d'autres employés dans le même enregistrement (<strong>Appliquer aussi ce quart à</strong> et <strong>Assigner aussi ce quart à</strong>); toute personne qui a déjà un quart chevauchant ces heures, ou qui est absente ce jour-là, est ignorée. <strong>Vider la semaine</strong>, sur la rangée d'un employé, retire tous ses quarts de la semaine affichée, après confirmation. Si vous avez des gestionnaires de site, ils ne voient et ne planifient que le personnel de leurs propres sites; pour leur permettre de planifier le personnel de tous les sites, activez <strong>Les gestionnaires peuvent planifier le personnel de tous les sites</strong> dans les paramètres de l'entreprise. Pour indiquer à quoi sert chaque quart (une tâche, un chantier ou un projet), consultez les <strong>Étiquettes de travail</strong>. Les horaires sont inclus dans les forfaits Croissance et Entreprise, et sont un module complémentaire de 14,95 $/mois sur le forfait Débutant.",
 'help.portalTitle':'Donner à un employé l\'accès à ses heures',
-'help.portalDesc':'Le portail employé permet à votre personnel de consulter ses pointages, ses heures et son horaire, et de demander des congés — sans passer par un administrateur. Ouvrez <strong>Admin → Employés</strong>, modifiez l\'employé, activez le courriel et saisissez son adresse, puis utilisez <em>Envoyer l\'invitation</em>. Il choisit son mot de passe à partir du lien reçu. Vous pouvez renvoyer l\'invitation ou révoquer l\'accès au même endroit. <strong>Ses quarts dans son propre calendrier</strong> (avec la planification) : dans le portail, sous <em>Mon horaire</em>, l\'employé choisit <em>Ajouter mes quarts à mon calendrier</em> et ajoute le lien une seule fois à Google Agenda, au Calendrier Apple ou à Outlook; ses propres quarts s\'y affichent ensuite, avec l\'étiquette de travail, le site et la note. Le lien est privé, propre à cet employé. Les applications de calendrier se mettent à jour à leur propre rythme (Google environ une ou deux fois par jour); un changement fait le jour même peut donc apparaître en retard. Dans la fiche de l\'employé, vous voyez <em>Lien de calendrier : actif</em> et la dernière lecture par un calendrier, et vous pouvez <em>Annuler le lien</em>; révoquer l\'accès au portail l\'annule aussi.',
+'help.portalDesc':'Le portail employé permet à votre personnel de consulter ses pointages, ses heures et son horaire, et de demander des congés — sans passer par un administrateur. Ouvrez <strong>Admin → Employés</strong>, modifiez l\'employé, activez <em>Envoyer ses heures par courriel à chaque période de paie</em>, saisissez son adresse, puis utilisez <em>Envoyer l\'invitation</em>. Il choisit son mot de passe à partir du lien reçu. Vous pouvez renvoyer l\'invitation ou révoquer l\'accès au même endroit. <strong>Ses quarts dans son propre calendrier</strong> (avec la planification) : dans le portail, sous <em>Mon horaire</em>, l\'employé choisit <em>Ajouter mes quarts à mon calendrier</em> et ajoute le lien une seule fois à Google Agenda, au Calendrier Apple ou à Outlook; ses propres quarts s\'y affichent ensuite, avec l\'étiquette de travail, le site et la note. Le lien est privé, propre à cet employé. Les applications de calendrier se mettent à jour à leur propre rythme (Google environ une ou deux fois par jour); un changement fait le jour même peut donc apparaître en retard. Dans la fiche de l\'employé, vous voyez <em>Lien de calendrier : actif</em> et la dernière lecture par un calendrier, et vous pouvez <em>Annuler le lien</em>; révoquer l\'accès au portail l\'annule aussi.',
 'help.billTitle':'Forfaits, facturation et sièges supplémentaires',
 'help.billDesc':'Votre forfait détermine le nombre d\'employés, de sites et d\'administrateurs permis. Ouvrez le menu sous votre nom et choisissez <strong>Gérer la facturation</strong> pour changer de forfait, mettre à jour votre carte ou télécharger vos factures. S\'il vous manque seulement un peu d\'espace, vous pouvez ajouter des sièges employé ou admin à votre forfait actuel au lieu de passer au forfait supérieur.',
 'help.lunchTitle':'Suivi des pauses repas',
@@ -25528,7 +25696,7 @@ fr:{
 'help.visitorTitle':'Pointage visiteur',
 'help.visitorDesc':'Disponible à partir du <strong>plan Croissance</strong>. Dans <strong>Paramètres → Pointage → Pointage visiteur</strong>, activez <strong>Activer le pointage visiteur</strong> — chaque écran de pointage obtient alors un bouton <strong>Pointage visiteur</strong>, sans NIP ni dossier employé requis. Un visiteur appuie dessus, inscrit son nom complet, son entreprise, son téléphone et son courriel, puis pointe son arrivée. Pour partir, il appuie sur le même bouton et choisit son nom dans la liste <strong>Actuellement dans l\'immeuble</strong> — pas besoin de remplir le formulaire à nouveau. Utile pour l\'accueil et pour savoir exactement qui se trouve sur place en plus de votre personnel.',
 'help.remoteTitle':'Pointage à distance',
-'help.remoteDesc':'<strong>Le plus simple :</strong> ouvrez <strong>Paramètres</strong> (menu de gauche ou menu de profil), allez à l\'onglet <strong>Pointage</strong>, trouvez <strong>Accès à distance</strong> et touchez <em>Configurer le pointage par téléphone</em> (une fois le pointage par téléphone activé, il apparaît aussi sous Équipe dans le menu de gauche : <strong>Pointage par téléphone</strong>; d\'ici là, il reste caché). Cochez les personnes qui peuvent pointer avec leur téléphone, ajoutez les courriels manquants, choisissez où elles peuvent pointer, puis touchez <em>Envoyer N invitation(s)</em> (N est le nombre de personnes cochées). Cette fenêtre active le pointage à distance pour votre entreprise, invite chaque personne et le lui accorde. La colonne <em>Téléphone</em> de la liste des employés montre ensuite où en est chacun : <em>Courriel requis</em>, <em>Non invité</em>, <em>Invité</em>, <em>Portail seulement</em> ou <em>Peut pointer</em>, avec la prochaine étape en bouton. L\'explication ci-dessous décrit ce que la fenêtre fait pour vous, pour ceux qui préfèrent procéder une étape à la fois. Disponible sur <strong>tous les forfaits payants</strong> (Débutant et plus). C\'est un octroi en deux étapes, volontairement : personne n\'obtient l\'accès à distance juste parce qu\'il a un accès au portail. Étape 1 — dans <strong>Paramètres → Pointage → Accès à distance</strong>, activez <strong>Permettre le pointage à distance</strong>; ceci rend seulement la fonction disponible pour votre compte, ça ne l\'active pour personne encore. Étape 2 — dans <strong>Employés</strong>, ouvrez un employé et activez son bouton <strong>Pointage à distance</strong> (une confirmation vous explique ce que ça accorde), ou sélectionnez plusieurs employés — par exemple en filtrant par site d\'abord — et utilisez le bouton en lot <strong>Activer le pointage à distance</strong>. Une fois accordé, cet employé voit une barre Entrée/Sortie en haut de son portail employé et peut pointer depuis son propre téléphone ou ordinateur; les pointages sont enregistrés de la même façon qu\'un pointage au pointeau, et affichent un badge mobile dans le journal d\'activité pour les distinguer. Chaque pointage sur téléphone enregistre la position GPS (et la distance par rapport au site de l\'employé, s\'il a un emplacement) et s\'affiche comme une épingle sur la carte dans Activité. Les pointages à distance comptent pour le site assigné à l\'employé et ne sont bloqués hors de la limite que si ce site est en mode Strict; le mode Tolérant enregistre seulement la distance. Pour les équipes qui se déplacent entre chantiers, ouvrez le site, choisissez <strong>Strict</strong> et laissez l\'adresse vide : la localisation est alors exigée à chaque pointage sur téléphone, de n\'importe où. Un pointage dont la localisation est refusée ou désactivée est bloqué, et chaque pointage montre où il a été fait. Les employés doivent autoriser l\'accès à la localisation sur leur téléphone.',
+'help.remoteDesc':'<strong>Le plus simple :</strong> ouvrez <strong>Paramètres</strong> (menu de gauche ou menu de profil), allez à l\'onglet <strong>Pointage</strong>, trouvez <strong>Accès à distance</strong> et touchez <em>Configurer le pointage par téléphone</em> (une fois le pointage par téléphone activé, il apparaît aussi sous Équipe dans le menu de gauche : <strong>Pointage par téléphone</strong>; d\'ici là, il reste caché). Cochez les personnes qui peuvent pointer avec leur téléphone, ajoutez les courriels manquants, choisissez où elles peuvent pointer, puis touchez <em>Envoyer N invitation(s)</em> (N est le nombre de personnes cochées). Cette fenêtre active le pointage à distance pour votre entreprise, invite chaque personne et le lui accorde. La colonne <em>Téléphone</em> de la liste des employés montre ensuite où en est chacun : <em>Courriel requis</em>, <em>Non invité</em>, <em>Invité</em>, <em>Portail seulement</em> ou <em>Peut pointer</em>, avec la prochaine étape en bouton. L\'explication ci-dessous décrit ce que la fenêtre fait pour vous, pour ceux qui préfèrent procéder une étape à la fois. Disponible sur <strong>tous les forfaits payants</strong> (Débutant et plus). C\'est un octroi en deux étapes, volontairement : personne n\'obtient l\'accès à distance juste parce qu\'il a un accès au portail. Étape 1 — dans <strong>Paramètres → Pointage → Accès à distance</strong>, activez <strong>Permettre le pointage à distance</strong>; ceci rend seulement la fonction disponible pour votre compte, ça ne l\'active pour personne encore. Étape 2 — dans <strong>Employés</strong>, ouvrez un employé et activez son interrupteur <strong>Pointage à distance</strong> (une confirmation vous explique ce que ça accorde), ou sélectionnez plusieurs employés — par exemple en filtrant par site d\'abord — et utilisez le bouton en lot <strong>Activer le pointage à distance</strong>. Une fois accordé, cet employé voit une barre Entrée/Sortie en haut de son portail employé et peut pointer depuis son propre téléphone ou ordinateur; les pointages sont enregistrés de la même façon qu\'un pointage au pointeau, et affichent un badge mobile dans le journal d\'activité pour les distinguer. Chaque pointage sur téléphone enregistre la position GPS (et la distance par rapport au site de l\'employé, s\'il a un emplacement) et s\'affiche comme une épingle sur la carte dans Activité. Les pointages à distance comptent pour le site assigné à l\'employé et ne sont bloqués hors de la limite que si ce site est en mode Strict; le mode Tolérant enregistre seulement la distance. Pour les équipes qui se déplacent entre chantiers, ouvrez le site, choisissez <strong>Strict</strong> et laissez l\'adresse vide : la localisation est alors exigée à chaque pointage sur téléphone, de n\'importe où. Un pointage dont la localisation est refusée ou désactivée est bloqué, et chaque pointage montre où il a été fait. Les employés doivent autoriser l\'accès à la localisation sur leur téléphone.',
 'help.s1title':'Configurez votre compte',
 'help.s1desc':'Lors de l\'inscription, entrez le nom de votre entreprise, l\'adresse, le secteur d\'activité et les paramètres de paie. Vérifiez votre courriel, puis ajoutez votre premier site.',
 'help.s2title':'Créer un site',
@@ -25625,7 +25793,7 @@ fr:{
 'faq.q23':'Dois-je supprimer les employés qui ont quitté pour respecter la limite de mon forfait?',
 'faq.a23':'Non. La limite de votre forfait ne compte que les <strong>employés actifs</strong>. Il suffit donc de <strong>désactiver</strong> une personne qui a quitté : la place se libère immédiatement et vous conservez tout. Allez dans <strong>Admin → Employés</strong> et cliquez les trois points sur sa ligne, puis choisissez <strong>Désactiver</strong>, ou choisissez <strong>Supprimer</strong> puis <strong>« Ne travaille plus ici »</strong>; son statut devient « Inactif ». Vous pouvez la réactiver en tout temps si elle revient — pratique pour le personnel saisonnier ou sur appel.<br><br><strong>Évitez le bouton Supprimer pour un départ.</strong> La suppression efface l\'employé <em>et tous ses pointages</em>, définitivement. Comme les employeurs doivent généralement conserver les registres d\'heures et de paie pendant plusieurs années, la désactivation est presque toujours le bon choix. Si vous avez besoin d\'un rapport couvrant une personne qui a quitté, cochez <strong>« Inclure les employés inactifs »</strong> dans la page Rapports.',
 'faq.q24':'Les employés peuvent-ils consulter leur horaire, leurs heures et leurs congés sans me contacter?',
-'faq.a24':'Oui — chaque employé reçoit son propre portail libre-service, inclus dans tous les forfaits payants (Débutant et plus; les comptes gratuits l\'ont pendant leur aperçu de 14 jours). Depuis <strong>Admin → Employés</strong>, activez le courriel pour un employé et cliquez sur <strong>Envoyer l\'invitation</strong>; il choisit son mot de passe à partir du lien reçu, puis peut se connecter depuis n\'importe quel téléphone, tablette ou ordinateur. Il peut ensuite consulter son horaire à venir (si le compte a la planification), voir ses heures pour la période de paie en cours, faire une demande de congé, signaler un pointage oublié, indiquer ses disponibilités (si vous l\'activez) et changer lui-même son mot de passe — sans avoir à vous appeler ou vous texter. Vous pouvez renvoyer l\'invitation ou révoquer l\'accès en tout temps depuis le même endroit.',
+'faq.a24':'Oui — chaque employé reçoit son propre portail libre-service, inclus dans tous les forfaits payants (Débutant et plus; les comptes gratuits l\'ont pendant leur aperçu de 14 jours). Depuis <strong>Admin → Employés</strong>, ouvrez un employé, activez <strong>Envoyer ses heures par courriel à chaque période de paie</strong>, saisissez son adresse et cliquez sur <strong>Envoyer l\'invitation</strong>; il choisit son mot de passe à partir du lien reçu, puis peut se connecter depuis n\'importe quel téléphone, tablette ou ordinateur. Il peut ensuite consulter son horaire à venir (si le compte a la planification), voir ses heures pour la période de paie en cours, faire une demande de congé, signaler un pointage oublié, indiquer ses disponibilités (si vous l\'activez) et changer lui-même son mot de passe — sans avoir à vous appeler ou vous texter. Vous pouvez renvoyer l\'invitation ou révoquer l\'accès en tout temps depuis le même endroit.',
 'faq.q25':'Puis-je suivre les pauses repas séparément de la sortie?',
 'faq.a25':'Oui, à partir du <strong>plan Croissance</strong>. Activez <strong>Suivi des pauses repas</strong> dans Paramètres → Pointage → Pauses repas, et un bouton Pause dédié apparaît sur l\'écran de pointage, distinct des boutons ENTRÉE/SORTIE. Le temps de pause est déjà exclu des heures travaillées de toute façon — avec le suivi activé, il apparaît aussi comme une ligne distincte dans les rapports et un badge PAUSE dans le journal d\'activité, plutôt que d\'avoir à le déduire d\'un écart. Vous pouvez aussi régler les <strong>Minutes de pause payées</strong> pour qu\'une partie de la pause soit payée automatiquement — par exemple 30 minutes d\'un dîner de 60 minutes — le reste demeurant non payé sans effort supplémentaire.',
 'faq.q26':'Les visiteurs peuvent-ils pointer leur arrivée et leur départ, pas seulement les employés?',
@@ -25779,7 +25947,7 @@ fr:{
 'sched.shiftOverAvail':'Le quart chevauche une indisponibilité',
 'sched.overlapWarning':'Chevauchement',
 'sched.unavailableHint':'Employé indisponible — ajouter quand même?',
-'emp.portalInviteTitle':'Accès portail employé',
+'emp.portalInviteTitle':'Accès au portail employé',
 'emp.remotePunchTitle':'Pointage à distance','emp.remotePunchDesc':'Permet à cet employé de pointer l\'entrée/sortie depuis son propre téléphone ou ordinateur dans le portail employé, au lieu du pointeau physique seulement',
 'emp.fixedTitle':'Temps payé fixe par quart','emp.fixedDesc':'Chaque quart terminé compte pour ce temps payé, peu importe sa durée réelle (par exemple 1 h par tournée de livraison). Les heures réelles d\'entrée et de sortie sont conservées.','emp.fixedMinutes':'Minutes payées par quart','emp.fixedFrom':'À partir du','emp.fixedLock':'Le temps payé fixe fait partie du forfait Croissance et plus.','emp.fixedMgr':'Seul le propriétaire du compte ou un administrateur peut modifier ce réglage.','emp.fixedBadMinutes':'Les minutes payées doivent être un nombre entier de 5 à 720.','emp.fixedBadDate':'Choisissez la date où le temps payé fixe commence.','emp.fixedRecalc':'Les heures des quarts de cet employé depuis le {date} seront recalculées, y compris les périodes déjà déclarées. Continuer?',
 'reports.fixedBadge':'Fixe {h}','reports.fixedReal':'Temps réel {h}','reports.fixedCount':'{n} quarts fixes','reports.onRun':'En tournée','activity.fixedPaid':'Fixe · réel {r}','activity.fixedLater':'Comptera {p} à la sortie',

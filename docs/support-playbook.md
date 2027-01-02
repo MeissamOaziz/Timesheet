@@ -90,6 +90,24 @@ page (tablets update by themselves). The how-to videos still show the old list u
   code, phone clock-in, **Edit**, **Send report** and the three dots. The filters are behind the funnel button and PIN
   cards is the printer button, both beside the search box. There are no tick boxes on a phone: to act on several people
   at once, use a tablet or a computer.
+
+**The Add / Edit employee window (new look).** Same fields, same rules, nothing removed; what it saves is unchanged.
+- **Cancel and Save stay at the bottom** while the form scrolls. The X at the top right closes it too.
+- **"Where is Enable email?"** It is the first switch under the heading **Email and phone clock-in**, now called
+  **Email their hours each pay period** (French: Envoyer ses heures par courriel à chaque période de paie). It works
+  as before: switch it on, and the **Email address** box, the portal invitation and Remote clock-in appear under it.
+  An employee still needs it on, with an address, to be invited to the portal or to phone clock-in.
+- **"The orange box that said Toggle ON is gone."** Yes, on purpose; the switch itself is what to press.
+- **"Where are Promote and Availability?"** Bottom left of the window, as plain text buttons: **Availability** and
+  **Promote to manager** (it reads **Demote** or **Cancel invitation** when that applies). On a phone they are at the
+  end of the form, above Cancel and Save. Both show only when editing, and Promote only for owners and admins.
+- **PIN:** the **eye** inside the PIN box shows what is typed; it hides again by itself after 8 seconds and when the
+  window closes. **Random** still fills a new PIN.
+- **Photo:** the round spot beside the name. Click it (or **Add photo** / **Change photo**) to choose a picture. With
+  no photo it shows the person's initials.
+- **Fixed paid time per shift** is under the heading **Pay**, at the end of the form.
+- Button and label capitals changed (Send invitation, Resend invitation, Revoke access, Remote clock-in, No site
+  assigned). Older answers and videos may still show the old spelling or the old window: same thing.
 - **Tablet and half-width window:** the list now fits without scrolling sideways.
 
 ## What changed from 2026-12-15 to 2026-12-23 (read first: the short list, with where the details are)
@@ -670,9 +688,9 @@ keeps it until those days end.
   make it tablet only. In the browser portal they choose the site in the clock-in bar. The phone app offers the allowed
   sites as well, with no update. When a site has a location and the phone is inside its boundary, that site is used.
   A shift started at a Strict site cannot be ended from outside by picking a site without a location.
-- Phone steps for the owner: Settings > Clocking > Allow Remote Clock-In, then Employees > Edit: turn on the email option, type
-  the email and Save. Open the person again (Send Invitation shows once the email is saved): Send Invitation, turn on Remote
-  Clock-In, tick the sites, Save.
+- Phone steps for the owner: Settings > Clocking > Allow Remote Clock-In, then Employees > Edit: turn on **Email their hours each
+  pay period**, type the email and Save. Open the person again (Send invitation shows once the email is saved): Send
+  invitation, turn on Remote clock-in, tick the sites, Save.
 - Hours: added together under the main site in Reports, exports and payroll emails (overtime too). One shop only: Activity,
   By shift, Site filter (a shift that starts at one shop and ends at the other shows both, and is filtered under where it started).
 - Managers: the second site's manager sees the person, their punches and shifts, but only the main site's manager, the owner
