@@ -13,7 +13,12 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const FROM_EMAIL = "PunchClock Crew <noreply@punchclock.ca>";
-const DIGEST_TO = "meissam.h.p@gmail.com";
+// Where owner notices go: a server setting, so no personal address sits in this public file. Missing or malformed: the
+// support address, so that no notice is lost.
+const INBOX_SETTING = (Deno.env.get("TEAM_INBOX") ?? "").trim();
+const INBOX_IS_SET = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(INBOX_SETTING);
+if (!INBOX_IS_SET) console.error("TEAM_INBOX is not set: owner notices go to the support address");
+const DIGEST_TO = INBOX_IS_SET ? INBOX_SETTING : "support@punchclock.ca";
 
 // Pricing (CAD/month, matches Stripe live mode)
 const PRICE = { starter: 19.49, growth: 39.49, business: 79.49, schedulingAddon: 14.95 };

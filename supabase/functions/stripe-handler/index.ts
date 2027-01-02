@@ -13,8 +13,13 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 // Referral program: the id of the Stripe coupon (10% off, once) given to a referred account's first checkout.
 // Not set = no referral discount is ever added; everything else behaves as before.
 const REFERRAL_COUPON_ID = Deno.env.get("REFERRAL_COUPON_ID");
-// Same inbox as the weekly digest, churn survey and punch alerts — the one place these land.
-const OWNER_INBOX = "meissam.h.p@gmail.com";
+// Same inbox as the weekly digest, churn survey and punch alerts: the one place these land.
+// Where owner notices go: a server setting, so no personal address sits in this public file. Missing or malformed: the
+// support address, so that no notice is lost.
+const INBOX_SETTING = (Deno.env.get("TEAM_INBOX") ?? "").trim();
+const INBOX_IS_SET = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(INBOX_SETTING);
+if (!INBOX_IS_SET) console.error("TEAM_INBOX is not set: owner notices go to the support address");
+const OWNER_INBOX = INBOX_IS_SET ? INBOX_SETTING : "support@punchclock.ca";
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://www.punchclock.ca",

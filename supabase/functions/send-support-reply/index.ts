@@ -16,8 +16,10 @@
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!;
-// The only address the "evening" option may be used for (the owner's own; also in send-weekly-digest).
-const OWNER = 'meissam.h.p@gmail.com';
+// The only address the "evening" option may be used for: the owner's own, from the same server setting as
+// send-weekly-digest. Not set: no address matches, and every summary is sent right away.
+const OWNER = (Deno.env.get('TEAM_INBOX') ?? '').trim().toLowerCase();
+if (!OWNER) console.error('TEAM_INBOX is not set: summaries for the owner are sent right away');
 const FROM = '"PunchClock Crew Support" <support@punchclock.ca>';
 
 const CORS = {

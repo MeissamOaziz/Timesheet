@@ -154,7 +154,7 @@ async function loadStripeHandler(env) {
   await import(pathToFileURL(out).href);
   return globalThis.__H;
 }
-const ENV = { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', SUPABASE_URL: 'https://fake.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'svc-key', RESEND_API_KEY: 're_x', REFERRAL_COUPON_ID: 'coupon_ref10' };
+const ENV = { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', SUPABASE_URL: 'https://fake.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'svc-key', RESEND_API_KEY: 're_x', REFERRAL_COUPON_ID: 'coupon_ref10', TEAM_INBOX: 'owner@inbox.test' };
 const _log = console.log, _err = console.error; let _muted = 0;
 const quiet = async (f) => { if (!_muted++) console.log = console.error = () => {}; try { return await f(); } finally { if (!--_muted) { console.log = _log; console.error = _err; } } };
 const SH = await loadStripeHandler(ENV);
@@ -229,7 +229,7 @@ console.log('\n── the reward: two halves, month one and month two ──');
   evening.down = true;
   await paid(invoice('in_2', 'cus_N', { paidAt: NOW + 31 * DAY })); evening.down = false;
   const now2 = mails.filter((m) => /^Referral credit CAD 9\.74 \(part 2 of 2\)/.test(m.subject));
-  ok('the evening queue is down: the owner is mailed at once, once, and the credit is given', now2.length === 1 && now2[0].to === 'meissam.h.p@gmail.com' && credits('cus_R').length === 2);
+  ok('the evening queue is down: the owner is mailed at once, once, and the credit is given', now2.length === 1 && now2[0].to === ENV.TEAM_INBOX && credits('cus_R').length === 2);
   ok('second paid month completes the referral', refRow().status === 'completed' && refRow().second_invoice_id === 'in_2');
   ok('half 2 is $9.74', JSON.stringify(credits('cus_R')) === '[-975,-974]', JSON.stringify(credits('cus_R')));
   ok('the two halves add up to $19.49 exactly', sum(credits('cus_R')) === -1949);

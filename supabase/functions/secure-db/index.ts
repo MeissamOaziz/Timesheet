@@ -846,7 +846,6 @@ async function getAllRows(table: string, filter: string, hdrs: Record<string, st
 // server reads that row, checks it belongs to the caller's account, takes the recipient and every
 // link from the row itself, and only then calls send-verification with the service key. Nothing the
 // browser sends decides who gets the email or where its buttons point.
-const NOTIFY_EMAIL = 'meissam.h.p@gmail.com';
 
 function jsonResp(obj: unknown, status = 200): Response {
   return new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -1121,16 +1120,14 @@ async function sendEmailAction(caller: Caller, rawBody: unknown): Promise<Respon
     payload = { email: to, name: emp.name || to, type: 'schedule', weekLabel: strOf(b.weekLabel, 60), shifts: cleanShifts(b.shifts), lang };
 
   } else if (type === 'new_account_notification') {
-    // A notice to us, built entirely from the caller's own account row, and only in the first
-    // minutes after the account exists: it cannot be replayed later or aimed at anyone else.
+    // No email since 2026-12-30: new accounts are listed in the evening email (send-weekly-digest/daily.ts, which reads
+    // the admins table itself). The sign-up page still asks for this, so it is still answered, only in the first
+    // minutes of the account.
     const m = await me();
     if (!m || !m.created_at || Date.now() - new Date(m.created_at).getTime() > 30 * 60 * 1000) {
       return jsonResp({ ok: false, error: 'Not available' }, 403);
     }
-    const plan = (m.plan || 'free').toString();
-    payload = { email: NOTIFY_EMAIL, name: m.name || m.email || 'New account', type: 'new_account_notification',
-      userEmail: m.email || '', plan: plan.charAt(0).toUpperCase() + plan.slice(1), regType: 'New Company',
-      timestamp: new Date().toLocaleString('en-CA', { timeZone: 'America/Toronto' }) };
+    return jsonResp({ ok: true });
 
   } else {
     return jsonResp({ ok: false, error: 'Unknown email type' }, 400);

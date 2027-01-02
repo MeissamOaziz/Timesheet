@@ -5,8 +5,13 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!;
 const APP_URL = 'https://www.punchclock.ca';
-const TEAM_INBOX = 'meissam.h.p@gmail.com';
-// Customer-facing reply-to — TEAM_INBOX is a personal address and must never be the
+// Where owner notices go: a server setting, so no personal address sits in this public file. Missing or malformed: the
+// support address, so that no notice is lost.
+const INBOX_SETTING = (Deno.env.get('TEAM_INBOX') ?? '').trim();
+const INBOX_IS_SET = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(INBOX_SETTING);
+if (!INBOX_IS_SET) console.error('TEAM_INBOX is not set: owner notices go to the support address');
+const TEAM_INBOX = INBOX_IS_SET ? INBOX_SETTING : 'support@punchclock.ca';
+// Customer-facing reply-to — TEAM_INBOX can be a personal address and must never be the
 // reply-to on anything a trial user actually receives (they hit "reply" and see it).
 const SUPPORT_REPLY_TO = 'support@punchclock.ca';
 
@@ -160,6 +165,10 @@ Deno.serve(async (req) => {
   // ── action=test: send ONE survey email to the team inbox only (safe — ignores any other
   // address, so it can't be used to spam). Lets you verify the whole flow before going live. ──
   if (body.action === 'test') {
+    if (!INBOX_IS_SET) {
+      return new Response(JSON.stringify({ ok: false, error: 'TEAM_INBOX is not set' }),
+        { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
     try {
       const tok = token();
       await rest('survey_invites', {

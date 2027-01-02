@@ -614,10 +614,10 @@ const cases = [
   R('send_email', 'join denied (empty name falls back to the address)', { action: 'send_email', body: { type: 'join_denied', request_id: J_DENIED }, ...own },
     r => r.status === 200 && r.fn[0].body.type === 'join_request_denied' && r.fn[0].body.name === 'd@x.ca' && r.fn[0].body.companyName === 'Acme Fence'),
   R('send_email', 'join denied: but the request was approved', { action: 'send_email', body: { type: 'join_denied', request_id: J_OK }, ...own }, r => r.status === 409 && r.fn.length === 0),
-  R('send_email', 'new account notice: brand new account', { action: 'send_email', body: { type: 'new_account_notification' }, sessionToken: 'tokNew' },
-    r => r.status === 200 && r.fn[0].body.email === 'meissam.h.p@gmail.com' && r.fn[0].body.userEmail === 'new-account@x.ca' && r.fn[0].body.plan === 'Free'),
+  // No email since 2026-12-30 (the 8 pm email lists new accounts): answered as a success, and nothing is asked of the mail function.
+  R('new-account-notice', 'new account notice: brand new account, no email', { action: 'send_email', body: { type: 'new_account_notification' }, sessionToken: 'tokNew' }, r => r.status === 200 && r.obj.ok === true && r.fn.length === 0),
   R('send_email', 'new account notice: an old account cannot replay it', { action: 'send_email', body: { type: 'new_account_notification' }, ...own }, r => r.status === 403 && r.fn.length === 0),
-  R('send_email', 'new account notice: recipient cannot be chosen', { action: 'send_email', body: { type: 'new_account_notification', email: 'attacker@evil.example' }, sessionToken: 'tokNew' }, r => r.status === 200 && r.fn[0].body.email === 'meissam.h.p@gmail.com'),
+  R('new-account-notice', 'new account notice: a recipient in the request is ignored', { action: 'send_email', body: { type: 'new_account_notification', email: 'attacker@evil.example' }, sessionToken: 'tokNew' }, r => r.status === 200 && r.fn.length === 0),
 
   // send_email from a kiosk (no admin session): the one thing a person at a terminal may ask for.
   R('send_email', 'kiosk: schedule to the address on file, PIN correct', { action: 'send_email', kioskSiteId: 's1', body: { type: 'schedule', employee_id: E_OWN, pin: '1234', email: 'attacker@evil.example', weekLabel: 'w', shifts: [] } },

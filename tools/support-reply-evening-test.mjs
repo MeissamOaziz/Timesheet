@@ -10,7 +10,7 @@ const say = console.log;
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; say(`  ${c ? 'PASS' : 'FAIL'}  ${n}${x && !c ? '  ' + x : ''}`); };
 const SECRET = 's'.repeat(40);
-const OWNER = /const OWNER = '([^']+)'/.exec(fs.readFileSync(SRC, 'utf8'))[1];
+const OWNER = 'owner@inbox.test';
 let mails, notes, dbStatus, oldRows, lostAnswer, handler;
 const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s });
 globalThis.fetch = async (u, init = {}) => {
@@ -30,7 +30,7 @@ globalThis.fetch = async (u, init = {}) => {
   }
   throw new Error('unexpected request ' + url.pathname);
 };
-globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'https://db.invalid', SUPABASE_SERVICE_ROLE_KEY: 'k', RESEND_API_KEY: 're_stub' })[k] }, serve: h => { handler = h; } };
+globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: 'https://db.invalid', SUPABASE_SERVICE_ROLE_KEY: 'k', RESEND_API_KEY: 're_stub', TEAM_INBOX: OWNER })[k] }, serve: h => { handler = h; } };
 console.warn = console.error = () => {};
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'support-reply-'));
 fs.copyFileSync(SRC, path.join(dir, 'index.ts'));
