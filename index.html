@@ -2400,12 +2400,26 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 .act-f-more{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
 .act-f-more select{max-width:220px;}
 .act-dates{display:inline-flex;align-items:center;gap:6px;color:var(--text3);}
-#actLabelFilterWrap{display:inline-flex;}
+#actLabelFilterWrap,#reportLabelWrap{display:inline-flex;}
+.act-line .rep-gen{width:auto;height:40px;margin:0;padding:0 20px;}
+/* Reports: the people to include, in columns; the schedule of the automatic email on one row */
+#page-reports .emp-list-check{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 14px;max-height:232px;background:none;border:0;padding:0;}
+#page-reports .emp-check-item{min-width:0;}
+#page-reports .emp-check-item>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#page-reports .emp-check-item>span:last-child{flex:0 1 auto;font-size:13px!important;}
+#page-reports .emp-check-item input{flex:0 0 auto;}
+#page-reports .sel-all-row{flex-wrap:wrap;align-items:center;gap:6px 10px;}
+#page-reports .sel-all-row button{white-space:nowrap;font-size:13px;}
+#recipScheduleRow{display:grid!important;grid-template-columns:2fr 1fr 1.5fr;}
+:where(body.app-look) #reportTableBody td[style*="var(--green)"],:where(body.app-look) #reportTableBody td[style*="var(--red)"],
+:where(body.app-look) #reportCardsContainer span[style*="var(--green)"],:where(body.app-look) #reportCardsContainer span[style*="var(--red)"]{color:var(--text)!important;}
+/* Missed punch requests (Dashboard, Activity, Reports): a plain card with an amber edge */
+:where(body.app-look) .missedPunchSection{border:1px solid var(--border)!important;border-left:3px solid var(--amber)!important;border-radius:10px!important;}
+:where(body.app-look) .missedPunchSection h3{color:var(--text)!important;font-size:15px!important;}
 .act-head-btns .act-view-seg{margin:0 6px 0 0;}
-#activityStats.act-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;}
-#activityStats.act-figs .stat-card{border:0;border-radius:0;background:none;padding:14px 18px;min-width:0;}
-#activityStats.act-figs .stat-card+.stat-card{border-left:1px solid var(--border);}
-#activityStats.act-figs .stat-card .val{font-size:24px;margin-top:2px;color:var(--text);}
+.stats-grid.act-figs{display:flex;flex-wrap:wrap;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:0;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;}
+.stats-grid.act-figs .stat-card{flex:1 1 150px;min-width:0;border:0;border-radius:0;background:none;padding:14px 18px;box-shadow:-1px 0 0 var(--border),0 -1px 0 var(--border);}   /* a line on the left and on top; the outer ones are cut off by the frame */
+.stats-grid.act-figs .stat-card .val{font-size:24px;margin-top:2px;color:var(--text);}
 .act-table td{padding-top:11px;padding-bottom:11px;vertical-align:middle;}
 .act-table th.act-r,.act-table td.act-r{text-align:right;}
 .act-table th.act-c-cb,.act-table td.act-c-cb{width:44px;text-align:center;padding-right:0;}
@@ -2434,12 +2448,11 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
   .act-f-more{display:none;flex:1 1 100%;flex-direction:column;align-items:stretch;}
   .act-line.open .act-f-more{display:flex;}
   .act-f-more select,.act-dates input[type="date"]{width:100%;max-width:none;flex:1 1 0;min-width:0;}
-  #actLabelFilterWrap{display:flex;}
+  #actLabelFilterWrap,#reportLabelWrap{display:flex;}
   .act-head-btns .act-view-seg{display:flex;flex:1 1 100%;order:5;margin:0;}
   .act-head-btns .act-view-seg button{flex:1;}
-  #activityStats.act-figs{grid-template-columns:repeat(2,minmax(0,1fr));}
-  #activityStats.act-figs .stat-card:nth-child(odd){border-left:0;}
-  #activityStats.act-figs .stat-card:nth-child(n+3){border-top:1px solid var(--border);}
+  .act-line .rep-gen{flex:1 1 100%;}
+  #recipScheduleRow{grid-template-columns:1fr!important;}
   #actBulkBar{display:none!important;}   /* no tick boxes on a phone */
   #page-activity .act-day-card{padding:16px 2px 8px;}
   .act-plist{display:block;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
@@ -4491,35 +4504,36 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
       <button class="btn-export" onclick="exportReport('pdf')"><svg class="ic" style="margin-right:5px"><use href="#i-clipboard"/></svg>PDF</button>
     </div>
   </div>
-  <div class="filter-bar">
-    <div><label data-i18n="common.company">Company</label><select id="reportCompany" onchange="onReportCompanyChange()"><option value="all" data-i18n="common.allCompanies">All Companies</option></select></div>
-    <div><label data-i18n="admin.site">Site</label><select id="reportSite" onchange="loadReportEmps()"><option value="all" data-i18n="admin.allSites">All Sites</option></select><div id="reportSharedHint" style="display:none;font-size:11px;color:var(--text3);margin-top:4px" data-i18n="reports.sharedHint">People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift.</div></div>
-    <div id="reportLabelWrap" style="display:none"><label data-i18n="labels.shiftField">Label</label><select id="reportLabel"></select></div>
-    <div><label data-i18n="reports.period">Period</label>
+  <!-- One filter line, as on Activity: the period with its arrows, then the dates, site, label and company
+       (behind one button on a phone), and Generate. -->
+  <div class="act-line" id="repFilterBar">
+    <div class="act-stepper">
+      <button type="button" onclick="stepReportPeriod(-1)" data-i18n-title="activity.prevPeriod" title="Previous period"><svg class="ic" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
       <select id="reportPeriod" onchange="updateDateRange()">
-        <option value="last_period" selected data-i18n="reports.lastPeriod">Last Payroll Period</option>
-        <option value="current_period" data-i18n="reports.currentPeriod">Current Period</option>
-        <option value="pay_period" hidden data-i18n="reports.payPeriod">Pay period</option>
-        <option value="week" data-i18n="reports.thisWeek">This Week</option>
-        <option value="biweek" data-i18n="reports.biweekly">Bi-Weekly</option>
-        <option value="month" data-i18n="reports.thisMonth">This Month</option>
-        <option value="quarter" data-i18n="reports.thisQuarter">This Quarter</option>
-        <option value="6months" data-i18n="reports.last6">Last 6 Months</option>
-        <option value="year" data-i18n="reports.thisYear">This Year</option>
-        <option value="custom" data-i18n="reports.custom">Custom Range</option>
-      </select>
+          <option value="last_period" selected data-i18n="reports.lastPeriod">Last Payroll Period</option>
+          <option value="current_period" data-i18n="reports.currentPeriod">Current Period</option>
+          <option value="pay_period" hidden data-i18n="reports.payPeriod">Pay period</option>
+          <option value="week" data-i18n="reports.thisWeek">This Week</option>
+          <option value="biweek" data-i18n="reports.biweekly">Bi-Weekly</option>
+          <option value="month" data-i18n="reports.thisMonth">This Month</option>
+          <option value="quarter" data-i18n="reports.thisQuarter">This Quarter</option>
+          <option value="6months" data-i18n="reports.last6">Last 6 Months</option>
+          <option value="year" data-i18n="reports.thisYear">This Year</option>
+          <option value="custom" data-i18n="reports.custom">Custom Range</option>
+        </select>
+      <button type="button" onclick="stepReportPeriod(1)" data-i18n-title="activity.nextPeriod" title="Next period"><svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
     </div>
-    <div><label data-i18n="common.startDate">Start Date</label><input type="date" id="reportStart"></div>
-    <div><label data-i18n="common.endDate">End Date</label><input type="date" id="reportEnd"></div>
-    <div class="filter-action">
-      <button class="btn-primary" onclick="withBusy(this,generateReport)" data-i18n="reports.generate">Generate</button>
+    <button type="button" class="emp-fbtn" id="repFilterBtn" onclick="toggleActFilters('repFilterBar','repFilterBtn')" aria-expanded="false" aria-controls="repFilterMore" title="" data-i18n-title="emp.filters"><svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg></button>
+    <div class="act-f-more" id="repFilterMore">
+      <span class="act-dates"><input type="date" id="reportStart"><span aria-hidden="true">–</span><input type="date" id="reportEnd"></span>
+      <select id="reportSite" onchange="loadReportEmps()"><option value="all" data-i18n="admin.allSites">All Sites</option></select>
+      <span id="reportLabelWrap" style="display:none"><select id="reportLabel"></select></span>
+      <select id="reportCompany" onchange="onReportCompanyChange()"><option value="all" data-i18n="common.allCompanies">All Companies</option></select>
+      <button type="button" class="act-fix" onclick="stepReportPeriod(0)" data-i18n="reports.btnCurPeriod">Current Period</button>
     </div>
+    <button type="button" class="btn-primary rep-gen" onclick="withBusy(this,generateReport)" data-i18n="reports.generate">Generate</button>
   </div>
-  <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-    <button class="btn-secondary" style="font-size:12px;padding:6px 14px" onclick="stepReportPeriod(-1)" data-i18n="reports.btnPrevPeriod">← Previous Period</button>
-    <button class="btn-secondary" style="font-size:12px;padding:6px 14px" onclick="stepReportPeriod(1)" data-i18n="reports.btnNextPeriod">Next Period →</button>
-    <button class="btn-secondary" style="font-size:12px;padding:6px 14px" onclick="stepReportPeriod(0)" data-i18n="reports.btnCurPeriod">Current Period</button>
-  </div>
+  <div id="reportSharedHint" style="display:none;font-size:13px;color:var(--text3);margin:-6px 0 14px" data-i18n="reports.sharedHint">People who work at more than one site are under their main site, with their hours from every site. For one site only, use Activity, By shift.</div>
   <div class="card" style="margin-bottom:var(--s5)">
     <p style="font-size:11px;color:var(--text2);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .5px);font-weight:600;margin-bottom:8px" data-i18n="reports.selectEmployees">Select Employees</p>
     <div class="sel-all-row">
@@ -4536,7 +4550,7 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
     <div class="emp-list-check" id="empCheckList"></div>
   </div>
   <div id="reportInactiveNote" role="status" style="display:none;font-size:12.5px;color:var(--text2);background:var(--surface2,rgba(127,127,127,.08));border:1px solid var(--border);border-radius:var(--r-md);padding:8px 12px;margin-bottom:var(--s4,12px)"></div>
-  <div class="stats-grid" id="reportStats" style="display:none"></div>
+  <div class="stats-grid act-figs" id="reportStats" style="display:none"></div>
   <div id="reportLabelSummary" style="display:none"></div>
   <div class="table-wrap" id="reportTableWrap" style="display:none">
     <table><thead><tr id="reportHeadRow"><th>Employee</th><th>Site</th><th>Date</th><th>Punch In</th><th>Punch Out</th><th class="num" data-i18n="reports.col.reg">Reg Hours</th><th class="num" data-i18n="reports.col.ot">OT Hours</th></tr></thead>
@@ -18004,6 +18018,10 @@ async function loadReportsPage(){
   let _repCos=C.companies;
   if(managerSiteIds!==null)_repCos=_repCos.filter(c=>C.sites.some(s=>s.company_id===c.id&&managerSiteIds.includes(s.id)));
   rco.innerHTML=`<option value="all">${t('common.allCompanies')}</option>`+_repCos.map(c=>`<option value="${c.id}"${ctx?.co?.id===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
+  rco.style.display=_repCos.length>1?'':'none';   // one company: nothing to choose
+  // The filters have no visible label: each one gets a name for a screen reader.
+  [['reportPeriod','reports.period'],['reportStart','common.startDate'],['reportEnd','common.endDate'],['reportSite','admin.site'],
+   ['reportLabel','labels.shiftField'],['reportCompany','common.company']].forEach(([id,k])=>document.getElementById(id)?.setAttribute('aria-label',t(k)));
   await loadAllWorkLabels();
   onReportCompanyChange();
   renderRecipients();
@@ -18068,7 +18086,7 @@ function reportEmpCheckHtml(e,checked){
   return`<label class="emp-check-item">
       <input type="checkbox" class="emp-check" value="${e.id}"${checked?' checked':''}>
       <span>${esc(e.name)}${inactiveTag}</span>
-      <span style="color:var(--text3);font-size:11px;margin-left:auto">${esc([co?.name,site?.name].filter(Boolean).join(' · '))}</span>
+      <span style="color:var(--text3);font-size:11px;margin-left:auto">${esc([C.companies.length>1||!site?co?.name:null,site?.name].filter(Boolean).join(' · '))}</span>
     </label>`;
 }
 // Boxes the user unticked on this page. generateReport adds a deactivated person who worked in the period, ticked,
@@ -19167,8 +19185,8 @@ function _actChrome(startDate, endDate){
   const on=['actEmpFilter','actSiteFilter','actLabelFilter','actCoFilter'].some(id=>{ const el=document.getElementById(id); return el&&el.value&&el.value!=='all'; });
   document.getElementById('actFilterBtn')?.classList.toggle('on',on);
 }
-function toggleActFilters(){
-  const bar=document.getElementById('actFilterBar'), btn=document.getElementById('actFilterBtn');
+function toggleActFilters(barId, btnId){
+  const bar=document.getElementById(barId||'actFilterBar'), btn=document.getElementById(btnId||'actFilterBtn');
   if(!bar||!btn) return;
   btn.setAttribute('aria-expanded',String(bar.classList.toggle('open')));
 }
