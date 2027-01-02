@@ -1,7 +1,7 @@
 // The header and footer shared by the static pages (topic pages, /fr/ and the how-to guide), in the look of the
 // home page: navy bar, the logo with the name, one amber button, navy footer with the same four columns.
 // These pages carry no script: the phone menu is a <details> element.
-// Used by tools/seo-pages/build.mjs and tools/build-guide.mjs. After a change here, run both.
+// Used by tools/seo-pages/build.mjs, tools/build-guide.mjs and tools/build-404.mjs. After a change here, run all three.
 
 const SITE = 'https://www.punchclock.ca';
 
