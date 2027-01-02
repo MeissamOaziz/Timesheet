@@ -40,7 +40,14 @@ const B = company(2, { digest_timezone: 'Not/A_Zone', track_overtime: true });  
 const E = company(5, { track_overtime: true });                    // its employee read fails outright
 const C = company(3, { track_overtime: true });                    // tracking on: still split; after the failing one
 const F = company(6, { track_overtime: true });                    // its "own hours email" read returns an error
-const D = company(4, { track_overtime: false, payroll_report_hour: (HOUR + 1) % 24, payroll_report_delay_days: DELAY + (HOUR === 23 ? 1 : 0) });   // not its hour: nothing sent (at 11 pm the next hour is tomorrow's)
+// D's send time is the next hour on the clock, so it is not due yet: nothing sent. "The next hour" is not always
+// HOUR + 1 today, and getting it wrong puts D's send time in the past, where the catch-up sends it:
+//   23:00 to 23:59: the next hour is 00:00 tomorrow, so the send day moves one day too (hour 0 today was 23 h ago);
+//   01:00 to 01:59 on the spring-forward day: 02:00 does not exist (the function reads it as 01:00), so take 03:00.
+const hourIn60Min = Number(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hourCycle: 'h23', hour: '2-digit' })
+  .formatToParts(new Date(Date.now() + 3600000)).find((p) => p.type === 'hour').value);
+const NEXT_HOUR = HOUR === 23 ? 0 : (hourIn60Min === HOUR + 2 ? HOUR + 2 : HOUR + 1);
+const D = company(4, { track_overtime: false, payroll_report_hour: NEXT_HOUR, payroll_report_delay_days: DELAY + (HOUR === 23 ? 1 : 0) });
 const ALL = [A, B, E, C, F, D];
 db.companies.push(...ALL);
 db.__throwCo = E.id; db.__errorCo = F.id;
