@@ -2402,6 +2402,26 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 .act-dates{display:inline-flex;align-items:center;gap:6px;color:var(--text3);}
 #actLabelFilterWrap,#reportLabelWrap{display:inline-flex;}
 .act-line .rep-gen{width:auto;height:40px;margin:0;padding:0 20px;}
+/* Side menu: brand navy unless this device chose the light one (html[data-menu="light"], set before first paint).
+   Only the signed-in side menu: the phone menu, the clock-in screens and the sign-in pages are not touched. */
+html:not([data-menu="light"]) body.app-look #sideNav{background:#1B2A5C;border-right-color:#1B2A5C;scrollbar-color:rgba(255,255,255,.3) transparent;}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-item{color:rgba(255,255,255,.8);}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-item:hover{background:rgba(255,255,255,.08);color:#fff;}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-item.active{background:rgba(255,255,255,.13);color:#fff;box-shadow:inset 3px 0 0 #FFB020;}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-item:focus-visible{outline:2px solid #FFB020;outline-offset:-2px;}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-label{color:rgba(255,255,255,.6);}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-chev{color:rgba(255,255,255,.6);}
+html:not([data-menu="light"]) body.app-look #sideNav .sn-sub{border-left-color:rgba(255,255,255,.2);}
+/* Appearance box */
+#appearBox{position:fixed;z-index:1200;width:264px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg,0 24px 60px rgba(0,0,0,.3));padding:14px 16px 12px;}
+#appearBox h3{font-size:15px;font-weight:700;margin:0 0 10px;color:var(--text);letter-spacing:0;}
+#appearBox .ap-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;}
+#appearBox .ap-row>span{font-size:14px;color:var(--text2);}
+#appearBox .ap-seg{display:inline-flex;background:var(--surface2);border-radius:9px;padding:3px;gap:2px;}
+#appearBox .ap-seg button{font-family:inherit;font-size:13px;font-weight:600;border:0;background:none;color:var(--text2);padding:6px 12px;border-radius:7px;cursor:pointer;min-height:32px;white-space:nowrap;}
+#appearBox .ap-seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(16,26,64,.18);}
+#appearBox .ap-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+#appearBox .ap-note{font-size:12px;color:var(--text3);margin:8px 0 0;}
 /* Dashboard: one block per site, figures in one strip, people with their initials */
 .dash-site{margin-bottom:30px;}
 .dash-site-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
@@ -2646,7 +2666,7 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
   .emp-kv>span:first-child{flex:0 1 auto;min-width:0;}
 }
 </style>
-<script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+<script>(function(){try{var t=localStorage.getItem('pc_theme');if(t!=='dark')document.documentElement.setAttribute('data-theme','light');if(localStorage.getItem('pc_menu')==='light')document.documentElement.setAttribute('data-menu','light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 <body class="nav-sidebar">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-crew-mark" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#1B2A5C"/><rect x=".75" y=".75" width="118.5" height="118.5" rx="27.25" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.5"/><circle cx="60" cy="26" r="8" fill="#FFB020"/><circle cx="77" cy="30.6" r="5.5" fill="#fff"/><circle cx="89.4" cy="43" r="5.5" fill="#fff"/><circle cx="94" cy="60" r="5.5" fill="#fff"/><circle cx="89.4" cy="77" r="5.5" fill="#fff"/><circle cx="77" cy="89.4" r="5.5" fill="#fff"/><circle cx="60" cy="94" r="5.5" fill="#fff"/><circle cx="43" cy="89.4" r="5.5" fill="#fff"/><circle cx="30.6" cy="77" r="5.5" fill="#fff"/><circle cx="26" cy="60" r="5.5" fill="#fff"/><circle cx="30.6" cy="43" r="5.5" fill="#fff"/><circle cx="43" cy="30.6" r="5.5" fill="#fff"/><path d="M60 60V43" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></symbol>
@@ -3749,7 +3769,7 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
     </button>
     <!-- Always in the same spot, but the content follows the page you are on (showPageHelp). -->
     <button class="theme-toggle-btn" id="navHelpBtn" onclick="showPageHelp()" aria-label="Help" title="Help" style="display:none"><svg class="tt-icon"><use href="#i-nav-help"/></svg></button>
-    <button class="theme-toggle-btn" data-theme-toggle onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"><svg class="tt-icon"><use href="#i-sun"/></svg></button>
+    <button class="theme-toggle-btn" id="navAppearBtn" data-theme-toggle onclick="openAppearance(this)" aria-label="Appearance" title="Appearance" aria-haspopup="dialog" aria-expanded="false"><svg class="tt-icon"><use href="#i-sun"/></svg></button>
     <div class="lang-switcher nav-lang" id="navLangSwitcher"><button class="lang-btn active" data-lang="en" onclick="setLang('en')">EN</button><button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button></div><button class="hamburger" id="hamburgerBtn" onclick="toggleMobileMenu()" aria-label="Menu"><span></span><span></span><span></span></button>
   </div>
 </nav>
@@ -23899,6 +23919,7 @@ en:{
 'msg.loginMaybeLocked':'Too many wrong tries pause sign-in for a few minutes.',
 'common.close':'Close',
 'nav.clockInOut':'Clock In/Out','nav.dashboard':'Dashboard','nav.admin':'Admin','nav.reports':'Reports',
+'ap.title':'Appearance','ap.theme':'Theme','ap.light':'Light','ap.dark':'Dark','ap.menu':'Side menu','ap.navy':'Navy','ap.note':'Kept on this device.',
 'dash.title':'Dashboard','dash.subtitle':'Your team at a glance','dash.today':'Today','dash.yesterday':'Yesterday','dash.refresh':'↻ Refresh','dash.clockedIn':'Clocked in now','dash.hoursToday':'Hours today','dash.hoursWeek':'Hours this week','dash.activeEmps':'Active employees','dash.currentlyIn':'Currently clocked in','dash.recentActivity':'Recent activity','dash.since':'since','dash.noneIn':'Nobody is clocked in right now.','dash.noActivity':'No recent activity.','dash.noSites':'No sites to show yet. Add a site to see your dashboard.',
 'setup.title':'Finish setting up — you\'re almost there','setup.hide':'Hide','setup.progress':'{done} of {total} done',
 'setup.s1':'Create your company','setup.s1d':'Your company details and payroll settings.','setup.s1c':'Add company',
@@ -25220,6 +25241,7 @@ fr:{
 'msg.loginMaybeLocked':'Trop d’essais ratés suspendent la connexion pendant quelques minutes.',
 'common.close':'Fermer',
 'nav.clockInOut':'Entrée/Sortie','nav.dashboard':'Tableau de bord','nav.admin':'Admin','nav.reports':'Rapports',
+'ap.title':'Apparence','ap.theme':'Thème','ap.light':'Clair','ap.dark':'Sombre','ap.menu':'Menu latéral','ap.navy':'Marine','ap.note':'Conservé sur cet appareil.',
 'dash.title':'Tableau de bord','dash.subtitle':'Votre équipe en un coup d\'œil','dash.today':'Aujourd’hui','dash.yesterday':'Hier','dash.refresh':'↻ Actualiser','dash.clockedIn':'Pointés en ce moment','dash.hoursToday':'Heures aujourd\'hui','dash.hoursWeek':'Heures cette semaine','dash.activeEmps':'Employés actifs','dash.currentlyIn':'Actuellement pointés','dash.recentActivity':'Activité récente','dash.since':'depuis','dash.noneIn':'Personne n\'est pointé en ce moment.','dash.noActivity':'Aucune activité récente.','dash.noSites':'Aucun site à afficher. Ajoutez un site pour voir votre tableau de bord.',
 'setup.title':'Terminez la configuration — vous y êtes presque','setup.hide':'Masquer','setup.progress':'{done} sur {total} terminées',
 'setup.s1':'Créez votre compagnie','setup.s1d':'Les détails de votre compagnie et les paramètres de paie.','setup.s1c':'Ajouter',
@@ -26170,6 +26192,54 @@ function toggleTheme(){
   var next = cur==='light' ? 'dark' : 'light';
   setStoredTheme(next);
   applyTheme(next);
+}
+// ── APPEARANCE (theme + side menu colour), kept on this device ──
+function getMenuLook(){ return document.documentElement.getAttribute('data-menu')==='light' ? 'light' : 'navy'; }
+function setMenuLook(v){
+  try{ if(v==='light') localStorage.setItem('pc_menu','light'); else localStorage.removeItem('pc_menu'); }catch(e){}
+  if(v==='light') document.documentElement.setAttribute('data-menu','light');
+  else document.documentElement.removeAttribute('data-menu');
+}
+function closeAppearance(){
+  var b=document.getElementById('appearBox'); if(!b) return;
+  b.remove();
+  document.removeEventListener('mousedown',_appearOutside,true);
+  document.removeEventListener('keydown',_appearKey,true);
+  window.removeEventListener('resize',closeAppearance);
+  var btn=document.getElementById('navAppearBtn'); if(btn) btn.setAttribute('aria-expanded','false');
+}
+function _appearOutside(e){ var b=document.getElementById('appearBox'); if(b&&!b.contains(e.target)&&!(e.target.closest&&e.target.closest('#navAppearBtn'))) closeAppearance(); }
+function _appearKey(e){ if(e.key==='Escape'){ closeAppearance(); var btn=document.getElementById('navAppearBtn'); if(btn) btn.focus(); } }
+function _appearDraw(){
+  var b=document.getElementById('appearBox'); if(!b) return;
+  var th=document.documentElement.getAttribute('data-theme')==='light'?'light':'dark', mn=getMenuLook();
+  var seg=function(kind,val,label,on){ return '<button type="button" aria-pressed="'+(on?'true':'false')+'" onclick="appearSet(\''+kind+'\',\''+val+'\')">'+label+'</button>'; };
+  b.innerHTML='<h3>'+(t('ap.title')||'Appearance')+'</h3>'
+    +'<div class="ap-row"><span id="apThemeLbl">'+(t('ap.theme')||'Theme')+'</span><div class="ap-seg" role="group" aria-labelledby="apThemeLbl">'+seg('theme','light',t('ap.light')||'Light',th==='light')+seg('theme','dark',t('ap.dark')||'Dark',th==='dark')+'</div></div>'
+    +'<div class="ap-row"><span id="apMenuLbl">'+(t('ap.menu')||'Side menu')+'</span><div class="ap-seg" role="group" aria-labelledby="apMenuLbl">'+seg('menu','navy',t('ap.navy')||'Navy',mn==='navy')+seg('menu','light',th==='light'?(t('ap.light')||'Light'):(t('ap.dark')||'Dark'),mn==='light')+'</div></div>'
+    +'<p class="ap-note">'+(t('ap.note')||'Kept on this device.')+'</p>';
+}
+function appearSet(kind,val){
+  if(kind==='theme'){ var v=val==='dark'?'dark':'light'; setStoredTheme(v); applyTheme(v); }
+  else if(kind==='menu'){ setMenuLook(val==='light'?'light':'navy'); }
+  _appearDraw();
+  var on=document.querySelector('#appearBox .ap-seg button[onclick*="\''+kind+'\'"][aria-pressed="true"]'); if(on) on.focus();
+}
+function openAppearance(btn){
+  // Only where the side menu exists (signed in, wide screen). Anywhere else the button switches light and dark as before.
+  var side=document.getElementById('sideNav');
+  if(!side||getComputedStyle(side).display==='none'){ toggleTheme(); return; }
+  if(document.getElementById('appearBox')){ closeAppearance(); return; }
+  var b=document.createElement('div'); b.id='appearBox'; b.setAttribute('role','dialog'); b.setAttribute('aria-label',t('ap.title')||'Appearance');
+  document.body.appendChild(b); _appearDraw();
+  var r=btn.getBoundingClientRect();
+  b.style.top=(r.bottom+8)+'px';
+  b.style.left=Math.max(8,Math.min(r.right-264,window.innerWidth-272))+'px';
+  btn.setAttribute('aria-expanded','true');
+  document.addEventListener('mousedown',_appearOutside,true);
+  document.addEventListener('keydown',_appearKey,true);
+  window.addEventListener('resize',closeAppearance);
+  var first=b.querySelector('button[aria-pressed="true"]'); if(first) first.focus();
 }
 function getBrowserLang(){var bl=(navigator.language||navigator.userLanguage||'en').toLowerCase();return bl.startsWith('fr')?'fr':'en';}
 
