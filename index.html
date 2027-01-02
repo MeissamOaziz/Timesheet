@@ -2402,6 +2402,24 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 .act-dates{display:inline-flex;align-items:center;gap:6px;color:var(--text3);}
 #actLabelFilterWrap,#reportLabelWrap{display:inline-flex;}
 .act-line .rep-gen{width:auto;height:40px;margin:0;padding:0 20px;}
+/* Dashboard: one block per site, figures in one strip, people with their initials */
+.dash-site{margin-bottom:30px;}
+.dash-site-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+.dash-site-head h2{font-size:17px;font-weight:700;margin:0;letter-spacing:0;}
+.dash-site-head span{font-size:13px;color:var(--text3);}
+.dash-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:3px;background:var(--text3);}
+.dash-dot.on{background:var(--green);}
+.dash-dot.away{background:var(--amber);}
+.dash-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
+.dash-panel{padding:16px 18px 8px;}
+.dash-panel h3{font-size:15px;font-weight:600;margin:0 0 6px;color:var(--text);letter-spacing:0;}
+.dash-panel h3 .emp-count{font-size:14px;margin-left:6px;}
+.dash-row{display:flex;align-items:center;gap:12px;padding:8px 0;min-width:0;}
+.dash-row+.dash-row{border-top:1px solid var(--border);}
+.dash-row .emp-ini{width:32px;height:32px;flex-basis:32px;font-size:12px;}
+.dash-name{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere;}
+.dash-when{font-size:13px;color:var(--text2);white-space:nowrap;text-align:right;min-width:104px;font-variant-numeric:tabular-nums;}
+.dash-none{color:var(--text3);font-size:14px;padding:10px 0 14px;}
 /* Reports: the people to include, in columns; the schedule of the automatic email on one row */
 #page-reports .emp-list-check{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 14px;max-height:232px;background:none;border:0;padding:0;}
 #page-reports .emp-check-item{min-width:0;}
@@ -4142,8 +4160,8 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 <!-- ═══════════════ ADMIN PAGE ═══════════════ -->
 <div class="page" id="page-dashboard">
   <div class="page-header">
-    <div><h1 data-i18n="dash.title">Dashboard</h1><p data-i18n="dash.subtitle">Your team at a glance</p></div>
-    <button class="btn-secondary" style="width:auto;padding:9px 16px;font-size:13px" onclick="renderDashboard()"><span data-i18n="dash.refresh">↻ Refresh</span></button>
+    <div><h1 data-i18n="dash.title">Dashboard</h1><p id="dashSub"></p></div>
+    <button type="button" class="act-ibtn" onclick="renderDashboard()" title="Refresh" data-i18n-title="activity.refreshTip"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="emp-vh" data-i18n="activity.refreshTip">Refresh</span></button>
   </div>
   <div id="referralDashBanner" style="display:none"></div>
   <div id="tzDashBanner" style="display:none"></div>
@@ -9654,8 +9672,14 @@ function renderDashboard(){
   }
   sites.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
 
-  const card=(label,val,color)=>`<div class="card"><div style="font-size:11px;color:var(--text3);text-transform:var(--caps,uppercase);letter-spacing:calc(var(--caps-on,1) * .4px);font-weight:600">${label}</div><div style="font-size:24px;font-weight:700;margin-top:5px;color:var(--num-c,${color||'var(--text)'})">${val}</div></div>`;
-  const panel=(title,inner)=>`<div class="card"><div style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:6px">${title}</div>${inner}</div>`;
+  const card=(label,val,dot)=>`<div class="stat-card"><div class="lbl">${label}</div><div class="val">${dot?`<i class="dash-dot ${dot}" aria-hidden="true"></i>`:''}${val}</div></div>`;
+  const panel=(title,inner)=>`<div class="card dash-panel"><h3>${title}</h3>${inner}</div>`;
+  // "Today 14:00", "Yesterday 18:22", else "Mon, Jan 11 17:11"
+  const dloc=_appLang==='fr'?'fr-CA':'en-CA';
+  const yest=new Date(Date.now()-86400000).toLocaleDateString('en-CA');
+  const whenOf=p=>(p.punch_date===todayStr?(t('dash.today')||'Today'):p.punch_date===yest?(t('dash.yesterday')||'Yesterday'):_actDay(p.punch_date,dloc,{weekday:'short',month:'short',day:'numeric'}))+' '+fmtTime(p.punched_at);
+  const dsub=document.getElementById('dashSub');
+  if(dsub) dsub.textContent=new Date().toLocaleDateString(dloc,{weekday:'long',month:'long',day:'numeric'});
 
   function sectionFor(site){
     const co=(C.companies||[]).find(c=>c.id===site.company_id);
@@ -9694,13 +9718,13 @@ function renderDashboard(){
         }
       }
     }
-    const cards=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">
-      ${card(t('dash.clockedIn')||'Clocked in now', clockedIn.length, clockedIn.length?'var(--green)':'var(--text)')}
+    const cards=`<div class="stats-grid act-figs">
+      ${card(t('dash.clockedIn')||'Clocked in now', clockedIn.length, clockedIn.length?'on':'')}
       ${card(t('dash.hoursToday')||'Hours today', fmtH(hToday))}
       ${card(t('dash.hoursWeek')||'Hours this week', fmtH(hWeek))}
       ${card(t('dash.activeEmps')||'Active employees', emps.length)}
       ${(()=>{const off=timeOffOn(todayStr).filter(r=>empIds.has(r.emp_id));
-              return card(t('to.offToday')||'Off today', off.length, off.length?'var(--amber)':'var(--text)');})()}
+              return card(t('to.offToday')||'Off today', off.length, off.length?'away':'');})()}
     </div>`;
     // Who is away today — the thing a manager actually wants at a glance each morning.
     const offToday=timeOffOn(todayStr).filter(r=>empIds.has(r.emp_id));
@@ -9710,20 +9734,17 @@ function renderDashboard(){
           offToday.map(r=>`${esc(r.emp_name||'')} <span style="color:var(--text3)">(${_toKindLabel(r.kind)}${r.end_date!==r.start_date?', '+(t('to.until')||'until')+' '+r.end_date:''})</span>`).join(' · ')}</div>
       </div>`:'';
     const inList=clockedIn.length
-      ? clockedIn.map(({e,since})=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-weight:600">${esc(e.name)}</span><span style="font-size:13px;color:var(--text2)">${t('dash.since')||'since'} ${fmtTime(since.punched_at)}</span></div>`).join('')
-      : `<div style="color:var(--text3);font-size:13px;padding:12px 0">${t('dash.noneIn')||'Nobody is clocked in right now.'}</div>`;
+      ? clockedIn.map(({e,since})=>`<div class="dash-row">${empIniHtml(e)}<span class="dash-name">${esc(e.name)}</span><span class="dash-when">${t('dash.since')||'since'} ${fmtTime(since.punched_at)}</span></div>`).join('')
+      : `<div class="dash-none">${t('dash.noneIn')||'Nobody is clocked in right now.'}</div>`;
     const recent=punches.slice(0,6);
     const recentList=recent.length
-      ? recent.map(p=>{const isIn=p.type==='IN';return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><span style="font-weight:600">${esc(p.emp_name||'')}</span><span style="display:flex;align-items:center;gap:10px"><span style="font-size:11px;font-weight:700;padding:2px 9px;border-radius:var(--r-xl);background:${isIn?'rgba(34,197,94,.12)':'rgba(239,68,68,.12)'};color:${isIn?'var(--green)':'var(--red)'}">${badge(isIn?'punch.in':'punch.out')}</span><span style="font-size:12px;color:var(--text2);min-width:115px;text-align:right">${esc(p.punch_date)} ${fmtTime(p.punched_at)}</span></span></div>`;}).join('')
-      : `<div style="color:var(--text3);font-size:13px;padding:12px 0">${t('dash.noActivity')||'No recent activity.'}</div>`;
-    return `<section style="margin-bottom:26px">
-      <div style="display:flex;align-items:center;gap:9px;margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid var(--border)">
-        <div style="width:32px;height:32px;border-radius:var(--r-sm);background:rgba(var(--accent-rgb,79,142,247),.14);display:flex;align-items:center;justify-content:center;color:var(--accent);flex-shrink:0"><svg style="width:17px;height:17px"><use href="#i-nav-sites"/></svg></div>
-        <div><div style="font-size:15px;font-weight:700">${esc(site.name)}</div><div style="font-size:12px;color:var(--text3)">${esc(co?co.name:'')}${emps.length?(' · '+emps.length+' '+(emps.length===1?(t('site.employee')||'employee'):(t('site.employees')||'employees'))):''}</div></div>
-      </div>
+      ? recent.map(p=>{const isIn=p.type==='IN';return `<div class="dash-row">${empIniHtml(emps.find(e=>e.id===p.emp_id)||{name:p.emp_name})}<span class="dash-name">${esc(p.emp_name||'')}</span><span class="pill ${isIn?'in':'out'}">${badge(isIn?'punch.in':'punch.out')}</span><span class="dash-when" title="${esc(p.punch_date)}">${esc(whenOf(p))}</span></div>`;}).join('')
+      : `<div class="dash-none">${t('dash.noActivity')||'No recent activity.'}</div>`;
+    return `<section class="dash-site">
+      <div class="dash-site-head"><h2>${esc(site.name)}</h2><span>${esc(C.companies.length>1&&co?co.name:'')}${emps.length?((C.companies.length>1&&co?' · ':'')+emps.length+' '+(emps.length===1?(t('site.employee')||'employee'):(t('site.employees')||'employees'))):''}</span></div>
       ${cards}
       ${offBanner}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">${panel((t('dash.currentlyIn')||'Currently clocked in')+(clockedIn.length?` (${clockedIn.length})`:''), inList)}${panel(t('dash.recentActivity')||'Recent activity', recentList)}</div>
+      <div class="dash-panels">${panel((t('dash.currentlyIn')||'Currently clocked in')+(clockedIn.length?` <span class="emp-count">${clockedIn.length}</span>`:''), inList)}${panel(t('dash.recentActivity')||'Recent activity', recentList)}</div>
     </section>`;
   }
 
@@ -23878,7 +23899,7 @@ en:{
 'msg.loginMaybeLocked':'Too many wrong tries pause sign-in for a few minutes.',
 'common.close':'Close',
 'nav.clockInOut':'Clock In/Out','nav.dashboard':'Dashboard','nav.admin':'Admin','nav.reports':'Reports',
-'dash.title':'Dashboard','dash.subtitle':'Your team at a glance','dash.refresh':'↻ Refresh','dash.clockedIn':'Clocked in now','dash.hoursToday':'Hours today','dash.hoursWeek':'Hours this week','dash.activeEmps':'Active employees','dash.currentlyIn':'Currently clocked in','dash.recentActivity':'Recent activity','dash.since':'since','dash.noneIn':'Nobody is clocked in right now.','dash.noActivity':'No recent activity.','dash.noSites':'No sites to show yet. Add a site to see your dashboard.',
+'dash.title':'Dashboard','dash.subtitle':'Your team at a glance','dash.today':'Today','dash.yesterday':'Yesterday','dash.refresh':'↻ Refresh','dash.clockedIn':'Clocked in now','dash.hoursToday':'Hours today','dash.hoursWeek':'Hours this week','dash.activeEmps':'Active employees','dash.currentlyIn':'Currently clocked in','dash.recentActivity':'Recent activity','dash.since':'since','dash.noneIn':'Nobody is clocked in right now.','dash.noActivity':'No recent activity.','dash.noSites':'No sites to show yet. Add a site to see your dashboard.',
 'setup.title':'Finish setting up — you\'re almost there','setup.hide':'Hide','setup.progress':'{done} of {total} done',
 'setup.s1':'Create your company','setup.s1d':'Your company details and payroll settings.','setup.s1c':'Add company',
 'setup.s2':'Add your first site','setup.s2d':'A location where your team clocks in — a store, office, or job site.','setup.s2c':'Add site',
@@ -25199,7 +25220,7 @@ fr:{
 'msg.loginMaybeLocked':'Trop d’essais ratés suspendent la connexion pendant quelques minutes.',
 'common.close':'Fermer',
 'nav.clockInOut':'Entrée/Sortie','nav.dashboard':'Tableau de bord','nav.admin':'Admin','nav.reports':'Rapports',
-'dash.title':'Tableau de bord','dash.subtitle':'Votre équipe en un coup d\'œil','dash.refresh':'↻ Actualiser','dash.clockedIn':'Pointés en ce moment','dash.hoursToday':'Heures aujourd\'hui','dash.hoursWeek':'Heures cette semaine','dash.activeEmps':'Employés actifs','dash.currentlyIn':'Actuellement pointés','dash.recentActivity':'Activité récente','dash.since':'depuis','dash.noneIn':'Personne n\'est pointé en ce moment.','dash.noActivity':'Aucune activité récente.','dash.noSites':'Aucun site à afficher. Ajoutez un site pour voir votre tableau de bord.',
+'dash.title':'Tableau de bord','dash.subtitle':'Votre équipe en un coup d\'œil','dash.today':'Aujourd’hui','dash.yesterday':'Hier','dash.refresh':'↻ Actualiser','dash.clockedIn':'Pointés en ce moment','dash.hoursToday':'Heures aujourd\'hui','dash.hoursWeek':'Heures cette semaine','dash.activeEmps':'Employés actifs','dash.currentlyIn':'Actuellement pointés','dash.recentActivity':'Activité récente','dash.since':'depuis','dash.noneIn':'Personne n\'est pointé en ce moment.','dash.noActivity':'Aucune activité récente.','dash.noSites':'Aucun site à afficher. Ajoutez un site pour voir votre tableau de bord.',
 'setup.title':'Terminez la configuration — vous y êtes presque','setup.hide':'Masquer','setup.progress':'{done} sur {total} terminées',
 'setup.s1':'Créez votre compagnie','setup.s1d':'Les détails de votre compagnie et les paramètres de paie.','setup.s1c':'Ajouter',
 'setup.s2':'Ajoutez votre premier site','setup.s2d':'Un lieu où votre équipe pointe — magasin, bureau ou chantier.','setup.s2c':'Ajouter un site',
