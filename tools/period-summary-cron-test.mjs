@@ -40,7 +40,7 @@ const B = company(2, { digest_timezone: 'Not/A_Zone', track_overtime: true });  
 const E = company(5, { track_overtime: true });                    // its employee read fails outright
 const C = company(3, { track_overtime: true });                    // tracking on: still split; after the failing one
 const F = company(6, { track_overtime: true });                    // its "own hours email" read returns an error
-const D = company(4, { track_overtime: false, payroll_report_hour: (HOUR + 1) % 24 });   // not its hour: nothing sent
+const D = company(4, { track_overtime: false, payroll_report_hour: (HOUR + 1) % 24, payroll_report_delay_days: DELAY + (HOUR === 23 ? 1 : 0) });   // not its hour: nothing sent (at 11 pm the next hour is tomorrow's)
 const ALL = [A, B, E, C, F, D];
 db.companies.push(...ALL);
 db.__throwCo = E.id; db.__errorCo = F.id;
