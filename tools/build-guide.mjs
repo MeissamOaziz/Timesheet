@@ -34,7 +34,7 @@ const L = {
       'clock-in-with-a-pin': { t: 'Clock in with a PIN', plan: 'Every plan', note: '',
         steps: ['Open <b>Clock In/Out</b> and pick the site.', 'Choose your name.', 'Tap <b>IN</b> (or <b>OUT</b> at the end of the shift).', 'Enter your 4-digit PIN.', 'Done: the dashboard shows it right away.'] },
       'fix-a-missed-clock-out': { t: 'Fix a forgotten clock-out', plan: 'Starter plan and up', note: 'Every change is kept in the activity log. If a strict site refused an employee’s phone clock-out because they had already left, their phone offers to send their real time instead: you approve it under Missed Punch Requests in Activity, which shows how far they were.',
-        steps: ['Open <b>Activity</b>.', 'Press <b>Add Punch</b>.', 'Choose the employee who forgot.', 'Type: <b>OUT</b>, then the time they left.', 'Press <b>Add Punch</b>. The hours are right again.'] },
+        steps: ['Open <b>Activity</b>.', 'Press <b>Add punch</b>.', 'Choose the employee who forgot.', 'Type: <b>OUT</b>, then the time they left.', 'Press <b>Add Punch</b>. The hours are right again.'] },
       'find-or-reset-a-pin': { t: 'Forgot their PIN? See it or give a new one', plan: 'Every plan', note: 'Give a new PIN to the employee in person.',
         steps: ['Open <b>Employees</b>.', 'To see their PIN, press the <b>eye</b> next to the four dots (on a phone, tap their name first).', 'To give a new one, press <b>Edit</b>.', 'Press <b>Random</b> for a new 4-digit PIN, then <b>Save</b>. The old PIN stops working.'] },
       'approve-time-off': { t: 'Approve a time-off request', plan: 'Starter plan and up', note: 'Employees ask from the employee portal, on their phone or any browser. Nothing to install.',

@@ -172,8 +172,8 @@ const SHOTS = [
     before: async p => { await p.evaluate(() => { try { generateReport(); } catch(e){} }); await sleep(900); },
     title: T('Payroll day — get your hours out', 'Jour de paie — sortez vos heures'),
     annotate: [
-      { fn:'badge', sel:'#page-reports .filter-bar', n:'1', corner:'tl' },
-      { fn:'arrow', sel:'#page-reports .filter-bar', side:'bottom',
+      { fn:'badge', sel:'#repFilterBar', n:'1', corner:'tl' },
+      { fn:'arrow', sel:'#repFilterBar', side:'bottom',
         text: T('Pick the period, then Generate', 'Choisissez la période, puis Générer') },
       { fn:'badge', sel:'.export-btns', n:'2', corner:'tr' },
       { fn:'ring',  sel:'.export-btns' },
@@ -188,9 +188,9 @@ const SHOTS = [
     annotate: [
       { fn:'badge', sel:'#actViewPunch', n:'1', corner:'tr' },
       { fn:'ring',  sel:'#actViewPunch' },
-      { fn:'badge', sel:'#activityBody tr:first-child button', n:'2', corner:'tl' },
-      { fn:'ring',  sel:'#activityBody tr:first-child button' },
-      { fn:'arrow', sel:'#activityBody tr:first-child button', side:'auto',
+      { fn:'badge', sel:'#activityBody tr:first-child .emp-edit', n:'2', corner:'tl' },
+      { fn:'ring',  sel:'#activityBody tr:first-child .emp-edit' },
+      { fn:'arrow', sel:'#activityBody tr:first-child .emp-edit', side:'auto',
         text: T('Edit any punch — every change\nis logged', 'Modifiez tout pointage — chaque\nchangement est journalisé') },
     ],
   },

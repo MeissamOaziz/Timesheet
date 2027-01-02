@@ -162,7 +162,7 @@ const VIDEOS = [
       await v.cap(1, T('Open Activity', 'Ouvrez Activité'));              await v.wait(700);
       await v.nav('activity');
       await v.wait(900);
-      await v.cap(2, T('Press Add Punch', 'Touchez Ajouter un pointage')); await v.wait(500);
+      await v.cap(2, T('Press Add punch', 'Touchez Ajouter un pointage')); await v.wait(500);
       await v.tap('#addPunchBtn', 1100);
       await v.cap(3, T('Choose the employee who forgot', 'Choisissez l’employé qui a oublié')); await v.wait(500);
       await v.page.evaluate(() => { const s = document.getElementById('addPunchEmp'); const e = C.employees.find(e => e.name.startsWith('David')); s.value = e.id; });
@@ -541,16 +541,16 @@ const OVERLAY_CSS = `
   #pcToast{display:none!important}
   #vCur{position:fixed;left:0;top:0;width:var(--vc,26px);height:var(--vc,26px);z-index:2147483647;pointer-events:none;transform:translate(60vw,60vh)}
   #vCur svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-  #vRip{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(79,142,247,.35);z-index:2147483646;pointer-events:none;opacity:0}
+  #vRip{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,176,32,.45);z-index:2147483646;pointer-events:none;opacity:0}
   #vRip.go{animation:vrip .45s ease-out}
   @keyframes vrip{0%{opacity:.9;scale:.3}100%{opacity:0;scale:1.5}}
-  #vCap{position:fixed;left:50%;top:var(--vct,18px);transform:translateX(-50%);z-index:2147483645;pointer-events:none;background:rgba(20,24,44,.94);color:#fff;font:600 var(--vcf,24px)/1.3 "DM Sans",system-ui,sans-serif;padding:var(--vcp,14px 26px);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);max-width:88vw;text-align:center;opacity:0;transition:opacity .25s}
+  #vCap{position:fixed;left:50%;top:var(--vct,18px);transform:translateX(-50%);z-index:2147483645;pointer-events:none;background:rgba(27,42,92,.96);color:#fff;font:600 var(--vcf,24px)/1.3 "Inter",system-ui,sans-serif;padding:var(--vcp,14px 26px);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);max-width:88vw;text-align:center;opacity:0;transition:opacity .25s}
   #vCap.on{opacity:1}
-  #vCap b{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:#4f8ef7;font-size:.72em;margin-right:.55em;vertical-align:.12em}
-  #vCard{position:fixed;inset:0;z-index:2147483644;background:#141a33;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--vgap,18px);font-family:"DM Sans",system-ui,sans-serif;opacity:1;transition:opacity .5s;pointer-events:none;padding:0 8vw;text-align:center}
+  #vCap b{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:#FFB020;color:#1A1404;font-size:.72em;margin-right:.55em;vertical-align:.12em}
+  #vCard{position:fixed;inset:0;z-index:2147483644;background:#1B2A5C;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--vgap,18px);font-family:"Inter",system-ui,sans-serif;opacity:1;transition:opacity .5s;pointer-events:none;padding:0 8vw;text-align:center}
   #vCard.off{opacity:0}
-  #vCard .k{font-size:var(--vk,20px);letter-spacing:.12em;text-transform:uppercase;color:#9db8ff;font-weight:600}
-  #vCard .t{font-size:var(--vt,58px);font-weight:700;letter-spacing:-.02em;max-width:1000px;line-height:1.1}
+  #vCard .k{font-family:"Archivo","Inter",system-ui,sans-serif;font-size:var(--vk,22px);color:#FFB020;font-weight:700}
+  #vCard .t{font-family:"Archivo","Inter",system-ui,sans-serif;font-size:var(--vt,58px);font-weight:700;letter-spacing:-.02em;max-width:1000px;line-height:1.1}
   #vCard .s{font-size:var(--vs,24px);color:#c9d2ee}
   #vCard svg{width:var(--vlogo,84px);height:var(--vlogo,84px)}
   body.v-hide-cursor #vCur{display:none}`;

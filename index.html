@@ -2404,14 +2404,15 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 .act-line .rep-gen{width:auto;height:40px;margin:0;padding:0 20px;}
 /* Side menu: brand navy unless this device chose the light one (html[data-menu="light"], set before first paint).
    Only the signed-in side menu: the phone menu, the clock-in screens and the sign-in pages are not touched. */
-html:not([data-menu="light"]) body.app-look #sideNav{background:#1B2A5C;border-right-color:#1B2A5C;scrollbar-color:rgba(255,255,255,.3) transparent;}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-item{color:rgba(255,255,255,.8);}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-item:hover{background:rgba(255,255,255,.08);color:#fff;}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-item.active{background:rgba(255,255,255,.13);color:#fff;box-shadow:inset 3px 0 0 #FFB020;}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-item:focus-visible{outline:2px solid #FFB020;outline-offset:-2px;}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-label{color:rgba(255,255,255,.6);}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-chev{color:rgba(255,255,255,.6);}
-html:not([data-menu="light"]) body.app-look #sideNav .sn-sub{border-left-color:rgba(255,255,255,.2);}
+/* Not tied to the new-look class: the Clock In/Out page does not carry it, and the menu must not change colour there. */
+html:not([data-menu="light"]) body.nav-authed #sideNav{background:#1B2A5C;border-right-color:#1B2A5C;scrollbar-color:rgba(255,255,255,.3) transparent;}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-item{color:rgba(255,255,255,.8);}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-item:hover{background:rgba(255,255,255,.08);color:#fff;}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-item.active{background:rgba(255,255,255,.13);color:#fff;box-shadow:inset 3px 0 0 #FFB020;}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-item:focus-visible{outline:2px solid #FFB020;outline-offset:-2px;}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-label{color:rgba(255,255,255,.6);}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-chev{color:rgba(255,255,255,.6);}
+html:not([data-menu="light"]) body.nav-authed #sideNav .sn-sub{border-left-color:rgba(255,255,255,.2);}
 /* Appearance box */
 #appearBox{position:fixed;z-index:1200;width:264px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg,0 24px 60px rgba(0,0,0,.3));padding:14px 16px 12px;}
 #appearBox h3{font-size:15px;font-weight:700;margin:0 0 10px;color:var(--text);letter-spacing:0;}
@@ -2458,6 +2459,7 @@ html:not([data-menu="light"]) body.app-look #sideNav .sn-sub{border-left-color:r
 :where(body.app-look) .company-card h3{font-size:16px!important;}
 :where(body.app-look) .company-card .meta{font-size:13px;}
 :where(body.app-look) .company-card .actions{gap:8px;}
+:where(body.app-look) #sitesGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,410px),1fr));}
 :where(body.app-look) .company-card .actions button,:where(body.app-look) .site-item .site-kiosk{font-size:13px!important;padding:7px 12px!important;}
 /* Time Off: the filters are one quiet line */
 :where(body.app-look) #page-timeoff .filter-bar{margin-top:16px!important;}
