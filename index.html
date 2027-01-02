@@ -10433,11 +10433,10 @@ function isLoggedIn(){return !!Sess.get();}
 // ═══════════════════════════════════════════════════
 // SUPER ADMIN HELPERS
 // ═══════════════════════════════════════════════════
-const SUPER_ADMIN_EMAIL = 'meissam.h.p@gmail.com';
-
 function isSuperAdmin() {
   const s = Sess.get();
-  return s && (s.role === 'super_admin' || s.email === SUPER_ADMIN_EMAIL);
+  // The role comes from the server's own row at sign-in, and the server checks it again on every request.
+  return s && s.role === 'super_admin';
 }
 function isManager(){
   return Sess.get()?.role==='manager';
@@ -16455,8 +16454,8 @@ function openEditAdminModal(id){
     document.getElementById('editAdminPlan').value = a.plan||'free';
     document.getElementById('editAdminStatus').value = a.status||'active';
     document.getElementById('editAdminMsg').innerHTML='';
-    // Prevent editing super admin role if it's the main super admin email
-    document.getElementById('editAdminRole').disabled = a.email===SUPER_ADMIN_EMAIL;
+    // A super admin's role is not changed from this form (Status still cuts the access)
+    document.getElementById('editAdminRole').disabled = a.role==='super_admin';
     openModal('editAdminModal');
   }).catch(e=>uiAlert(e.message));
 }
