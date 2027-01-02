@@ -127,9 +127,15 @@ const credits = (cus) => (stripe.balance[cus] ?? []).map((t) => t.amount);
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
 const mails = [];
+const evening = { rows: [], down: false };   // the queue for the owner's 8 pm email
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url), method = (init.method || 'GET').toUpperCase();
   if (u.startsWith('https://api.stripe.com/')) return stripeApi(method, u, init);
+  if (u.includes('/rest/v1/owner_evening_notes')) {
+    if (evening.down) return new Response('{}', { status: 503 });
+    if (method === 'POST') { const x = JSON.parse(init.body); if (!evening.rows.some((y) => y.id === x.id)) evening.rows.push(x); return new Response(null, { status: 201 }); }
+    return method === 'GET' ? new Response('[]', { status: 200 }) : new Response(null, { status: 204 });
+  }
   if (u.includes('/rest/v1/')) return rest(method, u, init);
   if (u.includes('resend.com')) { const m = JSON.parse(init.body); mails.push({ to: m.to[0], subject: m.subject, html: m.html }); return new Response('{}', { status: 200 }); }
   return new Response('{}', { status: 200 });
@@ -199,7 +205,8 @@ console.log('\n── the reward: two halves, month one and month two ──');
   ok('the reward row is delivered and holds the Stripe transaction', db.referral_rewards.length === 1 && db.referral_rewards[0].status === 'delivered' && db.referral_rewards[0].stripe_txn_id === 'cbtxn_1');
   ok('the credit names its reward row (metadata)', stripe.balance.cus_R[0].metadata.referral_reward_id === db.referral_rewards[0].id);
   ok('nothing is credited to the referred account', credits('cus_N').length === 0);
-  ok('the owner is told by email', mails.some((m) => m.to === 'meissam.h.p@gmail.com' && /Referral credit CAD 9\.75/.test(m.subject)));
+  const told = evening.rows.filter((x) => x.kind === 'referral');
+  ok('the owner is told in the 8 pm email, not at once', told.length === 1 && /^CAD 9\.75 — /.test(told[0].subject) && /part 1 of 2/.test(told[0].message) && !mails.some((m) => /^Referral credit CAD/.test(m.subject)), JSON.stringify(told));
   const toR = mails.filter((m) => m.to === 'R@R.test');
   ok('the referrer gets their own email, in English and French', toR.length === 1 && /Referral credit: \$9\.75 \| Crédit de parrainage : 9,75 \$/.test(toR[0].subject)
     && /added to your account/.test(toR[0].html) && /ajouté à votre compte/.test(toR[0].html), JSON.stringify(toR.map((m) => m.subject)));
@@ -219,7 +226,10 @@ console.log('\n── the reward: two halves, month one and month two ──');
   await paid(invoice('in_addon', 'cus_N', { price: SCHED, total: 1495, paidAt: NOW + 30 * DAY }));
   ok('an add-on charged alone is not a second month', refRow().status === 'first_paid');
 
-  await paid(invoice('in_2', 'cus_N', { paidAt: NOW + 31 * DAY }));
+  evening.down = true;
+  await paid(invoice('in_2', 'cus_N', { paidAt: NOW + 31 * DAY })); evening.down = false;
+  const now2 = mails.filter((m) => /^Referral credit CAD 9\.74 \(part 2 of 2\)/.test(m.subject));
+  ok('the evening queue is down: the owner is mailed at once, once, and the credit is given', now2.length === 1 && now2[0].to === 'meissam.h.p@gmail.com' && credits('cus_R').length === 2);
   ok('second paid month completes the referral', refRow().status === 'completed' && refRow().second_invoice_id === 'in_2');
   ok('half 2 is $9.74', JSON.stringify(credits('cus_R')) === '[-975,-974]', JSON.stringify(credits('cus_R')));
   ok('the two halves add up to $19.49 exactly', sum(credits('cus_R')) === -1949);

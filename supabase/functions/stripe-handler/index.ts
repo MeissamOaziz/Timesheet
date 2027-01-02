@@ -283,9 +283,9 @@ async function sendMail(to: string, subject: string, html: string, idempotencyKe
 async function sendOwnerEmail(subject: string, html: string, idempotencyKey?: string): Promise<void> {
   await sendMail(OWNER_INBOX, subject, html, idempotencyKey);
 }
-// Keeps a payment for the 8 pm email; false = not kept, the caller mails it now. The id comes from the Stripe event, so a
-// redelivery finds the same row, or the (owner_note, id) mark once the evening email went out: never listed twice.
-async function keepForEvening(eventId: string, subject: string, message: string): Promise<boolean> {
+// Keeps a payment or referral credit for the 8 pm email; false = not kept, the caller mails it now. The id comes from
+// `key` (the Stripe event, the reward row), so a repeat finds the same row, or the (owner_note, id) mark once the evening email went out: never listed twice.
+async function keepForEvening(kind: "payment" | "referral", key: string, subject: string, message: string): Promise<boolean> {
   const queue = (query: string, init: RequestInit = {}) => fetch(`${SUPABASE_URL}/rest/v1/owner_evening_notes${query}`, {
     ...init,
     headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
@@ -294,14 +294,14 @@ async function keepForEvening(eventId: string, subject: string, message: string)
   // An older row still there means that the 8 pm email is not going out.
   const old = await queue(`?select=id&limit=1&created_at=lt.${new Date(Date.now() - 26 * 3600000).toISOString()}`);
   const rows = old?.ok ? await old.json().catch(() => null) : null;
-  if (!Array.isArray(rows) || rows.length) { console.error("evening payment: queue stuck or unreadable, mailed now instead"); return false; }
-  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`payment:${eventId}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (!Array.isArray(rows) || rows.length) { console.error(`evening ${kind}: queue stuck or unreadable, mailed now instead`); return false; }
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${kind}:${key}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
   const cut = (s: string, n: number) => [...s].slice(0, n).join("");   // whole characters, the table's own limits
-  const q = await queue("?on_conflict=id", { method: "POST", body: JSON.stringify({ id, kind: "payment", subject: cut(subject, 300), message: cut(message, 10000) }) });
+  const q = await queue("?on_conflict=id", { method: "POST", body: JSON.stringify({ id, kind, subject: cut(subject, 300), message: cut(message, 10000) }) });
   if (q?.ok) return true;
   await queue(`?id=eq.${id}`, { method: "DELETE" });   // stored after all, but the answer was lost: not told twice
-  console.error("evening payment: not stored, mailed now instead");
+  console.error(`evening ${kind}: not stored, mailed now instead`);
   return false;
 }
 async function notifyPayment(invoice: any, adminId: string, eventId: string, stillHeld = false, rows: Array<[string, string]> = []): Promise<void> {
@@ -316,7 +316,7 @@ async function notifyPayment(invoice: any, adminId: string, eventId: string, sti
   const customerLabel = companies.length ? companies.join(", ") : (contact?.name || contact?.email || "Unknown customer");
   // At once: the account is still on hold, or a line asks him to look in Stripe. Only "N cancelled" asks for nothing.
   const nothingToDo = !stillHeld && rows.every(([, v]) => /^\d+ cancelled \(/.test(v));
-  if (nothingToDo && await keepForEvening(eventId, `${currency} ${amount} — ${customerLabel}`, [
+  if (nothingToDo && await keepForEvening("payment", eventId, `${currency} ${amount} — ${customerLabel}`, [
     reason, `Item: ${planLabel}`, `Email: ${contact?.email || "—"}`, ...rows.map(([k, v]) => `${k}: ${v}`), `Stripe customer: ${invoice.customer ?? ""}`,
   ].join("\n"))) return;
   const html = paymentEmailHtml({
@@ -660,8 +660,12 @@ async function deliverReferralReward(row: any, refIn?: any): Promise<string> {
   await notifyReferrer(row, "delivered");
   const amount = (Number(row.amount_cents) / 100).toFixed(2);
   const contact = await getAdminContact(row.referrer_admin_id);
-  await sendOwnerEmail(`Referral credit ${String(row.currency || "cad").toUpperCase()} ${amount} (part ${row.half} of 2)`,
-    `<p>A referral credit of <strong>${escHtml(amount)}</strong> was added to the Stripe balance of ${escHtml(contact?.name || "")} (${escHtml(contact?.email || "")}).</p><p>Part ${escHtml(row.half)} of 2. Referral ${escHtml(row.referral_id)}.</p>`);
+  const money = `${String(row.currency || "cad").toUpperCase()} ${amount}`;
+  // Nothing to do for the owner: told in the 8 pm email. The referrer's own email went out just above.
+  if (await keepForEvening("referral", String(row.id), `${money} — ${contact?.name || contact?.email || "Unknown customer"}`,
+    `Added to the Stripe balance, part ${row.half} of 2\nEmail: ${contact?.email || "—"}\nReferral: ${row.referral_id}`)) return "delivered";
+  await sendOwnerEmail(`Referral credit ${money} (part ${row.half} of 2)`,
+    `<p>A referral credit of <strong>${escHtml(amount)}</strong> was added to the Stripe balance of ${escHtml(contact?.name || "")} (${escHtml(contact?.email || "")}).</p><p>Part ${escHtml(row.half)} of 2. Referral ${escHtml(row.referral_id)}.</p>`, `referral-credit-${row.id}`);
   return "delivered";
 }
 // The referrer's own email, English then French (no language is stored for an account). It never names the

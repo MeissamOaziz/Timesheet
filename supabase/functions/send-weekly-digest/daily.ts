@@ -1,6 +1,6 @@
 // The owner's evening email: new registrations (2026-12-30), the support agent's routine summaries (2027-01-01) and
-// payments received (2027-01-02), instead of one email each. Summaries and payments wait in owner_evening_notes, filled by
-// send-support-reply ("evening": true) and by stripe-handler (kind "payment").
+// payments received and referral credits (2027-01-02), instead of one email each. All but the registrations wait in
+// owner_evening_notes, filled by send-support-reply ("evening": true) and by stripe-handler (kinds "payment", "referral").
 // Called by pg_cron through index.ts, action "daily_signups", after the caller check there.
 //
 // Who is listed: every primary account (no parent, not a super admin), read from the admins table. The old email was
@@ -11,7 +11,7 @@
 //     provider accepted the email, so a failed run leaves its accounts for the next one, whenever that is.
 //   * the evening's list stops at 8 pm, so every retry that evening holds the same accounts and carries the same
 //     Idempotency-Key: if the email went out but the rows could not be written, the provider does not deliver it twice.
-//   * a summary or payment is "told" the same way, (owner_note, <note id>), in the same single write, and is then deleted from the
+//   * a summary, payment or credit is "told" the same way, (owner_note, <note id>), in the same single write, and is then deleted from the
 //     queue. If only the deletion fails, the mark keeps it out of the next email, which deletes it.
 //   * (signup_digest_day, <Montreal date>) closes the evening, so the later cron calls are retries and nothing else.
 // Time: the cron fires hourly over the evening in UTC; localHour() decides, so summer time needs no change.
@@ -40,10 +40,13 @@ export function buildDailySignups(rows: Listed[], now: Date, waiting = 0, notes:
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const day = fmt(now, { month: "long", day: "numeric" });
   const title = count(rows.length, "new registration", "new registrations");
-  const isPayment = (x: Note) => x.kind === "payment";
-  const payments = notes.filter(isPayment), support = notes.filter((x) => !isPayment(x));
-  const paymentsTitle = count(payments.length, "payment received", "payments received");
-  const supportTitle = count(support.length, "support summary", "support summaries");
+  // One part per kind, in this order; anything unknown is shown with the support summaries, never dropped.
+  const kindOf = (x: Note) => x.kind === "payment" || x.kind === "referral" ? x.kind : "support";
+  const parts = ([["payment", "payment received", "payments received"], ["referral", "referral credit", "referral credits"],
+    ["support", "support summary", "support summaries"]] as const).map(([kind, one, many]) => {
+    const list = notes.filter((x) => kindOf(x) === kind);
+    return { kind, list, title: count(list.length, one, many), later: held.filter((x) => kindOf(x) === kind).length };
+  }).filter((p) => p.list.length);
   const line = (label: string, value: string) =>
     `<tr><td style="padding:2px 12px 2px 0;color:#64748b;white-space:nowrap;vertical-align:top">${label}</td><td style="padding:2px 0;color:#1e293b;word-break:break-word">${esc(value)}</td></tr>`;
   const cards = rows.map((a) => `
@@ -69,11 +72,11 @@ export function buildDailySignups(rows: Listed[], now: Date, waiting = 0, notes:
     <h1 style="margin:0 0 14px;font-size:18px;color:#1e293b">${heading}</h1>${inner}
   </div>`;
   return {
-    subject: `${rows.length ? "🆕" : payments.length ? "💰" : "🎧"} ${[rows.length && title, payments.length && paymentsTitle, support.length && supportTitle].filter(Boolean).join(", ")} — PunchClock Crew, ${day}`,
+    subject: `${rows.length ? "🆕" : parts.some((p) => p.kind !== "support") ? "💰" : "🎧"} ${[rows.length && title, ...parts.map((p) => p.title)].filter(Boolean).join(", ")} — PunchClock Crew, ${day}`,
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif;">
 <div style="max-width:560px;margin:0 auto;padding:28px 16px;">
-  <div style="text-align:center;margin-bottom:20px;font-size:20px;font-weight:700;color:#4f8ef7"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</div>${rows.length ? box(title, cards + moreLine(waiting)) : ""}${payments.length ? box(paymentsTitle, noteCards(payments) + moreLine(held.filter(isPayment).length)) : ""}${support.length ? box(supportTitle, noteCards(support) + moreLine(held.filter((x) => !isPayment(x)).length)) : ""}
+  <div style="text-align:center;margin-bottom:20px;font-size:20px;font-weight:700;color:#4f8ef7"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</div>${rows.length ? box(title, cards + moreLine(waiting)) : ""}${parts.map((p) => box(p.title, noteCards(p.list) + moreLine(p.later))).join("")}
   <p style="text-align:center;color:#94a3b8;font-size:11px;line-height:1.6;margin-top:18px">Times are Montreal time. Sent once in the evening, only on days with something to report. Failed payments, call requests and urgent support messages still come right away.</p>
 </div></body></html>`,
   };
@@ -118,7 +121,7 @@ export async function runDailySignups(env: Env, now: Date, dryRun = false): Prom
   const cutoff = dryRun ? now.getTime() : Math.floor(now.getTime() / 3600000) * 3600000 - (localHour(now) - SEND_HOUR) * 3600000;
   const pending = accounts.filter((a) => !told.has(a.id) && Date.parse(a.created_at) <= cutoff);
   const batch = pending.slice(0, MAX_LISTED);
-  // The support agent's routine summaries and the payments received, same 8 pm limit. Marked ones were already sent: only their deletion is missing.
+  // The support agent's routine summaries, the payments received and the referral credits, same 8 pm limit. Marked ones were already sent: only their deletion is missing.
   const queued = (await readAll<Note>(env, "owner_evening_notes?select=id,created_at,subject,message,kind&order=created_at.asc,id.asc"))
     .filter((x) => Date.parse(x.created_at) <= cutoff);
   const sentNotes = new Set(queued.length ? (await readAll<{ ref_key: string }>(env,
@@ -146,8 +149,9 @@ export async function runDailySignups(env: Env, now: Date, dryRun = false): Prom
     return { ...a, company: own.map((c) => c.name).join(", "), companyId: own[0]?.id ?? null };
   });
   const { subject, html } = buildDailySignups(rows, now, pending.length - batch.length, notes, fresh.filter((x) => !notes.includes(x)));
-  const paid = notes.filter((x) => x.kind === "payment").length, summaries = notes.length - paid;
-  if (dryRun) return { status: 200, body: { ok: true, dry_run: true, listed: rows.length, notes: summaries, payments: paid, subject, html } };
+  const paid = notes.filter((x) => x.kind === "payment").length, credits = notes.filter((x) => x.kind === "referral").length;
+  const summaries = notes.length - paid - credits;
+  if (dryRun) return { status: 200, body: { ok: true, dry_run: true, listed: rows.length, notes: summaries, payments: paid, referrals: credits, subject, html } };
 
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode([...rows, ...notes].map((r) => r.id).sort().join(",")));
   const key = `signup-digest-${today}-` + [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -169,6 +173,6 @@ export async function runDailySignups(env: Env, now: Date, dryRun = false): Prom
   await mark(env, [day, ...rows.map((r) => ({ alert_type: "signup_digest", ref_key: r.id, company_id: r.companyId })),
     ...notes.map((x) => ({ alert_type: "owner_note", ref_key: x.id, company_id: null }))]);
   await dropSent(queued.filter((x) => sentNotes.has(x.id) || notes.includes(x)).map((x) => x.id));
-  console.log(`evening email: ${rows.length} registrations, ${paid} payments, ${summaries} support summaries`);
-  return { status: 200, body: { ok: true, listed: rows.length, notes: summaries, payments: paid } };
+  console.log(`evening email: ${rows.length} registrations, ${paid} payments, ${credits} referral credits, ${summaries} support summaries`);
+  return { status: 200, body: { ok: true, listed: rows.length, notes: summaries, payments: paid, referrals: credits } };
 }

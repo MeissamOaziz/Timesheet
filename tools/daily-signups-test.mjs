@@ -213,6 +213,20 @@ ok('the same payment told again by Stripe the next day: dropped, no second email
 world(); pay('2026-12-30T14:10:00Z', '19.49', '<img src=x onerror=alert(1)>'); await run('2026-12-31T01:05:00Z');
 ok('markup in a company name is escaped, and stays out of the subject', !/<img src=x/.test(W.mails[0].html) && !/img/.test(W.mails[0].subject));
 
+say('\n── referral credits ──');
+const credit = (at, amount, co) => note(at, `CAD ${amount} — ${co}`, 'Added to the Stripe balance, part 1 of 2\nEmail: referrer@example.test\nReferral: sample', 'referral');
+world();
+pay('2026-12-30T14:10:00Z', '19.49', 'Sample Garage Ltd.'); credit('2026-12-30T14:11:00Z', '9.75', 'Marie Exemple'); note('2026-12-30T20:02:00Z', 'Support run: 1 ignored (sales pitch)', 'One automated sales pitch. No reply sent.');
+r = await run('2026-12-31T01:05:00Z');
+ok('payments, credits and summaries each counted', r.payments === 1 && r.referrals === 1 && r.notes === 1 && /^💰 1 payment received, 1 referral credit, 1 support summary — /.test(W.mails[0].subject), W.mails[0].subject);
+const cb = W.mails[0].html, iC = cb.indexOf('1 referral credit</h1>');
+ok('a credit has its own part, never counted as money received', iC > cb.indexOf('CAD 19.49') && cb.indexOf('CAD 9.75') > iC && cb.indexOf('1 support summary</h1>') > cb.indexOf('CAD 9.75'));
+const at4 = process.argv.indexOf('--html4'); if (at4 > 0) fs.writeFileSync(process.argv[at4 + 1], cb);
+world(); credit('2026-12-30T14:11:00Z', '9.75', 'A'); credit('2026-12-30T14:12:00Z', '9.75', 'B'); await run('2026-12-31T01:05:00Z');
+ok('credits alone are sent too', /^💰 2 referral credits — /.test(W.mails[0].subject) && !W.notes.length);
+world(); note('2026-12-30T14:11:00Z', 'Odd', 'x', 'something-new'); await run('2026-12-31T01:05:00Z');
+ok('an unknown kind is shown, not lost', /Odd/.test(W.mails[0].html) && !W.notes.length);
+
 say('\n── attacks ──');
 world(); add('2026-12-30T15:00:00Z');
 for (const [t, n] of [[null, 'no key'], ['public-anon-key', 'the public key'], ['x'.repeat(40), 'a wrong key of the right length']]) {
