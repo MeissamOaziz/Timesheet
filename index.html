@@ -2452,8 +2452,25 @@ html:not([data-menu="light"]) body.app-look #sideNav .sn-sub{border-left-color:r
 :where(body.app-look) #reportTableBody td[style*="var(--green)"],:where(body.app-look) #reportTableBody td[style*="var(--red)"],
 :where(body.app-look) #reportCardsContainer span[style*="var(--green)"],:where(body.app-look) #reportCardsContainer span[style*="var(--red)"]{color:var(--text)!important;}
 /* Missed punch requests (Dashboard, Activity, Reports): a plain card with an amber edge */
-:where(body.app-look) .missedPunchSection{border:1px solid var(--border)!important;border-left:3px solid var(--amber)!important;border-radius:10px!important;}
-:where(body.app-look) .missedPunchSection h3{color:var(--text)!important;font-size:15px!important;}
+:where(body.app-look) .missedPunchSection,:where(body.app-look) .amber-box{border:1px solid var(--border)!important;border-left:3px solid var(--amber)!important;border-radius:10px!important;}
+:where(body.app-look) .missedPunchSection h3,:where(body.app-look) .amber-box h3{color:var(--text)!important;font-size:15px!important;}
+/* Sites: larger card text, three plain buttons */
+:where(body.app-look) .company-card h3{font-size:16px!important;}
+:where(body.app-look) .company-card .meta{font-size:13px;}
+:where(body.app-look) .company-card .actions{gap:8px;}
+:where(body.app-look) .company-card .actions button,:where(body.app-look) .site-item .site-kiosk{font-size:13px!important;padding:7px 12px!important;}
+/* Time Off: the filters are one quiet line */
+:where(body.app-look) #page-timeoff .filter-bar{margin-top:16px!important;}
+/* Schedule: round initials, and the three small actions under a name are quiet links instead of pills */
+:where(body.app-look) .sched-emp-avatar{border-radius:50%;width:32px;height:32px;background:var(--accent-soft);color:var(--accent);font-size:12px;}
+:where(body.app-look) .sched-emp-name{font-size:14px;}
+:where(body.app-look) .sched-emp-site{font-size:12px;}
+:where(body.app-look) .sched-emp-actions{gap:2px 12px;}
+:where(body.app-look) .btn-sched-email,:where(body.app-look) .btn-sched-add-email,:where(body.app-look) .btn-sched-copy,:where(body.app-look) .btn-sched-clear{font-size:12px;font-weight:500;padding:2px 0;border:0;background:none;font-family:inherit;}
+:where(body.app-look) .btn-sched-email{color:var(--accent);}
+:where(body.app-look) .btn-sched-copy{color:var(--text2);}
+:where(body.app-look) .btn-sched-email:hover,:where(body.app-look) .btn-sched-add-email:hover,:where(body.app-look) .btn-sched-copy:hover,:where(body.app-look) .btn-sched-clear:hover{background:none;text-decoration:underline;}
+:where(body.app-look) .btn-sched-email:focus-visible,:where(body.app-look) .btn-sched-add-email:focus-visible,:where(body.app-look) .btn-sched-copy:focus-visible,:where(body.app-look) .btn-sched-clear:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px;}
 .act-head-btns .act-view-seg{margin:0 6px 0 0;}
 .stats-grid.act-figs{display:flex;flex-wrap:wrap;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:0;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;}
 .stats-grid.act-figs .stat-card{flex:1 1 150px;min-width:0;border:0;border-radius:0;background:none;padding:14px 18px;box-shadow:-1px 0 0 var(--border),0 -1px 0 var(--border);}   /* a line on the left and on top; the outer ones are cut off by the frame */
@@ -4679,13 +4696,13 @@ html:not([data-menu="light"]) body.app-look #sideNav .sn-sub{border-left-color:r
     <button class="btn-primary" style="width:auto;padding:7px 18px;font-size:13px" onclick="showUpgradePlans()" data-i18n="gate.viewPlans">View Plans</button>
   </div>
   <!-- Pending approvals surface first; the block hides itself when the queue is empty. -->
-  <div id="toPendingSection" style="display:none;margin-bottom:18px;background:var(--surface);border:1.5px solid rgba(245,158,11,.35);border-radius:var(--radius);padding:14px 16px">
+  <div id="toPendingSection" class="amber-box" style="display:none;margin-bottom:18px;background:var(--surface);border:1.5px solid rgba(245,158,11,.35);border-radius:var(--radius);padding:14px 16px">
     <h3 style="font-size:13px;font-weight:600;color:#f59e0b;margin-bottom:12px;display:flex;align-items:center;gap:8px">
       <svg style="width:16px;height:16px"><use href="#i-hourglass"/></svg><span data-i18n="to.pending">Pending requests</span>
     </h3>
     <div id="toPendingList"></div>
   </div>
-  <div class="stats-grid" id="toStats"></div>
+  <div class="stats-grid act-figs" id="toStats"></div>
   <div class="filter-bar" style="margin-top:18px">
     <div><label data-i18n="admin.site">Site</label><select id="toSiteFilter" onchange="renderTimeOff()"><option value="all" data-i18n="admin.allSites">All Sites</option></select></div>
     <div><label data-i18n="to.filterWhen">Period</label>
@@ -15284,7 +15301,7 @@ async function renderSitesAdmin(){
         </div>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:flex-start">
-        <button class="btn-primary" style="padding:5px 12px;font-size:11px;background:linear-gradient(135deg,var(--accent),#7c5cbf)" onclick="openKioskShortcut('${s.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-smartphone"/></svg>${t('site.kioskShortcut')||'Kiosk Shortcut'}</button>
+        <button class="btn-secondary site-kiosk" style="padding:5px 12px;font-size:11px" onclick="openKioskShortcut('${s.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-smartphone"/></svg>${t('site.kioskShortcut')||'Kiosk Shortcut'}</button>
         <button class="btn-secondary" style="padding:5px 11px;font-size:11px" onclick="editSite('${s.id}')">${t('common.edit')}</button>
         ${_isMgr?'':`<button class="btn-danger" style="padding:5px 11px;font-size:11px" onclick="confirmDelete('site','${s.id}','${jsq(s.name)}')"> ${t('common.delete')}</button>`}
       </div>
@@ -17343,7 +17360,7 @@ async function loadSitesPage(){
       ${payrollLine?`<div class="meta" style="margin-bottom:4px"><svg class="ic" style="width:12px;height:12px;margin-right:5px;vertical-align:-2px"><use href="#i-calendar"/></svg>${payrollLine}</div>`:''}
       <div class="meta"><svg class="ic" style="width:12px;height:12px;margin-right:5px;vertical-align:-2px"><use href="#i-users"/></svg>${activeEmp} ${t(activeEmp>1?'common.activePlural':'common.active')} · ${empCnt} ${t('common.total')}${s.description?' · '+esc(s.description):''}</div>
       ${_isMgr?'':`<div class="actions">
-        <button class="btn-primary" style="font-size:11px;padding:5px 11px;background:linear-gradient(135deg,var(--accent),#7c5cbf)" onclick="openKioskShortcut('${s.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-tablet"/></svg>${t('site.kioskShortcut')||'Kiosk'}</button>
+        <button class="btn-secondary site-kiosk" style="font-size:11px;padding:5px 11px" onclick="openKioskShortcut('${s.id}')"><svg class="ic" style="margin-right:5px"><use href="#i-tablet"/></svg>${t('site.kioskShortcut')||'Kiosk'}</button>
         <button class="btn-secondary" style="font-size:11px;padding:5px 11px" onclick="editSite('${s.id}')">${t('common.edit')}</button>
         <button class="btn-danger" style="font-size:11px;padding:5px 11px" onclick="confirmDelete('site','${s.id}','${jsq(s.name)}')">${t('common.delete')}</button>
       </div>`}
@@ -20186,11 +20203,11 @@ function renderTimeOff(){
   const ytd=_timeOff.filter(r=>r.status==='approved'&&r.start_date.slice(0,4)===yr&&(site==='all'||r.site_id===site));
   const ytdDays=ytd.reduce((n,r)=>n+_toDays(r),0);
   document.getElementById('toStats').innerHTML=[
-    {l:t('to.offToday')||'Off today',v:offToday.length,c:offToday.length?'var(--amber)':'var(--text)'},
-    {l:t('to.next7')||'Starting in 7 days',v:soon.length,c:'var(--accent)'},
-    {l:t('to.pendingCount')||'Awaiting approval',v:pending.length,c:pending.length?'var(--amber)':'var(--text)'},
-    {l:t('to.ytdDays')||'Days off this year',v:ytdDays,c:'var(--text)'},
-  ].map(s=>`<div class="stat-card"><div class="lbl">${s.l}</div><div class="val" style="color:${s.c}">${s.v}</div></div>`).join('');
+    {l:t('to.offToday')||'Off today',v:offToday.length,d:offToday.length>0},
+    {l:t('to.next7')||'Starting in 7 days',v:soon.length},
+    {l:t('to.pendingCount')||'Awaiting approval',v:pending.length,d:pending.length>0},
+    {l:t('to.ytdDays')||'Days off this year',v:ytdDays},
+  ].map(s=>`<div class="stat-card"><div class="lbl">${s.l}</div><div class="val">${s.d?'<i class="dash-dot away" aria-hidden="true"></i>':''}${s.v}</div></div>`).join('');
 
   // List
   const host=document.getElementById('toListWrap');
