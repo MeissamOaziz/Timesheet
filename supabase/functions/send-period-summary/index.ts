@@ -377,7 +377,7 @@ function buildEmailHtml(params) {
       <tr style="background:#f8fafc">
         <td colspan="4" style="padding:10px 12px;font-weight:600;font-size:13px;color:#1e293b;border-top:1px solid #e2e8f0">
           ${dayLabel}
-          <span style="float:right;font-weight:700;color:#4f8ef7">${formatHours(dayTotal)}</span>
+          <span style="float:right;font-weight:700;color:#1B2A5C">${formatHours(dayTotal)}</span>
         </td>
       </tr>
       ${sessionRows}`;
@@ -413,7 +413,7 @@ function buildEmailHtml(params) {
       <table width="100%" cellpadding="0" cellspacing="0">
         <tr>
           <td>
-            <div style="font-size:20px;font-weight:700;color:#4f8ef7;letter-spacing:-0.5px"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</div>
+            <div style="font-size:20px;font-weight:700;color:#1B2A5C;letter-spacing:-0.5px"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</div>
             <div style="font-size:13px;color:#64748b;margin-top:2px">${contextLine}</div>
           </td>
           <td align="right">
@@ -450,7 +450,7 @@ function buildEmailHtml(params) {
           </td>
           <td style="padding:16px 20px;text-align:center">
             <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Sessions</div>
-            <div style="font-size:28px;font-weight:700;color:${grandTotalSessions > 0 ? '#4f8ef7' : '#94a3b8'};margin-top:4px;font-family:monospace">${grandTotalSessions}</div>
+            <div style="font-size:28px;font-weight:700;color:${grandTotalSessions > 0 ? '#1B2A5C' : '#94a3b8'};margin-top:4px;font-family:monospace">${grandTotalSessions}</div>
           </td>
         </tr>
       </table>
@@ -483,7 +483,7 @@ function buildEmailHtml(params) {
   <tr>
     <td style="padding:24px 32px 32px">
       <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.6;text-align:center">
-        This is an automated summary from <a href="https://www.punchclock.ca" style="color:#4f8ef7;text-decoration:none">PunchClock Crew</a>.<br>
+        This is an automated summary from <a href="https://www.punchclock.ca" style="color:#1B2A5C;text-decoration:none">PunchClock Crew</a>.<br>
         If you notice any errors, please contact your manager.
       </p>
     </td>
@@ -699,7 +699,7 @@ function buildPayrollSummaryHtml(params) {
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:28px 14px"><tr><td align="center">
 <table width="680" cellpadding="0" cellspacing="0" style="max-width:680px;width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 22px rgba(15,23,42,.08)">
   <tr><td style="padding:20px 26px;border-bottom:1px solid #e2e8f0">
-    <div style="font-size:18px;font-weight:700;color:#4f8ef7"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</div>
+    <div style="font-size:18px;font-weight:700;color:#1B2A5C"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</div>
   </td></tr>
   <tr><td style="padding:24px 26px 8px">
     <h1 style="margin:0 0 6px;font-size:20px;color:#0f172a">${freqLabel} payroll summary</h1>

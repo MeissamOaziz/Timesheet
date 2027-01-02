@@ -191,7 +191,7 @@ function wrapper(body: string, unsubUrl: string): string {
 <body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif;">
 <div style="max-width:540px;margin:0 auto;padding:40px 20px;">
   <div style="text-align:center;margin-bottom:30px;">
-    <span style="font-size:22px;font-weight:700;color:#4f8ef7;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
+    <span style="font-size:22px;font-weight:700;color:#1B2A5C;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
   </div>
   <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:34px 30px;">
     ${body}
@@ -256,7 +256,7 @@ function buildDigest(o: {
       : `<p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 20px">${none}</p>`;
 
   const cta = (label: string) =>
-    `<a href="${APP_URL}" style="display:block;background:#4f8ef7;color:#fff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;font-size:14.5px;text-align:center;margin-top:6px">${label}</a>`;
+    `<a href="${APP_URL}" style="display:block;background:#1B2A5C;color:#fff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;font-size:14.5px;text-align:center;margin-top:6px">${label}</a>`;
 
   return {
     subject: `Your ${o.period.en} at ${o.company}: ${h}h | Votre ${o.period.fr} : ${h} h`,

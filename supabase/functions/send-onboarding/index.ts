@@ -67,7 +67,7 @@ function wrapper(body: string, replyable = false): string {
 <body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif;">
 <div style="max-width:520px;margin:0 auto;padding:40px 20px;">
   <div style="text-align:center;margin-bottom:32px;">
-    <span style="font-size:22px;font-weight:700;color:#4f8ef7;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
+    <span style="font-size:22px;font-weight:700;color:#1B2A5C;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
   </div>
   <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:36px 32px;">
     ${body}
@@ -78,7 +78,7 @@ function wrapper(body: string, replyable = false): string {
 </div></body></html>`;
 }
 
-function ctaButton(text: string, url: string, color = "#4f8ef7"): string {
+function ctaButton(text: string, url: string, color = "#1B2A5C"): string {
   return `<a href="${url}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;width:100%;text-align:center;box-sizing:border-box;margin-top:8px">${text}</a>`;
 }
 
@@ -89,15 +89,15 @@ function divider(): string {
 function stepListEn(): string {
   return `<div style="margin:20px 0 24px">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-      <div style="width:28px;height:28px;border-radius:50%;background:#4f8ef7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
+      <div style="width:28px;height:28px;border-radius:50%;background:#1B2A5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
       <span style="color:#1e293b;font-size:14px"><strong>Add your first site</strong> &mdash; name, location, optional geofence</span>
     </div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-      <div style="width:28px;height:28px;border-radius:50%;background:#4f8ef7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
+      <div style="width:28px;height:28px;border-radius:50%;background:#1B2A5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
       <span style="color:#1e293b;font-size:14px"><strong>Add employees</strong> &mdash; name, site, and 4-digit PIN</span>
     </div>
     <div style="display:flex;align-items:center;gap:12px">
-      <div style="width:28px;height:28px;border-radius:50%;background:#4f8ef7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
+      <div style="width:28px;height:28px;border-radius:50%;background:#1B2A5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
       <span style="color:#1e293b;font-size:14px"><strong>Start tracking</strong> &mdash; point any device at the clock page</span>
     </div>
   </div>`;
@@ -106,15 +106,15 @@ function stepListEn(): string {
 function stepListFr(): string {
   return `<div style="margin:20px 0 24px">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-      <div style="width:28px;height:28px;border-radius:50%;background:#4f8ef7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
+      <div style="width:28px;height:28px;border-radius:50%;background:#1B2A5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
       <span style="color:#1e293b;font-size:14px"><strong>Ajoutez votre premier site</strong> &mdash; nom, emplacement, g&eacute;ofence optionnel</span>
     </div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-      <div style="width:28px;height:28px;border-radius:50%;background:#4f8ef7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
+      <div style="width:28px;height:28px;border-radius:50%;background:#1B2A5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
       <span style="color:#1e293b;font-size:14px"><strong>Ajoutez des employ&eacute;s</strong> &mdash; nom, site et NIP &agrave; 4 chiffres</span>
     </div>
     <div style="display:flex;align-items:center;gap:12px">
-      <div style="width:28px;height:28px;border-radius:50%;background:#4f8ef7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
+      <div style="width:28px;height:28px;border-radius:50%;background:#1B2A5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
       <span style="color:#1e293b;font-size:14px"><strong>Commencez le suivi</strong> &mdash; pointez n&rsquo;importe quel appareil vers la page de pointage</span>
     </div>
   </div>`;

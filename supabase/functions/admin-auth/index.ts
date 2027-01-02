@@ -241,7 +241,7 @@ function mailWrap(body: string): string {
 <tr><td align="center" style="padding:40px 20px;">
 <table role="presentation" width="520" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;width:100%;">
 <tr><td align="center" style="padding-bottom:32px;font-family:Arial,sans-serif;">
-<span style="font-size:22px;font-weight:700;color:#4f8ef7;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
+<span style="font-size:22px;font-weight:700;color:#1B2A5C;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:36px 32px;">
 ${body}
@@ -259,8 +259,8 @@ const P = 'color:#475569;font-size:15px;line-height:1.6;margin:0 0 20px;';
 const SMALL = 'color:#94a3b8;font-size:13px;line-height:1.6;margin:0;';
 const HR = '<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;">';
 function codeMail(name: string, code: string): { subject: string; html: string } {
-  const box = `<div style="background:#f1f5f9;border:2px solid #4f8ef7;border-radius:12px;padding:24px;text-align:center;margin-bottom:24px;">
-<div style="font-family:monospace;font-size:34px;font-weight:700;color:#4f8ef7;letter-spacing:6px;">${esc(code)}</div></div>`;
+  const box = `<div style="background:#f1f5f9;border:2px solid #1B2A5C;border-radius:12px;padding:24px;text-align:center;margin-bottom:24px;">
+<div style="font-family:monospace;font-size:34px;font-weight:700;color:#1B2A5C;letter-spacing:6px;">${esc(code)}</div></div>`;
   return {
     subject: 'Your PunchClock Crew confirmation code | Votre code de confirmation',
     html: mailWrap(`<h1 style="${H1}">Confirm it is you</h1>

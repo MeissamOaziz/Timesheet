@@ -46,7 +46,7 @@ function wrapper(body) {
 <tr><td align="center" style="padding:40px 20px;">
 <table role="presentation" width="520" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;width:100%;">
 <tr><td align="center" style="padding-bottom:32px;font-family:Arial,sans-serif;">
-<span style="font-size:22px;font-weight:700;color:#4f8ef7;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
+<span style="font-size:22px;font-weight:700;color:#1B2A5C;"><img src="https://www.punchclock.ca/icon-192.png" width="26" height="26" alt="" style="vertical-align:middle;border-radius:6px;margin-right:8px">PunchClock Crew</span>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:36px 32px;">
 ${body}
@@ -75,9 +75,9 @@ function buildVerificationHtml(name, code) {
       Hi ${esc(name)}, use the code below to complete your PunchClock Crew registration.
       This code expires in <strong style="color:#1e293b;">10 minutes</strong>.
     </p>
-    <div style="background:#f1f5f9;border:2px solid #4f8ef7;border-radius:12px;padding:28px;text-align:center;margin-bottom:28px;">
+    <div style="background:#f1f5f9;border:2px solid #1B2A5C;border-radius:12px;padding:28px;text-align:center;margin-bottom:28px;">
       <div style="font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Your verification code</div>
-      <div style="font-family:monospace;font-size:42px;font-weight:700;color:#4f8ef7;letter-spacing:12px;">${esc(code)}</div>
+      <div style="font-family:monospace;font-size:42px;font-weight:700;color:#1B2A5C;letter-spacing:12px;">${esc(code)}</div>
     </div>
     <p style="color:#94a3b8;font-size:13px;line-height:1.6;margin:0;">If you did not request this code, you can safely ignore this email.</p>`);
 }
@@ -85,9 +85,9 @@ function buildVerificationHtml(name, code) {
 // which told people to "complete your registration" and quoted a 10-minute expiry when the code
 // actually lasts 15. Bilingual, like the other emails that can reach French-speaking staff.
 function buildPasswordResetHtml(name, code) {
-  const box = `<div style="background:#f1f5f9;border:2px solid #4f8ef7;border-radius:12px;padding:28px;text-align:center;margin-bottom:28px;">
+  const box = `<div style="background:#f1f5f9;border:2px solid #1B2A5C;border-radius:12px;padding:28px;text-align:center;margin-bottom:28px;">
       <div style="font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Reset code / Code de r&eacute;initialisation</div>
-      <div style="font-family:monospace;font-size:42px;font-weight:700;color:#4f8ef7;letter-spacing:12px;">${esc(code)}</div>
+      <div style="font-family:monospace;font-size:42px;font-weight:700;color:#1B2A5C;letter-spacing:12px;">${esc(code)}</div>
     </div>`;
   return wrapper(`<h1 style="font-size:22px;font-weight:700;color:#1e293b;margin:0 0 8px;">Reset your password</h1>
     <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 28px;">
@@ -134,7 +134,7 @@ function buildScheduleHtml(empName, weekLabel, shifts, lang) {
   const shiftRows = shifts.length === 0 ? `<tr><td colspan="3" style="padding:16px;text-align:center;color:#94a3b8;font-style:italic">${noShifts}</td></tr>` : shifts.map((s)=>`
       <tr>
         <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#1e293b;white-space:nowrap">${esc(s.day)}</td>
-        <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;color:#4f8ef7;font-weight:600;white-space:nowrap">${esc(s.startTime)} – ${esc(s.endTime)}</td>
+        <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;color:#1B2A5C;font-weight:600;white-space:nowrap">${esc(s.startTime)} – ${esc(s.endTime)}</td>
         <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px">${labelTag(s)}${esc(s.note) || (s.label ? '' : '—')}</td>
       </tr>`).join('');
   return wrapper(`<h1 style="font-size:22px;font-weight:700;color:#1e293b;margin:0 0 6px;">🗓️ ${title}</h1>
@@ -199,7 +199,7 @@ function buildJoinDeniedHtml(name, companyName) {
     </p>
     <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 24px;">
       If you believe this is a mistake, please contact the company administrator directly.
-      You can also create your own free account at <a href="https://punchclock.ca" style="color:#4f8ef7;">punchclock.ca</a>.
+      You can also create your own free account at <a href="https://punchclock.ca" style="color:#1B2A5C;">punchclock.ca</a>.
     </p>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:0 0 28px;">
     <h1 style="font-size:22px;font-weight:700;color:#1e293b;margin:0 0 16px;">Votre demande d'acc&egrave;s</h1>
@@ -209,7 +209,7 @@ function buildJoinDeniedHtml(name, companyName) {
     </p>
     <p style="color:#475569;font-size:14px;line-height:1.6;margin:0;">
       Si vous pensez qu&rsquo;il s&rsquo;agit d&rsquo;une erreur, veuillez contacter directement l&rsquo;administrateur de l&rsquo;entreprise.
-      Vous pouvez &eacute;galement cr&eacute;er votre propre compte gratuit sur <a href="https://punchclock.ca" style="color:#4f8ef7;">punchclock.ca</a>.
+      Vous pouvez &eacute;galement cr&eacute;er votre propre compte gratuit sur <a href="https://punchclock.ca" style="color:#1B2A5C;">punchclock.ca</a>.
     </p>
   `);
 }
@@ -226,18 +226,18 @@ function buildInvitationHtml(inviterName, companyName, role, token) {
     ? `Vous avez été promu(e) gestionnaire 🎉`
     : `Vous avez été invité à rejoindre PunchClock Crew`;
   const introEn = isManager
-    ? `<strong style="color:#1e293b;">${esc(inviterName)}</strong> has promoted you to <strong style="color:#4f8ef7;">Manager</strong> at <strong style="color:#1e293b;">${esc(companyName)}</strong> on PunchClock Crew.`
-    : `<strong style="color:#1e293b;">${esc(inviterName)}</strong> has invited you to join <strong style="color:#1e293b;">${esc(companyName)}</strong> on PunchClock Crew as a <strong style="color:#4f8ef7;">${roleEn}</strong>.`;
+    ? `<strong style="color:#1e293b;">${esc(inviterName)}</strong> has promoted you to <strong style="color:#1B2A5C;">Manager</strong> at <strong style="color:#1e293b;">${esc(companyName)}</strong> on PunchClock Crew.`
+    : `<strong style="color:#1e293b;">${esc(inviterName)}</strong> has invited you to join <strong style="color:#1e293b;">${esc(companyName)}</strong> on PunchClock Crew as a <strong style="color:#1B2A5C;">${roleEn}</strong>.`;
   const introFr = isManager
-    ? `<strong style="color:#1e293b;">${esc(inviterName)}</strong> vous a promu(e) <strong style="color:#4f8ef7;">Gestionnaire</strong> chez <strong style="color:#1e293b;">${esc(companyName)}</strong> sur PunchClock Crew.`
-    : `<strong style="color:#1e293b;">${esc(inviterName)}</strong> vous a invité à rejoindre <strong style="color:#1e293b;">${esc(companyName)}</strong> sur PunchClock Crew en tant que <strong style="color:#4f8ef7;">${roleFr}</strong>.`;
+    ? `<strong style="color:#1e293b;">${esc(inviterName)}</strong> vous a promu(e) <strong style="color:#1B2A5C;">Gestionnaire</strong> chez <strong style="color:#1e293b;">${esc(companyName)}</strong> sur PunchClock Crew.`
+    : `<strong style="color:#1e293b;">${esc(inviterName)}</strong> vous a invité à rejoindre <strong style="color:#1e293b;">${esc(companyName)}</strong> sur PunchClock Crew en tant que <strong style="color:#1B2A5C;">${roleFr}</strong>.`;
   return wrapper(`
     <h1 style="font-size:22px;font-weight:700;color:#1e293b;margin:0 0 16px;">${h1En}</h1>
     <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 16px;">${introEn}</p>
     <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 24px;">
       Click the button below to create your account. You'll set your name and password on the next page.
     </p>
-    <a href="${esc(acceptUrl)}" style="display:inline-block;background:#4f8ef7;color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;width:100%;text-align:center;box-sizing:border-box;">
+    <a href="${esc(acceptUrl)}" style="display:inline-block;background:#1B2A5C;color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;width:100%;text-align:center;box-sizing:border-box;">
       ${isManager ? 'Accept & Set Up Account →' : 'Accept Invitation →'}
     </a>
     <p style="color:#94a3b8;font-size:12px;margin-top:16px;text-align:center;">This invitation expires in 7 days. If you weren't expecting this, you can safely ignore this email.</p>
@@ -249,7 +249,7 @@ function buildInvitationHtml(inviterName, companyName, role, token) {
     <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 24px;">
       Cliquez sur le bouton ci-dessous pour créer votre compte. Vous définirez votre nom et mot de passe à l'étape suivante.
     </p>
-    <a href="${esc(acceptUrl)}" style="display:inline-block;background:#4f8ef7;color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;width:100%;text-align:center;box-sizing:border-box;">
+    <a href="${esc(acceptUrl)}" style="display:inline-block;background:#1B2A5C;color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;width:100%;text-align:center;box-sizing:border-box;">
       ${isManager ? 'Accepter et configurer le compte →' : 'Accepter l\'invitation →'}
     </a>
     <p style="color:#94a3b8;font-size:12px;margin-top:16px;text-align:center;">Cette invitation expire dans 7 jours. Si vous ne vous attendiez pas à cette invitation, vous pouvez ignorer ce message.</p>
