@@ -224,6 +224,17 @@ ok('a credit has its own part, never counted as money received', iC > cb.indexOf
 const at4 = process.argv.indexOf('--html4'); if (at4 > 0) fs.writeFileSync(process.argv[at4 + 1], cb);
 world(); credit('2026-12-30T14:11:00Z', '9.75', 'A'); credit('2026-12-30T14:12:00Z', '9.75', 'B'); await run('2026-12-31T01:05:00Z');
 ok('credits alone are sent too', /^💰 2 referral credits — /.test(W.mails[0].subject) && !W.notes.length);
+
+say('\n── survey feedback ──');
+const survey = (at, co, extra = '') => note(at, `4 / 5 — ${co}`, `Email: client@example.test\nMain reason: Missing a feature\nLiked: Quick to set up\nFeature wanted: Mileage tracking${extra}`, 'survey');
+world(); pay('2026-12-30T14:10:00Z', '19.49', 'Sample Garage Ltd.'); survey('2026-12-30T16:20:00Z', 'Atelier Exemple inc.'); note('2026-12-30T20:02:00Z', 'Support run: 1 ignored (sales pitch)', 'One automated sales pitch. No reply sent.');
+r = await run('2026-12-31T01:05:00Z');
+ok('payments, survey answers and summaries each counted', r.payments === 1 && r.surveys === 1 && r.notes === 1 && /^💰 1 payment received, 1 survey answer, 1 support summary — /.test(W.mails[0].subject), W.mails[0].subject);
+const sb = W.mails[0].html, iS = sb.indexOf('1 survey answer</h1>');
+ok('an answer has its own part, customer address included', iS > 0 && sb.indexOf('4 / 5 — Atelier') > iS && sb.indexOf('client@example.test') > iS && sb.indexOf('1 support summary</h1>') > sb.indexOf('Mileage tracking'));
+const at5 = process.argv.indexOf('--html5'); if (at5 > 0) fs.writeFileSync(process.argv[at5 + 1], sb);
+world(); survey('2026-12-30T16:20:00Z', '<img src=x onerror=alert(1)>', '\n<script>x</script>'); await run('2026-12-31T01:05:00Z');
+ok('an answer alone is sent; its markup is escaped and stays out of the subject', /^📨 1 survey answer — /.test(W.mails[0].subject) && !/<img src=x|<script/.test(W.mails[0].html) && !/img/.test(W.mails[0].subject) && !W.notes.length);
 world(); note('2026-12-30T14:11:00Z', 'Odd', 'x', 'something-new'); await run('2026-12-31T01:05:00Z');
 ok('an unknown kind is shown, not lost', /Odd/.test(W.mails[0].html) && !W.notes.length);
 

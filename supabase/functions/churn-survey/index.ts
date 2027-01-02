@@ -1,5 +1,5 @@
 // churn-survey — (1) daily: email a feedback survey to churned trial users; (2) action=notify:
-// email a submitted survey response to the team inbox. Deployed with verify_jwt off.
+// keep a submitted survey response for the owner's 8 pm email, or email it now if that is not possible. verify_jwt off.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -143,15 +143,42 @@ function feedbackEmailHtml(d: Record<string, unknown>): string {
 </table></td></tr></table></body></html>`;
 }
 
+// Keeps the answers for the 8 pm email (send-weekly-digest); false = not kept, the caller mails them now. Same rules as
+// keepForEvening in stripe-handler. The id comes from the answers and the day, so a repeated request is not listed twice.
+async function keepForEvening(d: Record<string, unknown>): Promise<boolean> {
+  const queue = (query: string, init: RequestInit = {}) => rest(`owner_evening_notes${query}`, {
+    ...init, headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  // An older row still there means that the 8 pm email is not going out.
+  const old = await queue(`?select=id&limit=1&created_at=lt.${new Date(Date.now() - 26 * 3600000).toISOString()}`);
+  const rows = old?.ok ? await old.json().catch(() => null) : null;
+  if (!Array.isArray(rows) || rows.length) { console.error('evening survey: queue stuck or unreadable, mailed now instead'); return false; }
+  const subject = `${d.rating ? `${d.rating} / 5 — ` : ''}${d.company || d.email || 'Unknown customer'}`;
+  const message = [['Email', d.email], ['Main reason', d.reason], ['Liked', d.liked], ['Disliked or missing', d.disliked], ['Feature wanted', d.wanted]]
+    .filter(([, v]) => v).map(([k, v]) => `${k}: ${String(v).trim().replace(/\s*[\r\n]+\s*/g, ' / ')}`)   // one line each: an answer cannot imitate another label
+   .join('\n') || 'No details given.';
+  // Longer than the table's limits: mailed now, so that no answer is cut.
+  if ([...subject].length > 300 || [...message].length > 10000) return false;
+  const day = new Date().toISOString().slice(0, 10);
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`survey:${day}:${subject}\n${message}`)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  const q = await queue('?on_conflict=id', { method: 'POST', body: JSON.stringify({ id, kind: 'survey', subject, message }) });
+  if (q?.ok) return true;
+  await queue(`?id=eq.${id}`, { method: 'DELETE' });   // stored after all, but the answer was lost: not told twice
+  console.error('evening survey: not stored, mailed now instead');
+  return false;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (!(await isAuthorised(req))) return unauthorizedResponse(CORS);
   const body = await req.json().catch(() => ({} as Record<string, unknown>));
   if (body.action === 'auth_probe') return new Response(JSON.stringify({ ok: true }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-  // ── action=notify: email a submitted response to the team inbox ──
+  // ── action=notify: a submitted response, for the 8 pm email or the team inbox ──
   if (body.action === 'notify') {
     try {
+      if (await keepForEvening(body)) return new Response(JSON.stringify({ ok: true, evening: true }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
       await sendEmail({
         to: TEAM_INBOX,
         subject: `Nouveau commentaire / New feedback${body.email ? ` — ${String(body.email).replace(/[\r\n]+/g, ' ').slice(0, 120)}` : ''}`,

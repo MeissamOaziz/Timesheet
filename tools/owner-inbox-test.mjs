@@ -28,7 +28,7 @@ ok('only punchclock.ca and example addresses', !fail);
 
 const INBOX = 'owner@inbox.test', SUPPORT = 'support@punchclock.ca', SERVICE = 'svc-key-0123456789', SECRET = 's'.repeat(40);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-inbox-'));
-let mails, invites, notes, logged;
+let mails, invites, notes, logged, noQueue = false;
 const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s });
 globalThis.fetch = async (u, init = {}) => {
   const url = new URL(String(u)), t = url.pathname.split('/').pop();
@@ -36,6 +36,7 @@ globalThis.fetch = async (u, init = {}) => {
   if (url.hostname !== 'db.invalid') throw new Error('unexpected host ' + url.hostname);
   if (t === 'internal_secrets') return J([{ value: SECRET }]);
   if (t === 'survey_invites' && init.method === 'POST') { invites.push(JSON.parse(init.body)); return new Response(null, { status: 201 }); }
+  if (t === 'owner_evening_notes' && noQueue) return J({}, 500);   // the 8 pm queue is down: notices are mailed now
   if (t === 'owner_evening_notes' && init.method === 'POST') { notes.push(JSON.parse(init.body)); return new Response(null, { status: 201 }); }
   return J([]);
 };
@@ -81,6 +82,7 @@ const SENDERS = [
   ['send-weekly-digest', {}, {}],
   ['stripe-handler', {}, { sub: '/test_payment_email' }],
 ];
+noQueue = true;
 for (const [name, body, opts] of SENDERS) {
   say(`\n── ${name} ──`);
   for (const [label, value, to] of SETTINGS) {
@@ -94,6 +96,7 @@ for (const [name, body, opts] of SENDERS) {
   ok('a caller without the key is refused, nothing is sent', r.status === 401 && !mails.length, String(r.status));
 }
 
+noQueue = false;
 say('\n── churn-survey, sample survey ──');
 {
   let call = await load('churn-survey', INBOX), r = await call({ action: 'test', email: 'x@evil.test' });
