@@ -16,6 +16,8 @@
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!;
+// The only address the "evening" option may be used for (the owner's own; also in send-weekly-digest).
+const OWNER = 'meissam.h.p@gmail.com';
 const FROM = '"PunchClock Crew Support" <support@punchclock.ca>';
 
 const CORS = {
@@ -62,7 +64,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { secret, to, subject, message } = body as { secret?: string; to?: string; subject?: string; message?: string };
+    const { secret, to, subject, message, evening } = body as { secret?: string; to?: string; subject?: string; message?: string; evening?: boolean };
 
     if (!secret || typeof secret !== 'string') {
       console.warn('send-support-reply: request without a secret');
@@ -83,6 +85,27 @@ Deno.serve(async (req) => {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
       return new Response(JSON.stringify({ error: 'Invalid recipient' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+
+    // A routine summary for the owner: kept for the 8 pm email (send-weekly-digest/daily.ts) instead of sent on its own.
+    // Never for anybody else: a customer's reply always goes out now. If it cannot be stored, is too long for the
+    // queue, or an older one is still there (the 8 pm email is not going out), it is sent right away as before.
+    if (evening === true && to.toLowerCase() === OWNER && typeof subject === 'string' && typeof message === 'string'
+        && subject.length <= 300 && message.length <= 10000) {
+      const queue = (query: string, init: RequestInit = {}) => fetch(`${SUPABASE_URL}/rest/v1/owner_evening_notes${query}`, {
+        ...init,
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
+      const old = await queue(`?select=id&limit=1&created_at=lt.${new Date(Date.now() - 26 * 3600000).toISOString()}`);
+      const stuck = old?.ok ? (await old.json().catch(() => [1])).length > 0 : true;
+      if (!stuck) {
+        const id = crypto.randomUUID();
+        const q = await queue('', { method: 'POST', body: JSON.stringify({ id, subject, message }) });
+        if (q?.ok) return new Response(JSON.stringify({ ok: true, evening: true }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+        await queue(`?id=eq.${id}`, { method: 'DELETE' }); // stored after all, but the answer was lost: not told twice
+      }
+      console.error(`send-support-reply: evening note not kept (${stuck ? 'queue stuck or unreadable' : 'not stored'}), sent now instead`);
     }
 
     const messageHtml = esc(message).replace(/\n/g, '<br>');

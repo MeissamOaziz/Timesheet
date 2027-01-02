@@ -1,4 +1,4 @@
-// The evening email with new registrations (send-weekly-digest, action daily_signups). The real index.ts and daily.ts run
+// The evening email with new registrations and support summaries (send-weekly-digest, action daily_signups). The real index.ts and daily.ts run
 // under Node against a fake database that applies the filters, and a fake mail provider. Nothing leaves this machine.
 //   node daily-signups-test.mjs            node daily-signups-test.mjs --html out.html   (also writes the sample email)
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ let W, clock;
 const RealDate = Date;
 globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(clock); } static now() { return RealDate.parse(clock); } };
 
-function world() { W = { admins: [], companies: [], marks: [], mails: [], tries: 0, weekly: 0, keys: new Map(), resend: null, markFails: 0, readFails: false }; }
+function world() { W = { admins: [], companies: [], marks: [], notes: [], delFails: 0, mails: [], tries: 0, weekly: 0, keys: new Map(), resend: null, markFails: 0, readFails: false }; }
 const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s });
 globalThis.fetch = async (u, init = {}) => {
   const url = new URL(String(u));
@@ -33,6 +33,12 @@ globalThis.fetch = async (u, init = {}) => {
   const t = url.pathname.split('/').pop(), q = url.searchParams;
   if (t === 'internal_secrets') return J([{ value: CRON }]);
   if (W.readFails) return J({ message: 'down' }, 503);
+  if (t === 'owner_evening_notes' && init.method === 'DELETE') {
+    if (W.delFails > 0) { W.delFails--; return J({}, 503); }
+    const ids = q.get('id').slice(4, -1).split(',');
+    W.notes = W.notes.filter(x => !ids.includes(x.id));
+    return new Response(null, { status: 204 });
+  }
   if (init.method === 'POST') {
     if (W.markFails > 0) { W.markFails--; return J({}, 503); }
     for (const m of JSON.parse(init.body)) if (!W.marks.some(x => x.alert_type === m.alert_type && x.ref_key === m.ref_key)) W.marks.push({ ...m, sent_at: clock });
@@ -49,6 +55,8 @@ globalThis.fetch = async (u, init = {}) => {
     rows = W.companies.filter(c => ids.includes(c.admin_id));
   } else if (t === 'sent_alerts') {
     rows = W.marks.filter(m => 'eq.' + m.alert_type === q.get('alert_type') && (!q.get('ref_key') || 'eq.' + m.ref_key === q.get('ref_key')) && after('sent_at', m.sent_at));
+  } else if (t === 'owner_evening_notes') {
+    rows = [...W.notes].sort((a, b) => a.created_at.localeCompare(b.created_at));
   } else throw new Error('unexpected table ' + t);
   if (!q.get('order') && q.get('limit') !== '1') throw new Error('unordered read of ' + t);
   const o = Number(q.get('offset') || 0);
@@ -147,6 +155,44 @@ await run('2026-12-31T01:05:00Z');
 ok('a flood: 100 listed, the rest announced', /1005 more/.test(W.mails[0].html) && W.marks.length === 101);
 for (let d = 1; d <= 11; d++) await run(new RealDate(RealDate.parse('2026-12-31T01:05:00Z') + d * 864e5).toISOString());
 ok('and all 1105 are listed in the end, once', W.admins.every(x => told(x.id)) && W.marks.filter(x => x.alert_type === 'signup_digest').length === 1105 && W.mails.length === 12);
+
+say('\n── support summaries ──');
+const note = (created_at, subject, message) => { const id = `11111111-0000-4000-8000-${String(++seq).padStart(12, '0')}`; W.notes.push({ id, created_at, subject, message }); return id; };
+world();
+add('2026-12-30T15:52:00Z', { name: 'Marie Exemple', email: 'marie@example.test', lang: 'fr', signup_referrer_host: 'www.google.ca' }, 'Atelier Exemple inc.');
+note('2026-12-30T17:31:00Z', 'Support digest: 1 ticket (time zone question, answered)', '1. John Sample, Sample Garage Ltd. (john@example.test)\nAsked: why do punches show one hour late?\nLane: L1, answered.\n\nReply sent:\n"Hello John, your site was set to Eastern time. Change it under Sites, then Edit."\n\nWhat I need from you: nothing.');
+note('2026-12-30T20:02:00Z', 'Support run: 1 ignored (sales pitch)', 'One message, an automated sales pitch. No reply sent.\n\nWhat I need from you: nothing.');
+r = await run('2026-12-31T01:05:00Z');
+ok('one email with both parts', W.mails.length === 1 && r.listed === 1 && r.notes === 2);
+ok('the subject counts both', /1 new registration, 2 support summaries — /.test(W.mails[0].subject), W.mails[0].subject);
+ok('the text is whole, with its line breaks and its time', /Lane: L1, answered\.<br><br>Reply sent:<br>/.test(W.mails[0].html) && /12:31 p\.?m/i.test(W.mails[0].html));
+ok('the queue is emptied', W.notes.length === 0);
+const at2 = process.argv.indexOf('--html2'); if (at2 > 0) fs.writeFileSync(process.argv[at2 + 1], W.mails[0].html);
+world(); note('2026-12-30T17:00:00Z', 'Only me', 'x'); await run('2026-12-31T01:05:00Z');
+ok('a day with summaries only is sent too, without an empty registrations part', W.mails.length === 1 && /1 support summary — /.test(W.mails[0].subject) && !/0 new|new registration/.test(W.mails[0].html));
+note('2026-12-31T01:30:00Z', 'Late one', 'y'); await run('2026-12-31T02:05:00Z');
+ok('one written after 8 pm waits', W.mails.length === 1 && W.notes.length === 1);
+await run('2027-01-01T01:05:00Z');
+ok('and is alone the next evening', W.mails.length === 2 && /Late one/.test(W.mails[1].html) && !/Only me/.test(W.mails[1].html));
+world(); note('2026-12-30T17:00:00Z', 'A', 'x'); W.resend = () => J({}, 500); await run('2026-12-31T01:05:00Z');
+ok('mail provider down: kept', W.notes.length === 1 && !W.marks.length);
+W.resend = null; await run('2026-12-31T02:05:00Z');
+ok('sent an hour later', W.mails.length === 1 && !W.notes.length);
+world(); add('2026-12-30T15:00:00Z'); note('2026-12-30T17:00:00Z', 'A', 'x'); W.markFails = 1; await run('2026-12-31T01:05:00Z'); await run('2026-12-31T02:05:00Z');
+ok('email out, marks not written: the retry sends nothing twice', W.mails.length === 1 && !W.notes.length && W.marks.length === 3);
+world(); note('2026-12-30T17:00:00Z', 'A', 'x'); W.delFails = 1; r = await run('2026-12-31T01:05:00Z');
+ok('not deleted: still a success', r.ok && W.notes.length === 1);
+await run('2027-01-01T01:05:00Z');
+ok('the next evening deletes it without sending it again', W.mails.length === 1 && !W.notes.length);
+world(); for (let i = 0; i < 20; i++) note(new RealDate(RealDate.parse('2026-12-30T10:00:00Z') + i * 1000).toISOString(), `N${i}.`, 'z'.repeat(9000));
+await run('2026-12-31T01:05:00Z');
+ok('a flood: the email stays small enough, the rest is announced', /14 more/.test(W.mails[0].html) && W.mails[0].html.length < 100000 && W.notes.length === 14);
+for (let d = 1; d <= 3; d++) await run(new RealDate(RealDate.parse('2026-12-31T01:05:00Z') + d * 864e5).toISOString());
+ok('and all arrive, once each, oldest first', !W.notes.length && Array.from({ length: 20 }, (_, i) => W.mails.filter(x => x.html.includes(`>N${i}.<`)).length).every(c => c === 1));
+world(); note('2026-12-30T17:00:00Z', '<img src=x onerror=alert(1)>', '</div><script>x</script><a href="https://evil.example">pay</a>'); await run('2026-12-31T01:05:00Z');
+ok('markup in a summary is escaped, and stays out of the subject', !/<img src=x|<script|<a href/i.test(W.mails[0].html) && !/img/.test(W.mails[0].subject));
+world(); note('2026-12-30T17:00:00Z', 'A', 'x'); r = await run('2026-12-30T18:00:00Z', { action: 'daily_signups', dry_run: true });
+ok('dry run shows it, sends and deletes nothing', r.notes === 1 && !W.mails.length && W.notes.length === 1);
 
 say('\n── attacks ──');
 world(); add('2026-12-30T15:00:00Z');
