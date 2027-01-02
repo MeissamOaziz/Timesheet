@@ -211,8 +211,8 @@ async function getCompanyNames(adminId: string): Promise<string[]> {
   return ((data ?? []) as Array<{ name: string }>).map((c) => c.name);
 }
 // ── Payment notifications ─────────────────────────────────────────────────────
-// A real-time email every time money actually moves — separate from the weekly digest, which
-// only surfaces MRR once a week. Fires from invoice.payment_succeeded rather than
+// Every time money actually moves the owner is told: in the 8 pm email (send-weekly-digest/daily.ts) since 2027-01-02,
+// at once when it needs him (account still on hold, older invoice to check) or the evening queue cannot be used. Fires from invoice.payment_succeeded rather than
 // checkout.session.completed: that is the one event Stripe sends for every successful charge,
 // first payment and renewal alike, so one hook covers "just subscribed and paid" and every
 // month after without double-sending for the same charge.
@@ -283,7 +283,28 @@ async function sendMail(to: string, subject: string, html: string, idempotencyKe
 async function sendOwnerEmail(subject: string, html: string, idempotencyKey?: string): Promise<void> {
   await sendMail(OWNER_INBOX, subject, html, idempotencyKey);
 }
-async function notifyPayment(invoice: any, adminId: string, stillHeld = false, rows: Array<[string, string]> = []): Promise<void> {
+// Keeps a payment for the 8 pm email; false = not kept, the caller mails it now. The id comes from the Stripe event, so a
+// redelivery finds the same row, or the (owner_note, id) mark once the evening email went out: never listed twice.
+async function keepForEvening(eventId: string, subject: string, message: string): Promise<boolean> {
+  const queue = (query: string, init: RequestInit = {}) => fetch(`${SUPABASE_URL}/rest/v1/owner_evening_notes${query}`, {
+    ...init,
+    headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  // An older row still there means that the 8 pm email is not going out.
+  const old = await queue(`?select=id&limit=1&created_at=lt.${new Date(Date.now() - 26 * 3600000).toISOString()}`);
+  const rows = old?.ok ? await old.json().catch(() => null) : null;
+  if (!Array.isArray(rows) || rows.length) { console.error("evening payment: queue stuck or unreadable, mailed now instead"); return false; }
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`payment:${eventId}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  const cut = (s: string, n: number) => [...s].slice(0, n).join("");   // whole characters, the table's own limits
+  const q = await queue("?on_conflict=id", { method: "POST", body: JSON.stringify({ id, kind: "payment", subject: cut(subject, 300), message: cut(message, 10000) }) });
+  if (q?.ok) return true;
+  await queue(`?id=eq.${id}`, { method: "DELETE" });   // stored after all, but the answer was lost: not told twice
+  console.error("evening payment: not stored, mailed now instead");
+  return false;
+}
+async function notifyPayment(invoice: any, adminId: string, eventId: string, stillHeld = false, rows: Array<[string, string]> = []): Promise<void> {
   // A $0 invoice (100%-off coupon, a credit-balance top-up) is not a payment — nothing moved.
   if (!invoice.amount_paid || invoice.amount_paid <= 0) return;
   const [contact, companies] = await Promise.all([getAdminContact(adminId), getCompanyNames(adminId)]);
@@ -293,12 +314,17 @@ async function notifyPayment(invoice: any, adminId: string, stillHeld = false, r
   const amount = (invoice.amount_paid / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const currency = String(invoice.currency ?? "cad").toUpperCase();
   const customerLabel = companies.length ? companies.join(", ") : (contact?.name || contact?.email || "Unknown customer");
+  // At once: the account is still on hold, or a line asks him to look in Stripe. Only "N cancelled" asks for nothing.
+  const nothingToDo = !stillHeld && rows.every(([, v]) => /^\d+ cancelled \(/.test(v));
+  if (nothingToDo && await keepForEvening(eventId, `${currency} ${amount} — ${customerLabel}`, [
+    reason, `Item: ${planLabel}`, `Email: ${contact?.email || "—"}`, ...rows.map(([k, v]) => `${k}: ${v}`), `Stripe customer: ${invoice.customer ?? ""}`,
+  ].join("\n"))) return;
   const html = paymentEmailHtml({
     amount, currency, reason, customerLabel,
     email: contact?.email ?? "", planLabel, stripeCustomerId: String(invoice.customer ?? ""), rows,
     ...(stillHeld ? { heldNote: "The account is still suspended: another subscription invoice of this customer is unpaid. It reopens by itself once the newest invoice of each unpaid subscription is paid." } : {}),
   });
-  await sendOwnerEmail(`💰 Payment received — ${currency} ${amount} (${customerLabel})`, html);
+  await sendOwnerEmail(`💰 Payment received — ${currency} ${amount} (${customerLabel.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").slice(0, 120)})`, html, `payment-received-${eventId}`);
 }
 // A charge that did not go through: the owner hears at once, for every attempt (Stripe sends one event per try).
 // account: what the webhook really did, so the email never claims a suspension that was not saved.
@@ -1330,12 +1356,12 @@ async function handleWebhook(req: Request) {
       } catch (e) { return tryLater(e); }
     }
     // Every successful charge on any subscription for this customer — main plan or add-on,
-    // first payment or renewal — gets a real-time email. Failures here must never fail the
+    // first payment or renewal — is told to the owner (8 pm email). Failures here must never fail the
     // webhook: Stripe retries a non-2xx response, and re-processing state changes on a retry
     // would be a correctness bug, not just a missed email.
     if (admin) {
       const olderRows = await cancelOlderInvoices(invoice, admin.id);
-      try { await notifyPayment(invoice, admin.id, stillHeld, olderRows); }
+      try { await notifyPayment(invoice, admin.id, event.id, stillHeld, olderRows); }
       catch (e) { console.error("notifyPayment failed:", (e as Error).message); }
       // Referral program: this payment may be month one or month two of a referred account (a half of the
       // referrer's reward is earned), and the payer may hold referral credits that were waiting for them to be

@@ -83,6 +83,7 @@ globalThis.__FAKE_SB = { from: makeBuilder,
   async rpc(fn, args) { if (fn !== '_admin_session_lookup') return { data: null }; return { data: tables.admin_sessions.filter(x => x.token === args.p_token).map(x => ({ admin_id: x.admin_id, expires_at: x.expires_at })) }; } };
 globalThis.__WC = webcrypto;
 const stripeCalls = []; const mailCalls = [];
+const evening = { rows: [], mode: 'ok' };   // the queue for the owner's 8 pm email
 // The customer's subscriptions as Stripe lists them: the main plan, a running Scheduling add-on, one already set to end,
 // a cancelled one, and a mixed subscription that holds the add-on next to another price (never touched).
 const ADDON = 'price_1TM5NMIhFqyQNAEWo4s8iSpb', GROWTH = 'price_1TM5NPIhFqyQNAEW2itq6QuX', SEAT = 'price_1TM5NMIhFqyQNAEWRPqJ23ZY';
@@ -121,6 +122,16 @@ globalThis.fetch = async (url, init = {}) => {
       return new Response(JSON.stringify(subList), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     return new Response(JSON.stringify({ id: 'cus_new', url: 'https://stripe.test/session' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  if (u.includes('/rest/v1/owner_evening_notes')) {
+    const m = init.method || 'GET';
+    if (evening.mode === 'down') throw new Error('database down');
+    if (m === 'GET') return new Response(JSON.stringify(evening.mode === 'stuck' ? [{ id: 'old' }] : []), { status: 200 });
+    if (m === 'DELETE') { const id = u.split('id=eq.')[1]; evening.rows = evening.rows.filter(x => x.id !== id); return new Response(null, { status: 204 }); }
+    if (evening.mode === 'refused') return new Response('{}', { status: 400 });
+    const row = JSON.parse(init.body); if (!evening.rows.some(x => x.id === row.id)) evening.rows.push(row);
+    if (evening.mode === 'lost') throw new Error('answer lost');
+    return new Response(null, { status: 201 });
   }
   if (u.includes('resend.com')) {
     if (resendMode === 'throw') throw new Error('mail service down');
@@ -579,8 +590,8 @@ PF.plan = 'free'; sw = await hold(payEv('in_AD'), [S('sub_AD', 'active', 'in_AD'
 ok('Free account with a paid add-on: reopens once paid', opened(sw));
 sw = await hold(payEv('in_OLD', 'evt_ps_down'), null);
 ok('Stripe not answering: 500, not reopened, no email, not recorded', sw.status === 500 && sw.updates.length === 0 && sw.mail.length === 0 && !tables.processed_webhook_events.some(x => x.id === 'evt_ps_down'));
-sw = await hold(payEv('in_OLD', 'evt_ps_down'), [S('sub_PF1', 'active', 'in_OLD')]);
-ok('...and the second delivery reopens it, one email', opened(sw) && sw.mail.length === 1);
+evening.rows = []; sw = await hold(payEv('in_OLD', 'evt_ps_down'), [S('sub_PF1', 'active', 'in_OLD')]);
+ok('...and the second delivery reopens it, told once, at 8 pm', opened(sw) && sw.mail.length === 0 && evening.rows.length === 1);
 updateFails = true; sw = await hold(payEv('in_OLD', 'evt_ps_db'), [S('sub_PF1', 'active', 'in_OLD')]); updateFails = false;
 ok('reopening not saved: 500, so Stripe sends it again', sw.status === 500 && sw.mail.length === 0 && !tables.processed_webhook_events.some(x => x.id === 'evt_ps_db'));
 sw = await payEv('in_OK')();
@@ -661,18 +672,18 @@ updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan ch
   const pay = async (open, { over = {}, latest = 'in_NEW', fail = [] } = {}) => {
     stripeObjs = { [listOpen]: open && { data: open }, 'subscriptions/sub_PF1': S('sub_PF1', 'active', latest) };
     stripePosts = Object.fromEntries((open || []).map(i => ['invoices/' + i.id + '/void', fail.includes(i.id) ? null : { ...i, status: 'void' }]));
-    mailCalls.length = 0;
+    mailCalls.length = 0; evening.rows = [];
     const w = await webhook('invoice.payment_succeeded', failedInv({ id: 'in_NEW', status: 'paid', amount_paid: 1949, created: 5000, ...ofSub('sub_PF1'), ...over }));
-    stripeObjs = {}; stripePosts = {}; return { ...w, mail: [...mailCalls] };
+    stripeObjs = {}; stripePosts = {}; return { ...w, mail: [...mailCalls], kept: evening.rows.map(x => x.message) };
   };
   let v = await pay([old('in_O1'), old('in_O2', { created: 3000 })]);
   ok('newest renewal paid: both older unpaid invoices are cancelled', v.status === 200 && voids(v) === 'in_O1,in_O2');
-  ok('...the owner email says how many and how much', v.mail.length === 1 && v.mail[0].html.includes('2 cancelled (CAD 38.98)') && v.mail[0].html.includes('Payment received'));
+  ok('...the 8 pm email will say how many and how much', v.mail.length === 0 && v.kept.length === 1 && v.kept[0].includes('2 cancelled (CAD 38.98)'));
   ok('...and the audit log keeps which', tables.audit_log.some(x => x.event === 'older_invoices_cancelled' && x.detail?.cancelled?.join() === 'in_O1,in_O2' && x.detail.paid === 'in_NEW'));
   for (const [what, i] of [['still being retried by Stripe', old('in_X', { next_payment_attempt: 9999 })], ['partly paid', old('in_X', { amount_paid: 500 })], ['newer than the paid one', old('in_X', { created: 6000 })],
     ['of another customer', old('in_X', { customer: 'cus_OTHER' })], ['the paid one itself', old('in_NEW')], ['with an odd id', old('in_X/../y')], ['not open', old('in_X', { status: 'draft' })], ['without a date', old('in_X', { created: undefined })],
     ['for a plan change', old('in_X', { billing_reason: 'subscription_update' })], ['made by hand', old('in_X', { billing_reason: 'manual' })], ['sent with payment terms', old('in_X', { collection_method: 'send_invoice' })]]) {
-    v = await pay([i]); ok(`an invoice ${what} is never cancelled`, v.status === 200 && voids(v) === '' && !v.mail[0].html.includes('Older unpaid'));
+    v = await pay([i]); ok(`an invoice ${what} is never cancelled`, v.status === 200 && voids(v) === '' && v.kept.length === 1 && !v.kept[0].includes('Older unpaid'));
   }
   v = await pay([old('in_O1')], { latest: 'in_NEWER' }); ok('the paid invoice is not the newest one: nothing cancelled', voids(v) === '');
   for (const [what, over] of [['an upgrade in the middle of the month', { billing_reason: 'subscription_update' }], ['a first payment', { billing_reason: 'subscription_create' }], ['an invoice settled without money', { amount_paid: 0 }], ['an invoice not marked as paid', { status: 'open' }], ['an invoice without a subscription', { parent: undefined }]]) {
@@ -686,7 +697,7 @@ updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan ch
   v = await webhook('invoice.payment_succeeded', failedInv({ id: 'in_NEW', status: 'paid', amount_paid: 1949, created: 5000, ...ofSub('sub_PF1') })); stripeObjs = {};
   ok('the subscription cannot be read: nothing cancelled, 200, the email says to look', v.status === 200 && voids(v) === '' && mailCalls.length === 1 && mailCalls[0].html.includes('Could not be checked'));
   const held = (subs) => { stripePosts = { 'invoices/in_O1/void': { status: 'void' } }; return hold(() => webhook('invoice.payment_succeeded', failedInv({ id: 'in_NEW', status: 'paid', amount_paid: 1949, created: 5000, ...ofSub('sub_PF1') })), subs, { [listOpen]: { data: [old('in_O1')] }, 'subscriptions/sub_PF1': S('sub_PF1', 'active', 'in_NEW') }); };
-  v = await held([S('sub_PF1', 'active', 'in_NEW')]); ok('an account on hold pays the newest invoice: reopened, the older one cancelled, one email', opened(v) && voids(v) === 'in_O1' && v.mail.length === 1 && v.mail[0].html.includes('1 cancelled'));
+  evening.rows = []; v = await held([S('sub_PF1', 'active', 'in_NEW')]); ok('an account on hold pays the newest invoice: reopened, the older one cancelled, told at 8 pm', opened(v) && voids(v) === 'in_O1' && v.mail.length === 0 && evening.rows.length === 1 && evening.rows[0].message.includes('1 cancelled'));
   v = await held([S('sub_PF1', 'active', 'in_NEW'), S('sub_SEAT', 'unpaid', 'in_SEAT', SEAT)]); ok('...with a seat still unpaid: stays on hold, only the plan invoice is cancelled', !opened(v) && voids(v) === 'in_O1' && v.mail[0].html.includes('still suspended'));
   v = await held(null); ok('...Stripe not answering at the reopening step: 500 before anything is cancelled', v.status === 500 && voids(v) === '' && v.mail.length === 0);
   stripePosts = {};
@@ -702,7 +713,7 @@ updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan ch
   v = await past(31, 'pf1', 'billing_link_used'); ok('...nor another kind of record', voids(v) === 'in_O1');
   auditReadFails = true; v = await pay([old('in_O1')]); auditReadFails = false;
   ok('the limit cannot be read: nothing cancelled, 200, the email says to look', v.status === 200 && voids(v) === '' && v.mail[0].html.includes('Could not be checked'));
-  v = await pay([]); ok('an ordinary renewal: nothing cancelled, no extra line', voids(v) === '' && !v.mail[0].html.includes('Older unpaid'));
+  v = await pay([]); ok('an ordinary renewal: nothing cancelled, no extra line', voids(v) === '' && v.kept.length === 1 && !v.kept[0].includes('Older unpaid'));
 }
 
 // ── The billing link shows the invoice that matters ──
@@ -716,8 +727,27 @@ updateFails = true; sw = await subEv('active'); updateFails = false; ok('plan ch
   ok('only the seat is unpaid: the seat invoice', await open([S('sub_plan', 'active', 'in_PLAN'), S('sub_seat', 'unpaid', 'in_SEAT')]) === 'SEAT');
 }
 ok('a finalized draft leaves a trace in the audit log', tables.audit_log.some(x => x.event === 'billing_link_used' && x.detail?.finalized === 'in_DRAFT1'));
-mailCalls.length = 0;
-await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'x' }));
-ok('the "Payment received" email now names the plan too, and is otherwise as before', mailCalls.length === 1 && mailCalls[0].html.includes('Starter ($19.49/mo)') && mailCalls[0].html.includes('Payment received') && !/Next retry|Payment failed/.test(mailCalls[0].html) && !mailCalls[0].idem);
+// ── Payments received wait for the 8 pm email ──
+const paidHook = async (mode, evt, over = {}) => { evening.mode = mode; mailCalls.length = 0; const w = await webhook('invoice.payment_succeeded', failedInv({ status: 'paid', amount_paid: 1949, id: 'x', ...over }), evt); evening.mode = 'ok'; return { ...w, mail: [...mailCalls] }; };
+evening.rows = [];
+let pw = await paidHook('ok', 'evt_pay_1');
+const kept1 = evening.rows[0] || {};
+ok('a payment is kept for the evening, no email now', pw.status === 200 && pw.mail.length === 0 && evening.rows.length === 1 && kept1.kind === 'payment');
+ok('...with amount, customer, plan, email and Stripe customer', /^CAD 19\.49 — /.test(kept1.subject) && ['Starter ($19.49/mo)', 'test-owner@example.test', 'cus_PF1'].every(x => kept1.message.includes(x)), JSON.stringify(kept1));
+ok('...under a valid uuid', /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(kept1.id));
+tables.processed_webhook_events = []; await paidHook('ok', 'evt_pay_1');
+ok('the same Stripe event again: still one row', evening.rows.length === 1);
+await paidHook('ok', 'evt_pay_2'); ok('another payment: a second row', evening.rows.length === 2);
+evening.rows = []; await paidHook('ok', 'evt_pay_0', { amount_paid: 0 }); ok('a 0 dollar invoice: nothing', evening.rows.length === 0 && mailCalls.length === 0);
+for (const mode of ['down', 'stuck', 'refused', 'lost']) {
+  evening.rows = []; pw = await paidHook(mode, 'evt_pay_' + mode);
+  ok(`queue ${mode}: 200 to Stripe, mailed at once, exactly once`, pw.status === 200 && pw.mail.length === 1 && evening.rows.length === 0 && pw.mail[0].idem === 'payment-received-evt_pay_' + mode);
+}
+{ const keep = tables.companies; tables.companies = [{ admin_id: 'pf1', name: '😀'.repeat(400) }]; evening.rows = []; await paidHook('ok', 'evt_pay_long'); tables.companies = keep;
+  ok('a very long company name fits the table, no broken character', [...evening.rows[0].subject].length === 300 && evening.rows[0].subject.isWellFormed()); }
+{ const keep = tables.companies; tables.companies = [{ admin_id: 'pf1', name: 'Two\r\nLines' }]; pw = await paidHook('down', 'evt_pay_nl'); tables.companies = keep;
+  ok('no line break reaches the subject of the immediate email', pw.mail.length === 1 && !/[\r\n]/.test(pw.mail[0].subject) && /Two/.test(pw.mail[0].subject)); }
+await paidHook('down', 'evt_pay_mail');
+ok('the "Payment received" email now names the plan too, and is otherwise as before', mailCalls.length === 1 && mailCalls[0].html.includes('Starter ($19.49/mo)') && mailCalls[0].html.includes('Payment received') && !/Next retry|Payment failed/.test(mailCalls[0].html));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

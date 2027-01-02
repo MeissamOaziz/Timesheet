@@ -157,7 +157,7 @@ for (let d = 1; d <= 11; d++) await run(new RealDate(RealDate.parse('2026-12-31T
 ok('and all 1105 are listed in the end, once', W.admins.every(x => told(x.id)) && W.marks.filter(x => x.alert_type === 'signup_digest').length === 1105 && W.mails.length === 12);
 
 say('\n── support summaries ──');
-const note = (created_at, subject, message) => { const id = `11111111-0000-4000-8000-${String(++seq).padStart(12, '0')}`; W.notes.push({ id, created_at, subject, message }); return id; };
+const note = (created_at, subject, message, kind = 'support') => { const id = `11111111-0000-4000-8000-${String(++seq).padStart(12, '0')}`; W.notes.push({ id, created_at, subject, message, kind }); return id; };
 world();
 add('2026-12-30T15:52:00Z', { name: 'Marie Exemple', email: 'marie@example.test', lang: 'fr', signup_referrer_host: 'www.google.ca' }, 'Atelier Exemple inc.');
 note('2026-12-30T17:31:00Z', 'Support digest: 1 ticket (time zone question, answered)', '1. John Sample, Sample Garage Ltd. (john@example.test)\nAsked: why do punches show one hour late?\nLane: L1, answered.\n\nReply sent:\n"Hello John, your site was set to Eastern time. Change it under Sites, then Edit."\n\nWhat I need from you: nothing.');
@@ -193,6 +193,25 @@ world(); note('2026-12-30T17:00:00Z', '<img src=x onerror=alert(1)>', '</div><sc
 ok('markup in a summary is escaped, and stays out of the subject', !/<img src=x|<script|<a href/i.test(W.mails[0].html) && !/img/.test(W.mails[0].subject));
 world(); note('2026-12-30T17:00:00Z', 'A', 'x'); r = await run('2026-12-30T18:00:00Z', { action: 'daily_signups', dry_run: true });
 ok('dry run shows it, sends and deletes nothing', r.notes === 1 && !W.mails.length && W.notes.length === 1);
+
+say('\n── payments received ──');
+const pay = (at, amount, co) => note(at, `CAD ${amount} — ${co}`, 'Monthly renewal\nItem: Starter ($19.49/mo)\nEmail: owner@example.test\nStripe customer: cus_sample', 'payment');
+world();
+add('2026-12-30T15:52:00Z', { name: 'Marie Exemple', email: 'marie@example.test', lang: 'fr', signup_referrer_host: 'www.google.ca' }, 'Atelier Exemple inc.');
+pay('2026-12-30T14:10:00Z', '19.49', 'Sample Garage Ltd.'); pay('2026-12-30T19:45:00Z', '38.98', 'Boulangerie Test');
+note('2026-12-30T20:02:00Z', 'Support run: 1 ignored (sales pitch)', 'One automated sales pitch. No reply sent.');
+r = await run('2026-12-31T01:05:00Z');
+ok('one email with the three parts, each counted', W.mails.length === 1 && r.listed === 1 && r.payments === 2 && r.notes === 1 && /1 new registration, 2 payments received, 1 support summary — /.test(W.mails[0].subject), W.mails[0].subject);
+const body = W.mails[0].html, iPay = body.indexOf('2 payments received</h1>'), iSup = body.indexOf('1 support summary</h1>');
+ok('payments sit under their own heading, not under support', iPay > 0 && iPay < body.indexOf('CAD 19.49 — Sample Garage') && body.indexOf('CAD 38.98 — Boulangerie') < iSup && iSup < body.indexOf('Support run'));
+ok('the queue is emptied', W.notes.length === 0 && W.marks.filter(x => x.alert_type === 'owner_note').length === 3);
+const at3 = process.argv.indexOf('--html3'); if (at3 > 0) fs.writeFileSync(process.argv[at3 + 1], body);
+world(); const p1 = pay('2026-12-30T14:10:00Z', '19.49', 'Solo'); await run('2026-12-31T01:05:00Z');
+ok('a day with one payment only is sent, no empty part', W.mails.length === 1 && /^💰 1 payment received — /.test(W.mails[0].subject) && !/support summar|new registration/.test(W.mails[0].html));
+W.notes.push({ id: p1, created_at: '2026-12-31T10:00:00Z', subject: 'CAD 19.49 — Solo', message: 'x', kind: 'payment' }); await run('2027-01-01T01:05:00Z');
+ok('the same payment told again by Stripe the next day: dropped, no second email', W.mails.length === 1 && !W.notes.length);
+world(); pay('2026-12-30T14:10:00Z', '19.49', '<img src=x onerror=alert(1)>'); await run('2026-12-31T01:05:00Z');
+ok('markup in a company name is escaped, and stays out of the subject', !/<img src=x/.test(W.mails[0].html) && !/img/.test(W.mails[0].subject));
 
 say('\n── attacks ──');
 world(); add('2026-12-30T15:00:00Z');
