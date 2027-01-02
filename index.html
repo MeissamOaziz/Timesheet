@@ -2339,12 +2339,12 @@ body.app-look input[type="checkbox"],body.app-look input[type="radio"]{accent-co
 .emp-fbtn{display:none;position:relative;width:40px;height:40px;flex:0 0 40px;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;background:var(--field,var(--surface2));color:var(--text2);font-size:18px;cursor:pointer;}
 .emp-fbtn.on::after{content:'';position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--primary,var(--accent));}
 /* ticked rows */
-#empBulkBar{align-items:center;gap:4px;flex-wrap:wrap;background:var(--primary,var(--accent));color:var(--on-primary,#fff);border-radius:10px;padding:8px 10px 8px 16px;margin-bottom:10px;}
-#empBulkCount{font-size:14px;font-weight:600;}
-#empBulkBar .emp-bulk-sp{flex:1;}
-#empBulkBar button{display:inline-flex;align-items:center;gap:6px;background:none;border:0;border-radius:6px;padding:7px 10px;font-family:inherit;font-size:13px;font-weight:600;color:inherit;white-space:nowrap;cursor:pointer;}
-#empBulkBar button:hover,#empBulkBar button.open{background:rgba(127,127,127,.28);}
-#empBulkBar button:focus-visible{outline:2px solid currentColor;outline-offset:1px;}
+#empBulkBar,#actBulkBar{align-items:center;gap:4px;flex-wrap:wrap;background:var(--primary,var(--accent));color:var(--on-primary,#fff);border-radius:10px;padding:8px 10px 8px 16px;margin-bottom:10px;}
+#empBulkCount,#actBulkCount{font-size:14px;font-weight:600;}
+#empBulkBar .emp-bulk-sp,#actBulkBar .emp-bulk-sp{flex:1;}
+#empBulkBar button,#actBulkBar button{display:inline-flex;align-items:center;gap:6px;background:none;border:0;border-radius:6px;padding:7px 10px;font-family:inherit;font-size:13px;font-weight:600;color:inherit;white-space:nowrap;cursor:pointer;}
+#empBulkBar button:hover,#empBulkBar button.open,#actBulkBar button:hover{background:rgba(127,127,127,.28);}
+#empBulkBar button:focus-visible,#actBulkBar button:focus-visible{outline:2px solid currentColor;outline-offset:1px;}
 /* table */
 #tab-employees th.emp-c-cb,#tab-employees td.emp-c-cb{width:44px;text-align:center;padding-right:0;}
 #tab-employees .emp-cb,#empSelectAll{width:16px;height:16px;cursor:pointer;accent-color:var(--primary,var(--accent));vertical-align:middle;}
@@ -2382,6 +2382,81 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
 .emp-more{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:var(--text2);font-size:18px;}
 .emp-edit:hover,.emp-more:hover,.emp-more.open{background:var(--surface2);color:var(--text);}
 .emp-edit:focus-visible,.emp-more:focus-visible,.emp-pin:focus-visible,.emp-fbtn:focus-visible,.emp-prow-head:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+/* ── Activity: title with the dates under it, one filter line, the figures in one strip, rows with
+      initials, and on a phone one short row per shift or punch. Outside the app look, like Employees. ── */
+.act-head-btns{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.act-head-btns .act-hbtn{width:auto;margin:0;padding:9px 14px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:14px;}
+.act-head-btns .ic{width:16px;height:16px;}
+.act-ibtn{width:40px;height:40px;flex:0 0 40px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text2);cursor:pointer;}
+.act-ibtn:hover{color:var(--text);background:var(--surface2);}
+.act-ibtn:focus-visible,.act-stepper button:focus-visible,.act-fix:focus-visible,.act-pmore:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+.act-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px;}
+.act-line select,.act-line input[type="date"]{height:40px;width:auto;border-width:1px;border-radius:8px;padding:0 12px;font-family:inherit;font-size:14px;}
+.act-stepper{display:inline-flex;align-items:center;gap:4px;}
+.act-stepper button{width:36px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text2);cursor:pointer;}
+.act-stepper button:hover{color:var(--text);background:var(--surface2);}
+.act-stepper .ic{width:16px;height:16px;}
+.act-stepper select{min-width:178px;max-width:230px;font-weight:600;}
+.act-f-more{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+.act-f-more select{max-width:220px;}
+.act-dates{display:inline-flex;align-items:center;gap:6px;color:var(--text3);}
+#actLabelFilterWrap{display:inline-flex;}
+.act-head-btns .act-view-seg{margin:0 6px 0 0;}
+#activityStats.act-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;}
+#activityStats.act-figs .stat-card{border:0;border-radius:0;background:none;padding:14px 18px;min-width:0;}
+#activityStats.act-figs .stat-card+.stat-card{border-left:1px solid var(--border);}
+#activityStats.act-figs .stat-card .val{font-size:24px;margin-top:2px;color:var(--text);}
+.act-table td{padding-top:11px;padding-bottom:11px;vertical-align:middle;}
+.act-table th.act-r,.act-table td.act-r{text-align:right;}
+.act-table th.act-c-cb,.act-table td.act-c-cb{width:44px;text-align:center;padding-right:0;}
+.act-table .act-cb{width:16px;height:16px;cursor:pointer;accent-color:var(--primary,var(--accent));vertical-align:middle;}
+.act-table tr.act-sel td{background:rgba(var(--accent-rgb,79,142,247),.07);}
+.act-table:not(.act-haslab) .act-c-lab{display:none;}
+.act-table td.act-c-act{width:1%;text-align:right;white-space:nowrap;}
+.act-table .act-day-row td{padding-top:9px;padding-bottom:9px;}
+.act-site{color:var(--text2);}
+.act-date{color:var(--text2);white-space:nowrap;}
+.act-dash{color:var(--text3);}
+.act-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:3px;}
+.act-tags:empty{display:none;}
+.act-tags>*{margin-left:0!important;}
+.act-table .act-label{margin-left:0;}
+.act-fix{background:none;border:0;border-radius:6px;padding:7px 10px;font-family:inherit;font-size:14px;font-weight:600;color:var(--primary,var(--accent));white-space:nowrap;cursor:pointer;}
+.act-fix:hover{background:var(--surface2);}
+.act-paid-only{font-size:12px;color:var(--text3);}
+#actBulkBar .ic{width:16px;height:16px;}
+.act-plist{display:none;}
+@media(max-width:768px){
+  .act-head-btns{width:100%;flex-wrap:wrap;}
+  .act-head-btns .act-hbtn.btn-primary{margin-left:auto;}
+  .act-stepper{flex:1 1 0;min-width:0;}
+  .act-stepper select{flex:1 1 0;min-width:0;max-width:none;}
+  .act-f-more{display:none;flex:1 1 100%;flex-direction:column;align-items:stretch;}
+  .act-line.open .act-f-more{display:flex;}
+  .act-f-more select,.act-dates input[type="date"]{width:100%;max-width:none;flex:1 1 0;min-width:0;}
+  #actLabelFilterWrap{display:flex;}
+  .act-head-btns .act-view-seg{display:flex;flex:1 1 100%;order:5;margin:0;}
+  .act-head-btns .act-view-seg button{flex:1;}
+  #activityStats.act-figs{grid-template-columns:repeat(2,minmax(0,1fr));}
+  #activityStats.act-figs .stat-card:nth-child(odd){border-left:0;}
+  #activityStats.act-figs .stat-card:nth-child(n+3){border-top:1px solid var(--border);}
+  #actBulkBar{display:none!important;}   /* no tick boxes on a phone */
+  #page-activity .act-day-card{padding:16px 2px 8px;}
+  .act-plist{display:block;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .act-prow{display:flex;align-items:flex-start;gap:12px;padding:12px 6px 12px 14px;}
+  .act-prow+.act-prow{border-top:1px solid var(--border);}
+  .act-prow .emp-ini{margin-top:1px;}
+  .act-pmid{flex:1;min-width:0;}
+  .act-pmid .emp-name{font-size:15px;}
+  .act-pmid .emp-name,.act-pmid .emp-sub{overflow-wrap:anywhere;}
+  .act-pfix{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px;}
+  .act-pfix .act-fix{padding:4px 6px;margin:-4px 0;}
+  .act-pside{flex:0 0 auto;text-align:right;padding-right:8px;font-size:14px;line-height:1.5;}
+  .act-pside .act-hrs{font-size:14px;}
+  .act-pside .act-shift-sub{font-size:12px;}
+  .act-pmore{flex:0 0 34px;width:34px;height:38px;margin:-2px 0 0 -8px;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;border-radius:6px;color:var(--text2);cursor:pointer;}
+  .act-pmore .ic{width:18px;height:18px;}
+}
 /* ── Add / Edit employee window ─────────────────────────────────────────────────────────────────────────────
    Its frame is its own: a title bar, a middle that scrolls, and a bottom bar with Cancel and Save always in
    sight. Every rule starts at #addEmpModal, so the other windows keep .modal as it is. Admin screens only:
@@ -4749,58 +4824,54 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
     </table></div>
     <div class="missedPunchCardsContainer"></div>
   </div>
-  <div class="page-header">
-    <div><h1 data-i18n="activity.title">Activity Log</h1><p id="activitySub" data-i18n="activity.subtitle">Punch records with manual edit capability</p></div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <button class="btn-primary" style="width:auto;padding:8px 16px;margin-top:0" onclick="guardedAddPunch()" id="addPunchBtn" data-i18n="activity.addPunch">+ Add Punch</button>
-      <button class="btn-secondary" onclick="loadActivityPage()" style="font-size:12px" data-i18n="activity.refresh">↻ Refresh</button>
-    </div>
-  </div>
-  <!-- ACTIVITY FILTERS -->
-  <div class="filter-bar" style="margin-bottom:16px">
-    <div><label data-i18n="common.company">Company</label><select id="actCoFilter" onchange="onActCoChange()"><option value="all" data-i18n="common.allCompanies">All Companies</option></select></div>
-    <div><label data-i18n="admin.site">Site</label><select id="actSiteFilter" onchange="loadActivityPage()"><option value="all" data-i18n="admin.allSites">All Sites</option></select></div>
-    <div><label data-i18n="activity.employeeFilter">Employee</label><select id="actEmpFilter" onchange="loadActivityPage()"><option value="all" data-i18n="common.allEmployees">All Employees</option></select></div>
-    <div id="actLabelFilterWrap" style="display:none"><label data-i18n="labels.shiftField">Label</label><select id="actLabelFilter" onchange="loadActivityPage()"></select></div>
-    <div><label data-i18n="reports.payPeriod">Pay period</label>
-      <div style="display:flex;gap:4px;align-items:center">
-        <button type="button" class="btn-secondary" style="width:auto;padding:8px 11px" onclick="stepActPeriod(-1)" data-i18n-title="activity.prevPeriod" title="Previous period">&lsaquo;</button>
-        <select id="actPeriod" onchange="onActPeriodChange()" style="min-width:175px;flex:1"></select>
-        <button type="button" class="btn-secondary" style="width:auto;padding:8px 11px" onclick="stepActPeriod(1)" data-i18n-title="activity.nextPeriod" title="Next period">&rsaquo;</button>
+  <div class="page-header act-head">
+    <div><h1 data-i18n="activity.title">Activity</h1><p id="activitySub"></p></div>
+    <div class="act-head-btns">
+      <div class="act-view-seg" id="actViewSeg" role="group" aria-label="View">
+        <button type="button" id="actViewShift" aria-pressed="true" onclick="setActView('shift')" data-i18n="activity.viewShift">By shift</button>
+        <button type="button" id="actViewPunch" aria-pressed="false" onclick="setActView('punch')" data-i18n="activity.viewPunch">Every punch</button>
       </div>
-    </div>
-    <div><label data-i18n="common.startDate">Start Date</label><input type="date" id="actStart" onchange="actDatesEdited()"></div>
-    <div><label data-i18n="common.endDate">End Date</label><input type="date" id="actEnd" onchange="actDatesEdited()"></div>
-    <div class="filter-action">
-      <button class="btn-primary" onclick="loadActivityPage()" data-i18n="common.filter">Filter</button>
-      <button class="btn-secondary" id="actMapBtn" onclick="openCrewMap()" style="margin-left:6px"><svg class="ic" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"><use href="#i-map-pin"/></svg><span data-i18n="crewMap.btn">Map</span></button>
+      <button type="button" class="act-ibtn" onclick="loadActivityPage()" title="Refresh" data-i18n-title="activity.refreshTip"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="emp-vh" data-i18n="activity.refreshTip">Refresh</span></button>
+      <button type="button" class="btn-secondary act-hbtn" id="actMapBtn" onclick="openCrewMap()"><svg class="ic" aria-hidden="true"><use href="#i-map-pin"/></svg><span data-i18n="crewMap.btn">Map</span></button>
+      <button type="button" class="btn-primary act-hbtn" onclick="guardedAddPunch()" id="addPunchBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="activity.addPunch">Add punch</span></button>
     </div>
   </div>
-  <div class="stats-grid" id="activityStats"></div>
-  <div id="actBulkBar" style="display:none;background:rgba(var(--accent-rgb,79,142,247),.08);border:1px solid rgba(var(--accent-rgb,79,142,247),.3);border-radius:var(--r-md);padding:12px 16px;margin-bottom:14px;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">
-    <div style="display:flex;align-items:center;gap:10px"><span style="font-weight:600;font-size:13px" id="actBulkCount">0 selected</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn-secondary" style="padding:6px 14px;font-size:12px" onclick="openBulkReassignSite()" data-i18n="activity.bulkReassign">Reassign Site…</button>
-      <button class="btn-danger" style="padding:6px 14px;font-size:12px" onclick="bulkDeletePunches()" data-i18n="activity.bulkDelete">Delete Selected</button>
-      <button class="btn-secondary" style="padding:6px 14px;font-size:12px" onclick="clearActivitySelection()" data-i18n="activity.bulkClear">Clear</button>
+  <!-- One filter line: the pay period with its arrows first, the rarer filters after it (behind one button
+       on a phone). Every filter applies as it changes. The By shift / Every punch switch sits with the title. -->
+  <div class="act-line" id="actFilterBar">
+    <div class="act-stepper">
+      <button type="button" onclick="stepActPeriod(-1)" data-i18n-title="activity.prevPeriod" title="Previous period"><svg class="ic" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+      <select id="actPeriod" onchange="onActPeriodChange()"></select>
+      <button type="button" onclick="stepActPeriod(1)" data-i18n-title="activity.nextPeriod" title="Next period"><svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
+    </div>
+    <button type="button" class="emp-fbtn" id="actFilterBtn" onclick="toggleActFilters()" aria-expanded="false" aria-controls="actFilterMore" title="" data-i18n-title="emp.filters"><svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg></button>
+    <div class="act-f-more" id="actFilterMore">
+      <span class="act-dates"><input type="date" id="actStart" onchange="actDatesEdited()"><span aria-hidden="true">–</span><input type="date" id="actEnd" onchange="actDatesEdited()"></span>
+      <select id="actEmpFilter" onchange="loadActivityPage()"><option value="all" data-i18n="common.allEmployees">All Employees</option></select>
+      <select id="actSiteFilter" onchange="loadActivityPage()"><option value="all" data-i18n="admin.allSites">All Sites</option></select>
+      <span id="actLabelFilterWrap" style="display:none"><select id="actLabelFilter" onchange="loadActivityPage()"></select></span>
+      <select id="actCoFilter" onchange="onActCoChange()" style="display:none"><option value="all" data-i18n="common.allCompanies">All Companies</option></select>
     </div>
   </div>
-  <div class="act-view-seg" id="actViewSeg" role="group" aria-label="View">
-    <button type="button" id="actViewShift" aria-pressed="true" onclick="setActView('shift')" data-i18n="activity.viewShift">By shift</button>
-    <button type="button" id="actViewPunch" aria-pressed="false" onclick="setActView('punch')" data-i18n="activity.viewPunch">Every punch</button>
+  <div class="stats-grid act-figs" id="activityStats"></div>
+  <div id="actBulkBar" style="display:none">
+    <span id="actBulkCount">0 selected</span><span class="emp-bulk-sp"></span>
+    <button type="button" onclick="openBulkReassignSite()"><svg class="ic" aria-hidden="true"><use href="#i-map-pin"/></svg><span data-i18n="activity.bulkReassign">Reassign Site…</span></button>
+    <button type="button" onclick="bulkDeletePunches()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="activity.bulkDelete">Delete Selected</span></button>
+    <button type="button" onclick="clearActivitySelection()" data-i18n="activity.bulkClear">Clear</button>
   </div>
   <div id="actShiftWrap">
-    <div class="table-wrap"><table>
-      <thead><tr><th data-i18n="activity.employee">Employee</th><th data-i18n="activity.colIn">In</th><th data-i18n="activity.colOut">Out</th><th data-i18n="activity.colHours">Hours</th><th></th></tr></thead>
+    <div class="table-wrap"><table class="act-table">
+      <thead><tr><th data-i18n="activity.employee">Employee</th><th data-i18n="admin.col.site">Site</th><th class="act-c-lab" data-i18n="labels.shiftField">Label</th><th data-i18n="activity.colIn">In</th><th data-i18n="activity.colOut">Out</th><th class="act-r" data-i18n="activity.colHours">Hours</th><th></th></tr></thead>
       <tbody id="actShiftBody"></tbody>
     </table></div>
     <div id="actShiftCards" class="mcards"></div>
   </div>
   <div id="actPunchWrap" style="display:none">
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="act-table">
     <thead><tr>
-      <th style="width:36px"><input type="checkbox" id="actSelectAll" onclick="toggleSelectAllActivity(this)" style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer" title="Select all visible"></th>
-      <th data-i18n="activity.employee">Employee</th><th data-i18n="activity.companySite">Company / Site</th><th data-i18n="activity.type">Type</th><th data-i18n="activity.date">Date</th><th data-i18n="activity.time">Time</th><th data-i18n="activity.actions">Actions</th>
+      <th class="act-c-cb"><input type="checkbox" id="actSelectAll" class="act-cb" onclick="toggleSelectAllActivity(this)" title="Select all visible" data-i18n-title="emp.selAll"></th>
+      <th data-i18n="activity.employee">Employee</th><th data-i18n="admin.col.site">Site</th><th data-i18n="activity.type">Type</th><th data-i18n="activity.date">Date</th><th data-i18n="activity.time">Time</th><th class="act-c-lab" data-i18n="labels.shiftField">Label</th><th></th>
     </tr></thead>
     <tbody id="activityBody"></tbody>
   </table></div>
@@ -5840,7 +5911,7 @@ tr.emp-off .emp-name,tr.emp-off .emp-site,.emp-prow.off .emp-name{color:var(--te
     <div id="mgrAddToggleRow" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-top:8px" onclick="toggleMgrPerm('Add')">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px"><svg style="width:15px;height:15px"><use href="#i-plus"/></svg><span data-i18n="modal.mgrAdd">Managers can add punches</span></div>
-        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="modal.mgrAddDesc">Off: managers do not see + Add Punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px" data-i18n="modal.mgrAddDesc">Off: managers do not see Add punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.</div>
       </div>
       <div id="mgrAddToggle" style="width:40px;height:22px;border-radius:var(--r-md);background:var(--border);position:relative;flex-shrink:0;transition:background .2s;margin-left:14px">
         <div id="mgrAddThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>
@@ -18936,7 +19007,7 @@ function stepActPeriod(dir){
   const custom=document.getElementById('actPeriod').value==='custom';
   if(applyActPeriod((custom?0:_actPeriodOffset)+dir))loadActivityPage();
 }
-function actDatesEdited(){document.getElementById('actPeriod').value='custom';}
+function actDatesEdited(){document.getElementById('actPeriod').value='custom';loadActivityPage();}
 
 async function loadActivityPage(){
   if(!isLoggedIn()&&!isDemo()){navigate('login');return;}
@@ -18959,6 +19030,7 @@ async function loadActivityPage(){
     if(managerSiteIds!==null)_actCos=_actCos.filter(c=>C.sites.some(s=>s.company_id===c.id&&managerSiteIds.includes(s.id)));
     acf.innerHTML=`<option value="all">${t('common.allCompanies')}</option>`+_actCos.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
   }
+  acf.style.display=acf.options.length>2?'':'none';
 
   // Rebuild employee dropdown scoped to current company + manager site scope
   const aef=document.getElementById('actEmpFilter');
@@ -19013,11 +19085,12 @@ async function loadActivityPage(){
   const manualCnt=all.filter(p=>p.is_manual).length;
 
   applyAllTranslations();
+  _actChrome(startDate,endDate);
   document.getElementById('activityStats').innerHTML=`
-    <div class="stat-card"><div class="lbl">${t('activity.recordsShown')}</div><div class="val blue">${all.length}</div></div>
-    <div class="stat-card"><div class="lbl">${t('activity.todayPunches')}</div><div class="val green">${todayN}</div></div>
-    <div class="stat-card"><div class="lbl">${t('activity.currentlyIn')}</div><div class="val purple">${nowIn}</div></div>
-    <div class="stat-card"><div class="lbl">${t('activity.manualEntries')}</div><div class="val amber">${manualCnt}</div></div>`;
+    <div class="stat-card"><div class="lbl">${t('activity.recordsShown')}</div><div class="val">${all.length}</div></div>
+    <div class="stat-card"><div class="lbl">${t('activity.todayPunches')}</div><div class="val">${todayN}</div></div>
+    <div class="stat-card"><div class="lbl">${t('activity.currentlyIn')}</div><div class="val">${nowIn}</div></div>
+    <div class="stat-card"><div class="lbl">${t('activity.manualEntries')}</div><div class="val">${manualCnt}</div></div>`;
 
   const tbody=document.getElementById('activityBody');
   const show=[...all].sort((a,b)=>new Date(b.punched_at)-new Date(a.punched_at));
@@ -19028,47 +19101,87 @@ async function loadActivityPage(){
   updateActBulkBar();
 
   const actCards=document.getElementById('activityCardsContainer');
+  const pTable=tbody.closest('table');
+  if(pTable) pTable.classList.toggle('act-haslab',show.some(p=>p.label_id&&labelByIdAny(p.label_id)));
   if(!show.length){
     const none=t('activity.none')||'No punch records found for the selected filters.';
-    tbody.innerHTML=`<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:36px">${none}</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:36px">${none}</td></tr>`;
     if(actCards) actCards.innerHTML=mcardEmpty(none);
     return;
   }
-  if(actCards) actCards.innerHTML=show.map(p=>{
-    const pco=C.companies.find(c=>c.id===p.company_id);
-    const site=C.sites.find(s2=>s2.id===p.site_id);
-    const pill=`<span class="pill ${p.type==='IN'?'in':'out'}">${p.type==='IN'?t('punch.in').replace('✓ ',''):t('punch.out').replace('✕ ','')}</span>`;
-    return mcard(
-      esc(p.emp_name||'') + (p.is_manual?' <span class="manual-badge">'+t('reports.manual')+'</span>':'') + channelBadge(p) + reviewBadges(p) + breakBadge(p) + switchBadge(p) + labelBadge(p) + punchMapBtn(p),
-      [[t('admin.col.site')||'Site', esc([pco?.name,site?.name].filter(Boolean).join(' · ')||'—')],
-       [t('admin.col.type')||'Type', pill],
-       [t('reports.date')||'Date', esc(p.punch_date)],
-       [t('reports.time')||'Time', esc(String(p.punch_time||'').slice(0,5))],
-       ...(p.geo_note?[[t('activity.empNote')||"Employee's note", esc(p.geo_note)]]:[])],
-      _actCanEdit(p)?`<button class="btn-secondary" style="font-size:12px" onclick="openEditPunch('${p.id}')">${t('common.edit')||'Edit'}</button>
-       <button class="btn-danger" style="font-size:12px" onclick="confirmDeletePunch('${p.id}')">${t('common.delete')||'Delete'}</button>`:''
-    );
-  }).join('');
-  tbody.innerHTML=show.map(p=>{
-    const pco=C.companies.find(c=>c.id===p.company_id);
+  const loc=_appLang==='fr'?'fr-CA':'en-CA';
+  const typePill=p=>`<span class="pill ${p.type==='IN'?'in':'out'}">${p.type==='IN'?t('punch.in').replace('✓ ',''):t('punch.out').replace('✕ ','')}</span>`;
+  const whereOf=p=>{
+    const pco=C.companies.find(c=>c.id===p.company_id), site=C.sites.find(s2=>s2.id===p.site_id);
+    return [C.companies.length>1?pco?.name:null,site?.name||(pco&&C.companies.length<=1?pco.name:null)].filter(Boolean).join(' · ');
+  };
+  const tagsOf=p=>(p.is_manual?`<span class="manual-badge">${t('reports.manual')}</span>`:'')+channelBadge(p)+reviewBadges(p)+breakBadge(p)+switchBadge(p)+punchMapBtn(p);
+  const moreLbl=esc(t('emp.moreFor')||'More actions'), editLbl=esc(t('common.edit')||'Edit');
+  let lastDay='', cardHtml='';
+  show.forEach(p=>{
     const emp=C.employees.find(e=>e.id===p.emp_id);
-    const site=C.sites.find(s=>s.id===p.site_id);
-    const coSite=[pco?.name,site?.name].filter(Boolean).join(' · ');
+    if(p.punch_date!==lastDay){
+      cardHtml+=(lastDay?'</div>':'')+`<div class="act-day-card"><span>${esc(_actDay(p.punch_date,loc,{weekday:'long',day:'numeric',month:'long'}))}</span></div><div class="act-plist">`;
+      lastDay=p.punch_date;
+    }
+    const lab=labelByIdAny(p.label_id);
+    cardHtml+=`<div class="act-prow">${empIniHtml(emp||{name:p.emp_name})}
+      <div class="act-pmid"><div class="emp-name">${esc(p.emp_name||'')}</div><div class="emp-sub">${esc([whereOf(p),lab?.name].filter(Boolean).join(' · '))}</div><div class="act-tags">${tagsOf(p)}</div>${geoNoteLine(p)}</div>
+      <div class="act-pside"><div>${typePill(p)}</div><div class="act-time">${esc(String(p.punch_time||'').slice(0,5))}</div></div>
+      ${_actCanEdit(p)?`<button type="button" class="act-pmore" aria-haspopup="menu" aria-expanded="false" aria-label="${moreLbl}: ${esc(p.emp_name||'')}" onclick="openActMenu(this,'${p.id}',true)"><svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg></button>`:''}
+    </div>`;
+  });
+  if(actCards) actCards.innerHTML=cardHtml+'</div>';
+  tbody.innerHTML=show.map(p=>{
+    const emp=C.employees.find(e=>e.id===p.emp_id);
     return`<tr class="${p.is_manual?'edited-row':''}">
-      <td><input type="checkbox" class="act-row-check" data-punch-id="${p.id}" onclick="onActivityRowCheckChange()" style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer"></td>
-      <td style="font-weight:500">${esc(p.emp_name)}${emp?.emp_code?`<span style="color:var(--text3);font-size:11px;margin-left:5px">${esc(emp.emp_code)}</span>`:''}${p.is_manual?`<span class="manual-badge">${t('reports.manual')}</span>`:''}${channelBadge(p)}${reviewBadges(p)}${breakBadge(p)}${switchBadge(p)}${labelBadge(p)}${punchMapBtn(p)}${geoNoteLine(p)}</td>
-      <td style="font-size:12px">${esc(coSite||'—')}</td>
-      <td><span class="pill ${p.type==='IN'?'in':'out'}">${p.type==="IN"?t("punch.in").replace("✓ ",""):t("punch.out").replace("✕ ","")}</span></td>
-      <td style="color:var(--text2);font-size:12px;font-family:var(--f-num,'DM Mono',monospace)">${esc(p.punch_date)}</td>
-      <td style="font-family:var(--f-num,'DM Mono',monospace);font-size:12px">${esc(p.punch_time)}</td>
-      <td><div style="display:flex;gap:5px">
-        ${_actCanEdit(p)?`
-        <button class="btn-amber" style="padding:4px 10px;font-size:11px" onclick="openEditPunch('${p.id}')">${t('common.edit')}</button>
-        <button class="btn-danger" style="padding:4px 10px;font-size:11px" onclick="confirmDeletePunch('${p.id}')">${t('common.delete')}</button>`
-        :isPaidCompany(p.company_id)?'':`<span style="font-size:11px;color:var(--text3)">— ${t('gate.paidOnly')||'Paid plan only'}</span>`}
-      </div></td>
+      <td class="act-c-cb"><input type="checkbox" class="act-row-check act-cb" data-punch-id="${p.id}" onclick="onActivityRowCheckChange()"></td>
+      <td><div class="emp-who">${empIniHtml(emp||{name:p.emp_name})}<div><div class="emp-name">${esc(p.emp_name)}</div><div class="emp-sub">${esc(emp?.emp_code||'')}</div><div class="act-tags">${tagsOf(p)}</div>${geoNoteLine(p)}</div></div></td>
+      <td class="act-site">${esc(whereOf(p)||'—')}</td>
+      <td>${typePill(p)}</td>
+      <td class="act-date" title="${esc(p.punch_date)}">${esc(_actDay(p.punch_date,loc,{weekday:'short',month:'short',day:'numeric'}))}</td>
+      <td><span class="act-time" title="${esc(p.punch_time)}">${esc(String(p.punch_time||'').slice(0,5))}</span></td>
+      <td class="act-c-lab">${labelBadge(p)||'<span class="act-dash">–</span>'}</td>
+      <td class="act-c-act">${_actCanEdit(p)?`<div class="emp-acts"><button type="button" class="emp-edit" onclick="openEditPunch('${p.id}')" aria-label="${editLbl}: ${esc(p.emp_name||'')}">${editLbl}</button><button type="button" class="emp-more" aria-haspopup="menu" aria-expanded="false" aria-label="${moreLbl}: ${esc(p.emp_name||'')}" onclick="openActMenu(this,'${p.id}')"><svg class="ic" aria-hidden="true" style="width:18px;height:18px"><use href="#i-dots"/></svg></button></div>`
+        :isPaidCompany(p.company_id)?'':`<span class="act-paid-only">— ${t('gate.paidOnly')||'Paid plan only'}</span>`}</td>
     </tr>`;
   }).join('');
+}
+// A date as people say it ("Tue, Jan 12"); anything that is not a plain date is shown as it came.
+function _actDay(d, loc, opts){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))) return String(d||'');
+  return new Date(d+'T12:00:00').toLocaleDateString(loc,opts);
+}
+// The dates under the title, and a name on every filter for a screen reader (they have no visible label).
+function _actChrome(startDate, endDate){
+  const loc=_appLang==='fr'?'fr-CA':'en-CA', sub=document.getElementById('activitySub');
+  if(sub){
+    const a=startDate?_actDay(startDate,loc,{month:'short',day:'numeric',year:startDate.slice(0,4)===String(endDate||'').slice(0,4)?undefined:'numeric'}):'';
+    const b=endDate?_actDay(endDate,loc,{month:'short',day:'numeric',year:'numeric'}):'';
+    sub.textContent=a&&b?`${a} – ${b}`:(a||b||t('activity.allDates')||'All dates');
+  }
+  [['actPeriod','reports.payPeriod'],['actStart','common.startDate'],['actEnd','common.endDate'],['actEmpFilter','activity.employeeFilter'],
+   ['actSiteFilter','admin.site'],['actLabelFilter','labels.shiftField'],['actCoFilter','common.company']].forEach(([id,k])=>{
+    const el=document.getElementById(id); if(el) el.setAttribute('aria-label',t(k));
+  });
+  const on=['actEmpFilter','actSiteFilter','actLabelFilter','actCoFilter'].some(id=>{ const el=document.getElementById(id); return el&&el.value&&el.value!=='all'; });
+  document.getElementById('actFilterBtn')?.classList.toggle('on',on);
+}
+function toggleActFilters(){
+  const bar=document.getElementById('actFilterBar'), btn=document.getElementById('actFilterBtn');
+  if(!bar||!btn) return;
+  btn.setAttribute('aria-expanded',String(bar.classList.toggle('open')));
+}
+// The three dots on a punch: the rarer actions, Delete last. Ids only; the actions are functions.
+function openActMenu(btn, id, withEdit){
+  const p=(C.punches||[]).find(x=>x.id===id);
+  if(!p||!_actCanEdit(p)) return;
+  const items=[];
+  if(withEdit) items.push({icon:'i-edit',label:t('common.edit')||'Edit',run:()=>openEditPunch(id)});
+  if(p.geo_lat!=null&&p.geo_lng!=null) items.push({icon:'i-map-pin',label:t('activity.viewLocation')||'View location',run:()=>openPunchLocationMap(id)});
+  if(items.length) items.push('-');
+  items.push({icon:'i-trash',label:(t('common.delete')||'Delete')+'…',danger:true,run:()=>confirmDeletePunch(id)});
+  openPopMenu(btn,items);
 }
 
 // ── Activity "By shift" ────────────────────────────────────────────────────
@@ -19174,7 +19287,7 @@ function renderActShifts(punches, siteId, labelF){
   if(labelF&&labelF!=='all') shifts=shifts.filter(s=>labelF==='__none__'?!s.labels.length:s.labels.includes(labelF));
   if(!shifts.length){
     const none=t('activity.none')||'No punch records found for the selected filters.';
-    tb.innerHTML=`<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:36px">${none}</td></tr>`;
+    tb.innerHTML=`<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:36px">${none}</td></tr>`;
     if(cards) cards.innerHTML=mcardEmpty(none);
     return;
   }
@@ -19190,44 +19303,49 @@ function renderActShifts(punches, siteId, labelF){
     // The date goes into an onclick string, where esc() does not help (the browser decodes &#39; back to a quote).
     if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s.date||''))) return '';
     const type=s.state==='noout'?'OUT':'IN';
-    return `<button class="btn-primary" style="width:auto;padding:5px 12px;font-size:12px;margin-top:0" onclick="actAddMissing('${s.empId}','${esc(s.date)}','${type}')">${esc(type==='OUT'?(t('activity.addOut')||'Add clock-out'):(t('activity.addIn')||'Add clock-in'))}</button>`;
+    return `<button type="button" class="act-fix" onclick="actAddMissing('${s.empId}','${esc(s.date)}','${type}')">${esc(type==='OUT'?(t('activity.addOut')||'Add clock-out'):(t('activity.addIn')||'Add clock-in'))}</button>`;
   };
-  const subOf=s=>{
+  const whereOf=s=>{
     const co=C.companies.find(c=>c.id===s.companyId), site=C.sites.find(x=>x.id===s.siteId);
     // In at one site and out at another: both are named.
     const inAt=site?.name||(s.inP||s.outP).site_name, outAt=s.inP&&s.outP&&s.outP.site_id!==s.inP.site_id?s.outP.site_name:null;
-    const where=esc([C.companies.length>1?co?.name:null,[inAt,outAt].filter(Boolean).join(' → ')].filter(Boolean).join(' · '));
-    const brk=s.breakMin>=1?(t('activity.breakNote')||'Break {m} min').replace('{m}',Math.round(s.breakMin)):'';
-    const first=s.inP||s.outP;
-    const badges=(s.punches.some(p=>p.is_manual)?`<span class="manual-badge">${t('reports.manual')}</span>`:'')
-      +channelBadge(first)+s.punches.map(reviewBadges).filter((b,i,a)=>b&&a.indexOf(b)===i).join('')
-      +s.labels.map(id=>labelBadge({label_id:id})).join('')
-      +(s.inP?punchMapBtn(s.inP):'')+(s.outP?punchMapBtn(s.outP):'');
-    const notes=s.punches.map(geoNoteLine).join('');
-    return [where,esc(brk)].filter(Boolean).join(' · ')+badges+notes;
+    return esc([C.companies.length>1?co?.name:null,[inAt,outAt].filter(Boolean).join(' → ')].filter(Boolean).join(' · '));
   };
+  const tagsOf=s=>{
+    const first=s.inP||s.outP;
+    return (s.punches.some(p=>p.is_manual)?`<span class="manual-badge">${t('reports.manual')}</span>`:'')
+      +channelBadge(first)+s.punches.map(reviewBadges).filter((b,i,a)=>b&&a.indexOf(b)===i).join('')
+      +(s.inP?punchMapBtn(s.inP):'')+(s.outP?punchMapBtn(s.outP):'');
+  };
+  const labsOf=s=>s.labels.map(id=>labelBadge({label_id:id})).join('');
+  const brkOf=s=>s.breakMin>=1?`<span class="act-shift-sub">${esc((t('activity.breakNote')||'Break {m} min').replace('{m}',Math.round(s.breakMin)))}</span>`:'';
+  tb.closest('table')?.classList.toggle('act-haslab',shifts.some(s=>s.labels.some(id=>labelByIdAny(id))));
   let rows='', cardHtml='';
   days.forEach(d=>{
     const list=shifts.filter(s=>s.date===d).sort((a,b)=>ts(a)-ts(b));
     const dayName=new Date(d+'T12:00:00').toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     const sum=(list.length===1?(t('activity.dayShift')||'1 shift'):(t('activity.dayShifts')||'{n} shifts').replace('{n}',list.length))+' · '+actHM(list.reduce((a,s)=>a+s.hours,0));
-    rows+=`<tr class="act-day-row"><td colspan="5">${esc(dayName)}<span class="act-day-sum">${esc(sum)}</span></td></tr>`;
-    cardHtml+=`<div class="act-day-card"><span>${esc(dayName)}</span><span>${esc(sum)}</span></div>`;
+    rows+=`<tr class="act-day-row"><td colspan="7">${esc(dayName)}<span class="act-day-sum">${esc(sum)}</span></td></tr>`;
+    cardHtml+=`<div class="act-day-card"><span>${esc(dayName)}</span><span>${esc(sum)}</span></div><div class="act-plist">`;
     list.forEach(s=>{
       const emp=C.employees.find(e=>e.id===s.empId);
-      const name=esc((s.inP||s.outP).emp_name||emp?.name||'');
-      const code=emp?.emp_code?`<span style="color:var(--text3);font-size:11px;margin-left:5px">${esc(emp.emp_code)}</span>`:'';
+      const rawName=(s.inP||s.outP).emp_name||emp?.name||'';
+      const name=esc(rawName), ini=empIniHtml(emp||{name:rawName});
       const inCell=s.inP?_actTime(s.inP):pillOf(s);
       const outCell=s.outP?_actTime(s.outP,s.date):pillOf(s);
       const hrs=s.fixed&&s.state==='working'
         ?`<span class="act-hrs">${esc(t('reports.onRun')||'On a run')}</span><span class="act-shift-sub">${esc((t('activity.fixedLater')||'Counts {p} once clocked out').replace('{p}',actHM(s.fixedHours)))}</span>`
-        :s.state==='done'||s.state==='working'?`<span class="act-hrs">${actHM(s.hours)}</span>${s.fixed?`<span class="act-shift-sub">${esc((t('activity.fixedPaid')||'Fixed · real {r}').replace('{r}',actHM(s.realHours)))}</span>`:''}`:'<span style="color:var(--text3)">–</span>';
-      rows+=`<tr data-shift-state="${s.state}"><td style="font-weight:500">${name}${code}<span class="act-shift-sub">${subOf(s)}</span></td><td>${inCell}</td><td>${outCell}</td><td>${hrs}</td><td>${fixOf(s)}</td></tr>`;
-      cardHtml+=mcard(name+code,
-        [[t('activity.colIn')||'In',inCell],[t('activity.colOut')||'Out',outCell],[t('activity.colHours')||'Hours',hrs],
-         [t('admin.col.site')||'Site',`<span style="text-align:right">${subOf(s)||'—'}</span>`]],
-        fixOf(s));
+        :s.state==='done'||s.state==='working'?`<span class="act-hrs">${actHM(s.hours)}</span>${s.fixed?`<span class="act-shift-sub">${esc((t('activity.fixedPaid')||'Fixed · real {r}').replace('{r}',actHM(s.realHours)))}</span>`:''}`:'<span class="act-dash">–</span>';
+      const notes=s.punches.map(geoNoteLine).join(''), where=whereOf(s), labs=labsOf(s);
+      rows+=`<tr data-shift-state="${s.state}"><td><div class="emp-who">${ini}<div><div class="emp-name">${name}</div><div class="emp-sub">${esc(emp?.emp_code||'')}</div><div class="act-tags">${tagsOf(s)}</div>${notes}</div></div></td>`
+        +`<td class="act-site">${where||'—'}</td><td class="act-c-lab">${labs||'<span class="act-dash">–</span>'}</td><td>${inCell}</td><td>${outCell}</td><td class="act-r">${hrs}${brkOf(s)}</td><td class="act-c-act">${fixOf(s)}</td></tr>`;
+      const open=s.state!=='done';
+      cardHtml+=`<div class="act-prow" data-shift-state="${s.state}">${ini}
+        <div class="act-pmid"><div class="emp-name">${name}</div><div class="emp-sub">${where}</div><div class="act-tags">${labs}${tagsOf(s)}</div>${notes}${open?`<div class="act-pfix">${pillOf(s)}${fixOf(s)}</div>`:''}</div>
+        <div class="act-pside"><div>${s.inP?_actTime(s.inP):''} – ${s.outP?_actTime(s.outP,s.date):''}</div><div>${hrs}${brkOf(s)}</div></div>
+      </div>`;
     });
+    cardHtml+='</div>';
   });
   tb.innerHTML=rows;
   if(cards) cards.innerHTML=cardHtml;
@@ -19278,6 +19396,7 @@ function onActivityRowCheckChange(){
 }
 
 function updateActBulkBar(){
+  document.querySelectorAll('#activityBody .act-row-check').forEach(c=>c.closest('tr')?.classList.toggle('act-sel',c.checked));
   const bar=document.getElementById('actBulkBar');
   const countEl=document.getElementById('actBulkCount');
   if(!bar||!countEl)return;
@@ -24039,8 +24158,8 @@ en:{
 'reports.thisWeek':'This Week','reports.biweekly':'Bi-Weekly',
 'reports.thisMonth':'This Month','reports.thisQuarter':'This Quarter',
 'reports.last6':'Last 6 Months','reports.thisYear':'This Year','reports.custom':'Custom Range',
-'activity.title':'Activity Log','activity.subtitle':'Punch records with manual edit capability',
-'activity.addPunch':'+ Add Punch','activity.refresh':'↻ Refresh',
+'activity.title':'Activity','activity.subtitle':'Punch records with manual edit capability','activity.refreshTip':'Refresh','activity.allDates':'All dates',
+'activity.addPunch':'Add punch','activity.refresh':'↻ Refresh',
 'activity.recordsShown':'Records Shown','activity.todayPunches':"Today's Punches",
 'activity.currentlyIn':'Currently In','activity.periodCustom':'Custom dates','activity.periodCurrent':'Current pay period','activity.periodLast':'Previous pay period','activity.prevPeriod':'Previous period','activity.nextPeriod':'Next period','activity.manualEntries':'Manual Entries',
 'activity.employee':'Employee','activity.companySite':'Company / Site',
@@ -24281,7 +24400,7 @@ en:{
 'modal.lunchDesc':'Adds a dedicated Break button on the clock-in screen, separate from clocking out',
 'modal.paidBreak':'Paid Break Minutes','modal.paidBreakDesc':'Minutes of each break counted as worked hours (0 = fully unpaid). A shorter break only pays for its actual length.','modal.minutesAbbrev':'min',
 'announce.title':"What's New",'announce.titlePh':'Title','announce.bodyPh':"What's new…",'announce.post':'Post','announce.empty':'No announcements yet.','announce.new':'New','announce.confirmDelete':'Delete this announcement?',
-'modal.visitorSettings':'Visitor Check-In','modal.mgrPerms':'What managers can do','modal.mgrPermsHint':'For managers only. You and your co-admins can always do all of this.','modal.mgrClock':'Managers can use Clock In/Out','modal.mgrClockDesc':'Off: managers do not see the Clock In/Out page, on the website or in the Admin app. Tablets set up with the kiosk link or the app\'s kiosk mode keep working, and employees still clock in with their own PIN or phone.','modal.mgrAdd':'Managers can add punches','modal.mgrAddDesc':'Off: managers do not see + Add Punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.','modal.mgrEdit':'Managers can edit or delete punches','modal.mgrEditDesc':'Off: managers still see every punch at their sites, but cannot change, move or delete one.','mgr.clockOff':'The account owner has turned off Clock In/Out for managers.','mgr.addOff':'The account owner has turned off adding punches for managers.','modal.mgrStaff':'Managers can add or deactivate employees','modal.mgrStaffDesc':'Off: managers still see and edit the employees at their sites, but cannot add, deactivate or reactivate one. Managers can never delete an employee.','mgr.staffOff':'The account owner has turned off adding and deactivating employees for managers.','mgr.editOff':'The account owner has turned off editing punches for managers.','help.mgrPermsTitle':'Limit what managers can do','help.mgrPermsDesc':'Open <strong>Settings → Managers and alerts</strong> and find <strong>What managers can do</strong>. Four switches, all on until you change them: <strong>Managers can use Clock In/Out</strong> (off: managers do not see the Clock In/Out page or the Admin app\'s kiosk mode), <strong>Managers can add punches</strong> (off: no + Add Punch, and managers cannot approve missed punch requests, but they can still deny them), <strong>Managers can edit or delete punches</strong> and <strong>Managers can add or deactivate employees</strong> (off: they still see and edit the employees at their sites; deleting an employee is never open to managers). Press <strong>Save</strong>. Only the owner and co-admins can change them, and they always keep full access. Tablets set up with the kiosk link keep working for your employees.','faq.q37':'Can I limit what my managers can do?','faq.a37':'Yes. A manager only sees the sites you assign them. In <strong>Settings → Managers and alerts</strong>, you can also stop managers from using the Clock In/Out page, from adding punches (including approving missed punch requests), from editing or deleting punches, and from adding or deactivating employees. Each switch is separate, and you and your co-admins always keep full access.','modal.scheduleSettings':'Schedule','modal.mgrAllSites':'Managers can schedule staff from all sites','modal.mgrAllSitesDesc':'Off: a site manager only sees and schedules the staff at the sites they manage. On: they see everyone in the company, for locations that share staff.','modal.empAvail':'Employees can set their availability','modal.empAvailDesc':'Off: employees do not see the Availability section. For time off, they send a request that you approve. On: they can mark days they cannot work, without approval, in the employee portal and app.','modal.enableVisitorCheckin':'Enable Visitor Check-In',
+'modal.visitorSettings':'Visitor Check-In','modal.mgrPerms':'What managers can do','modal.mgrPermsHint':'For managers only. You and your co-admins can always do all of this.','modal.mgrClock':'Managers can use Clock In/Out','modal.mgrClockDesc':'Off: managers do not see the Clock In/Out page, on the website or in the Admin app. Tablets set up with the kiosk link or the app\'s kiosk mode keep working, and employees still clock in with their own PIN or phone.','modal.mgrAdd':'Managers can add punches','modal.mgrAddDesc':'Off: managers do not see Add punch and cannot approve missed punch requests (approving one adds a punch). They can still deny a request.','modal.mgrEdit':'Managers can edit or delete punches','modal.mgrEditDesc':'Off: managers still see every punch at their sites, but cannot change, move or delete one.','mgr.clockOff':'The account owner has turned off Clock In/Out for managers.','mgr.addOff':'The account owner has turned off adding punches for managers.','modal.mgrStaff':'Managers can add or deactivate employees','modal.mgrStaffDesc':'Off: managers still see and edit the employees at their sites, but cannot add, deactivate or reactivate one. Managers can never delete an employee.','mgr.staffOff':'The account owner has turned off adding and deactivating employees for managers.','mgr.editOff':'The account owner has turned off editing punches for managers.','help.mgrPermsTitle':'Limit what managers can do','help.mgrPermsDesc':'Open <strong>Settings → Managers and alerts</strong> and find <strong>What managers can do</strong>. Four switches, all on until you change them: <strong>Managers can use Clock In/Out</strong> (off: managers do not see the Clock In/Out page or the Admin app\'s kiosk mode), <strong>Managers can add punches</strong> (off: no Add punch, and managers cannot approve missed punch requests, but they can still deny them), <strong>Managers can edit or delete punches</strong> and <strong>Managers can add or deactivate employees</strong> (off: they still see and edit the employees at their sites; deleting an employee is never open to managers). Press <strong>Save</strong>. Only the owner and co-admins can change them, and they always keep full access. Tablets set up with the kiosk link keep working for your employees.','faq.q37':'Can I limit what my managers can do?','faq.a37':'Yes. A manager only sees the sites you assign them. In <strong>Settings → Managers and alerts</strong>, you can also stop managers from using the Clock In/Out page, from adding punches (including approving missed punch requests), from editing or deleting punches, and from adding or deactivating employees. Each switch is separate, and you and your co-admins always keep full access.','modal.scheduleSettings':'Schedule','modal.mgrAllSites':'Managers can schedule staff from all sites','modal.mgrAllSitesDesc':'Off: a site manager only sees and schedules the staff at the sites they manage. On: they see everyone in the company, for locations that share staff.','modal.empAvail':'Employees can set their availability','modal.empAvailDesc':'Off: employees do not see the Availability section. For time off, they send a request that you approve. On: they can mark days they cannot work, without approval, in the employee portal and app.','modal.enableVisitorCheckin':'Enable Visitor Check-In',
 'modal.visitorCheckinDesc':'Adds a Visitor Check In button on the clock-in screen for guests to sign themselves in and out',
 'modal.growthPlanBadge':'GROWTH+',
 'modal.growthAddonLock':'Lunch break tracking, visitor check-in and arrival reminders are included on the Growth plan and above.',
@@ -24359,7 +24478,7 @@ en:{
 'help.punchTitle':'How an employee clocks in',
 'help.punchDesc':'On the clock-in screen the employee picks their name, taps <strong>IN</strong> or <strong>OUT</strong>, then types their 4-digit PIN. That\'s the whole flow — no app to install and no login. If they tap IN when they are already clocked in, the app warns them and offers to report a missed punch instead.',
 'help.fixTitle':'Fix a wrong punch, or one that never happened',
-'help.fixDesc':'Go to <strong>Activity</strong>, find the punch and click <em>Edit</em> to correct the time, or <em>Delete</em> to remove it. To add one that was never recorded, use <strong>+ Add Punch</strong>. If an employee reported the problem themselves, their request appears at the top of the page with <em>Approve</em>, <em>Edit + Approve</em> and <em>Deny</em> buttons. If the shift already has a punch of the same type, approving shows both and you choose which one to keep. Every correction is written to the audit log with your name on it.',
+'help.fixDesc':'Go to <strong>Activity</strong>, find the punch and click <em>Edit</em> to correct the time, or <em>Delete</em> to remove it. To add one that was never recorded, use <strong>Add punch</strong>. If an employee reported the problem themselves, their request appears at the top of the page with <em>Approve</em>, <em>Edit + Approve</em> and <em>Deny</em> buttons. If the shift already has a punch of the same type, approving shows both and you choose which one to keep. Every correction is written to the audit log with your name on it.',
 'help.mpTitle':"Employees report a forgotten clock-in or clock-out",'help.mpDesc':"<strong>Forgot to clock in or out?</strong> Employees can report it themselves, and you still decide.<ul><li><strong>From the work tablet:</strong> if they tap IN while already clocked in (or OUT while not clocked in), the tablet offers to report a missed punch after their PIN.</li><li><strong>From their Employee Portal:</strong> under <em>My Hours</em>, <em>Report a missed punch</em>. They choose clock-in or clock-out, the day and the time, and can add a note for you. Up to 14 days back, never in the future, one request per day and type.</li><li><strong>From the forgot-to-clock-out alert:</strong> when someone is still clocked in after the hours you set (Settings, <em>Managers and alerts</em> tab), the employee also gets an email with a button straight to that form, if they have a portal login.</li></ul>Requests appear at the top of <strong>Activity</strong> with <em>Approve</em>, <em>Edit + Approve</em> and <em>Deny</em>, and managers are notified. Nothing changes the hours until someone approves. If the shift already has a punch of the same type (for example a clock-out a manager typed in), approving shows both times and who entered each, and you choose which one to keep. The one replaced stays in the audit log. The Employee Portal is included on every paid plan (Starter and above).",
 'faq.q31':"If an employee forgets to clock out, can they correct it themselves?",'faq.a31':"Yes, and you still approve it. Employees report the time they really started or left from the work tablet or from their Employee Portal (<em>My Hours</em>, <em>Report a missed punch</em>), up to 14 days back. When someone is still clocked in long after their shift, they also get an email with a button to that form. The request waits in <strong>Activity</strong> for an owner or manager; nothing changes the hours until it is approved. If a manager already typed a time for that shift, you see both and choose which one to keep. The Employee Portal is included on every paid plan (Starter and above; free accounts have it during their 14-day preview).",
 'faq.q33':'Can I sign in with Google or Apple?','faq.a33':"Yes. Owners, co-admins and managers can use <strong>Continue with Google</strong> or <strong>Continue with Apple</strong> on the sign-in page, and a new account can be created the same way, with no password to choose. If you already have an account under the same email address, it opens that same account and your password keeps working; if it does not, sign in with your password once and connect Google or Apple under <strong>My Profile → Connected accounts</strong>. Employees keep their email and password in the employee portal, and the clock-in tablet keeps its PIN.",
@@ -25360,8 +25479,8 @@ fr:{
 'reports.thisWeek':'Cette semaine','reports.biweekly':'Aux deux semaines',
 'reports.thisMonth':'Ce mois','reports.thisQuarter':'Ce trimestre',
 'reports.last6':'6 derniers mois','reports.thisYear':'Cette année','reports.custom':'Plage personnalisée',
-"activity.title":"Journal d'activité",'activity.subtitle':'Registre des pointages avec modification manuelle',
-'activity.addPunch':'+ Ajouter pointage','activity.refresh':'↻ Actualiser',
+"activity.title":"Activité",'activity.subtitle':'Registre des pointages avec modification manuelle','activity.refreshTip':'Actualiser','activity.allDates':'Toutes les dates',
+'activity.addPunch':'Ajouter un pointage','activity.refresh':'↻ Actualiser',
 'activity.recordsShown':'Entrées affichées','activity.todayPunches':"Pointages aujourd'hui",
 'activity.currentlyIn':'Actuellement pointés','activity.periodCustom':'Dates personnalisées','activity.periodCurrent':'Période de paie en cours','activity.periodLast':'Période de paie précédente','activity.prevPeriod':'Période précédente','activity.nextPeriod':'Période suivante','activity.manualEntries':'Entrées manuelles',
 'activity.employee':'Employé','activity.companySite':'Compagnie / Site',
@@ -25600,7 +25719,7 @@ fr:{
 'modal.lunchDesc':'Ajoute un bouton Pause dédié sur l\'écran de pointage, distinct de la sortie',
 'modal.paidBreak':'Minutes de pause payées','modal.paidBreakDesc':'Minutes de chaque pause comptées comme temps travaillé (0 = non payée). Une pause plus courte ne paie que sa durée réelle.','modal.minutesAbbrev':'min',
 'announce.title':'Nouveautés','announce.titlePh':'Titre','announce.bodyPh':'Quoi de neuf…','announce.post':'Publier','announce.empty':'Aucune annonce pour le moment.','announce.new':'Nouveau','announce.confirmDelete':'Supprimer cette annonce ?',
-'modal.visitorSettings':'Pointage visiteur','modal.mgrPerms':'Ce que les gestionnaires peuvent faire','modal.mgrPermsHint':'Pour les gestionnaires seulement. Vous et vos coadministrateurs pouvez toujours tout faire.','modal.mgrClock':'Les gestionnaires peuvent utiliser Entrée/Sortie','modal.mgrClockDesc':'Désactivé : les gestionnaires ne voient pas la page Entrée/Sortie, ni sur le site ni dans l\'application Admin. Les tablettes configurées avec le lien kiosque ou le mode kiosque de l\'application continuent de fonctionner, et les employés pointent toujours avec leur NIP ou leur téléphone.','modal.mgrAdd':'Les gestionnaires peuvent ajouter des pointages','modal.mgrAddDesc':'Désactivé : les gestionnaires ne voient pas + Ajouter pointage et ne peuvent pas approuver les demandes de pointage oublié (approuver une demande ajoute un pointage). Ils peuvent toujours refuser une demande.','modal.mgrEdit':'Les gestionnaires peuvent modifier ou supprimer des pointages','modal.mgrEditDesc':'Désactivé : les gestionnaires voient toujours les pointages de leurs sites, mais ne peuvent ni les modifier, ni les déplacer, ni les supprimer.','mgr.clockOff':'Le propriétaire du compte a désactivé Entrée/Sortie pour les gestionnaires.','mgr.addOff':'Le propriétaire du compte a désactivé l\'ajout de pointages pour les gestionnaires.','modal.mgrStaff':'Les gestionnaires peuvent ajouter ou désactiver des employés','modal.mgrStaffDesc':'Désactivé : les gestionnaires voient et modifient toujours les employés de leurs sites, mais ne peuvent ni en ajouter, ni en désactiver, ni en réactiver. Un gestionnaire ne peut jamais supprimer un employé.','mgr.staffOff':'Le propriétaire du compte a désactivé l\'ajout et la désactivation d\'employés pour les gestionnaires.','mgr.editOff':'Le propriétaire du compte a désactivé la modification des pointages pour les gestionnaires.','help.mgrPermsTitle':'Limiter ce que les gestionnaires peuvent faire','help.mgrPermsDesc':'Ouvrez <strong>Paramètres → Gestionnaires et alertes</strong>, section <strong>Ce que les gestionnaires peuvent faire</strong>. Quatre interrupteurs, tous activés tant que vous ne les changez pas : <strong>Les gestionnaires peuvent utiliser Entrée/Sortie</strong> (désactivé : ils ne voient ni la page Entrée/Sortie ni le mode kiosque de l\'application Admin), <strong>Les gestionnaires peuvent ajouter des pointages</strong> (désactivé : pas de + Ajouter pointage, et ils ne peuvent pas approuver les demandes de pointage oublié, mais peuvent toujours les refuser), <strong>Les gestionnaires peuvent modifier ou supprimer des pointages</strong> et <strong>Les gestionnaires peuvent ajouter ou désactiver des employés</strong> (désactivé : ils voient et modifient toujours les employés de leurs sites; un gestionnaire ne peut jamais supprimer un employé). Appuyez sur <strong>Enregistrer</strong>. Seuls le propriétaire et les coadministrateurs peuvent les changer, et ils gardent toujours un accès complet. Les tablettes configurées avec le lien kiosque continuent de fonctionner pour vos employés.','faq.q37':'Puis-je limiter ce que mes gestionnaires peuvent faire?','faq.a37':'Oui. Un gestionnaire voit seulement les sites que vous lui assignez. Dans <strong>Paramètres → Gestionnaires et alertes</strong>, vous pouvez aussi l\'empêcher d\'utiliser la page Entrée/Sortie, d\'ajouter des pointages (y compris approuver les demandes de pointage oublié), de modifier ou supprimer des pointages, et d\'ajouter ou désactiver des employés. Chaque interrupteur est séparé, et vous et vos coadministrateurs gardez toujours un accès complet.','modal.scheduleSettings':'Horaire','modal.mgrAllSites':'Les gestionnaires peuvent planifier le personnel de tous les sites','modal.mgrAllSitesDesc':'Désactivé : un gestionnaire de site ne voit et ne planifie que le personnel des sites qu\'il gère. Activé : il voit tout le monde dans l\'entreprise, pour les emplacements qui partagent leur personnel.','modal.empAvail':'Les employés peuvent indiquer leurs disponibilités','modal.empAvailDesc':'Désactivé : les employés ne voient pas la section Disponibilités. Pour un congé, ils envoient une demande que vous approuvez. Activé : ils peuvent indiquer les jours où ils ne peuvent pas travailler, sans approbation, dans le portail et l\'application.','modal.enableVisitorCheckin':'Activer le pointage visiteur',
+'modal.visitorSettings':'Pointage visiteur','modal.mgrPerms':'Ce que les gestionnaires peuvent faire','modal.mgrPermsHint':'Pour les gestionnaires seulement. Vous et vos coadministrateurs pouvez toujours tout faire.','modal.mgrClock':'Les gestionnaires peuvent utiliser Entrée/Sortie','modal.mgrClockDesc':'Désactivé : les gestionnaires ne voient pas la page Entrée/Sortie, ni sur le site ni dans l\'application Admin. Les tablettes configurées avec le lien kiosque ou le mode kiosque de l\'application continuent de fonctionner, et les employés pointent toujours avec leur NIP ou leur téléphone.','modal.mgrAdd':'Les gestionnaires peuvent ajouter des pointages','modal.mgrAddDesc':'Désactivé : les gestionnaires ne voient pas Ajouter un pointage et ne peuvent pas approuver les demandes de pointage oublié (approuver une demande ajoute un pointage). Ils peuvent toujours refuser une demande.','modal.mgrEdit':'Les gestionnaires peuvent modifier ou supprimer des pointages','modal.mgrEditDesc':'Désactivé : les gestionnaires voient toujours les pointages de leurs sites, mais ne peuvent ni les modifier, ni les déplacer, ni les supprimer.','mgr.clockOff':'Le propriétaire du compte a désactivé Entrée/Sortie pour les gestionnaires.','mgr.addOff':'Le propriétaire du compte a désactivé l\'ajout de pointages pour les gestionnaires.','modal.mgrStaff':'Les gestionnaires peuvent ajouter ou désactiver des employés','modal.mgrStaffDesc':'Désactivé : les gestionnaires voient et modifient toujours les employés de leurs sites, mais ne peuvent ni en ajouter, ni en désactiver, ni en réactiver. Un gestionnaire ne peut jamais supprimer un employé.','mgr.staffOff':'Le propriétaire du compte a désactivé l\'ajout et la désactivation d\'employés pour les gestionnaires.','mgr.editOff':'Le propriétaire du compte a désactivé la modification des pointages pour les gestionnaires.','help.mgrPermsTitle':'Limiter ce que les gestionnaires peuvent faire','help.mgrPermsDesc':'Ouvrez <strong>Paramètres → Gestionnaires et alertes</strong>, section <strong>Ce que les gestionnaires peuvent faire</strong>. Quatre interrupteurs, tous activés tant que vous ne les changez pas : <strong>Les gestionnaires peuvent utiliser Entrée/Sortie</strong> (désactivé : ils ne voient ni la page Entrée/Sortie ni le mode kiosque de l\'application Admin), <strong>Les gestionnaires peuvent ajouter des pointages</strong> (désactivé : pas de Ajouter un pointage, et ils ne peuvent pas approuver les demandes de pointage oublié, mais peuvent toujours les refuser), <strong>Les gestionnaires peuvent modifier ou supprimer des pointages</strong> et <strong>Les gestionnaires peuvent ajouter ou désactiver des employés</strong> (désactivé : ils voient et modifient toujours les employés de leurs sites; un gestionnaire ne peut jamais supprimer un employé). Appuyez sur <strong>Enregistrer</strong>. Seuls le propriétaire et les coadministrateurs peuvent les changer, et ils gardent toujours un accès complet. Les tablettes configurées avec le lien kiosque continuent de fonctionner pour vos employés.','faq.q37':'Puis-je limiter ce que mes gestionnaires peuvent faire?','faq.a37':'Oui. Un gestionnaire voit seulement les sites que vous lui assignez. Dans <strong>Paramètres → Gestionnaires et alertes</strong>, vous pouvez aussi l\'empêcher d\'utiliser la page Entrée/Sortie, d\'ajouter des pointages (y compris approuver les demandes de pointage oublié), de modifier ou supprimer des pointages, et d\'ajouter ou désactiver des employés. Chaque interrupteur est séparé, et vous et vos coadministrateurs gardez toujours un accès complet.','modal.scheduleSettings':'Horaire','modal.mgrAllSites':'Les gestionnaires peuvent planifier le personnel de tous les sites','modal.mgrAllSitesDesc':'Désactivé : un gestionnaire de site ne voit et ne planifie que le personnel des sites qu\'il gère. Activé : il voit tout le monde dans l\'entreprise, pour les emplacements qui partagent leur personnel.','modal.empAvail':'Les employés peuvent indiquer leurs disponibilités','modal.empAvailDesc':'Désactivé : les employés ne voient pas la section Disponibilités. Pour un congé, ils envoient une demande que vous approuvez. Activé : ils peuvent indiquer les jours où ils ne peuvent pas travailler, sans approbation, dans le portail et l\'application.','modal.enableVisitorCheckin':'Activer le pointage visiteur',
 'modal.visitorCheckinDesc':'Ajoute un bouton Pointage visiteur sur l\'écran de pointage pour que les invités s\'inscrivent et se désinscrivent eux-mêmes',
 'modal.growthPlanBadge':'CROISSANCE+',
 'modal.growthAddonLock':'Le suivi des pauses repas, le pointage visiteur et les rappels d\'arrivée sont inclus à partir du plan Croissance.',

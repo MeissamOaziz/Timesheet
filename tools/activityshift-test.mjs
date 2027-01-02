@@ -207,14 +207,14 @@ for(const lang of ['en','fr']){
   v=await page.evaluate(()=>({shift:getComputedStyle(document.getElementById('actShiftWrap')).display!=='none',punch:getComputedStyle(document.getElementById('actPunchWrap')).display!=='none',
     rows:document.querySelectorAll('#activityBody tr .act-row-check').length, saved:localStorage.getItem('pc_act_view'),
     cols:document.querySelectorAll('#actPunchWrap thead th').length}));
-  ok('Every punch shows the original table', v.punch&&!v.shift&&v.rows===5&&v.cols===7, JSON.stringify(v));
+  ok('Every punch shows the original table', v.punch&&!v.shift&&v.rows===5&&v.cols===8, JSON.stringify(v));
   ok('the choice is remembered', v.saved==='punch');
   await page.evaluate(()=>loadActivityPage()); await page.waitForTimeout(60);
   ok('and survives a refresh of the page data', await page.evaluate(()=>getComputedStyle(document.getElementById('actPunchWrap')).display!=='none'));
   await page.click('#actViewShift');
 
   // Add clock-out opens the normal window, filled in
-  await page.click('#actShiftBody tr[data-shift-state="noout"] button.btn-primary');
+  await page.click('#actShiftBody tr[data-shift-state="noout"] button.act-fix');
   v=await page.evaluate(()=>({open:document.getElementById('addPunchModal').classList.contains('open')||getComputedStyle(document.getElementById('addPunchModal')).display!=='none',
     emp:document.getElementById('addPunchEmp').value,date:document.getElementById('addPunchDate').value,type:document.getElementById('addPunchType').value,
     outWrap:getComputedStyle(document.getElementById('addPunchOutWrap')).display}));
@@ -239,14 +239,14 @@ for(const lang of ['en','fr']){
   let v=await page.evaluate(()=>({btns:document.querySelectorAll('#actShiftBody .act-time-btn').length,rows:document.querySelectorAll('#actShiftBody tr[data-shift-state]').length}));
   ok('Free: shifts are shown', v.rows===3);
   ok('Free: times are not edit buttons', v.btns===0, String(v.btns));
-  await page.click('#actShiftBody tr[data-shift-state="noout"] button.btn-primary');
+  await page.click('#actShiftBody tr[data-shift-state="noout"] button.act-fix');
   v=await page.evaluate(()=>({open:document.getElementById('addPunchModal').classList.contains('open'),gate:!!document.getElementById('activity-upgrade-hint')}));
   ok('Free: Add clock-out shows the plan message, not the window', !v.open&&v.gate, JSON.stringify(v));
 
   await setup(page,DAY,{manager:['s1']});
   await open(page);
   v=await page.evaluate(()=>({
-    s2fix:[...document.querySelectorAll('#actShiftBody tr[data-shift-state="noout"]')].filter(r=>r.querySelector('button.btn-primary')).length,
+    s2fix:[...document.querySelectorAll('#actShiftBody tr[data-shift-state="noout"]')].filter(r=>r.querySelector("button.act-fix")).length,
     s1btn:document.querySelectorAll('#actShiftBody .act-time-btn').length}));
   ok('manager: no fix button on a shift at a site that is not theirs', v.s2fix===0, String(v.s2fix));
   ok('manager: their own site\'s times can be edited', v.s1btn>=2, String(v.s1btn));
@@ -264,7 +264,7 @@ for(const w of [360,390]){
   await open(page);
   const v=await page.evaluate(()=>({
     table:getComputedStyle(document.querySelector('#actShiftWrap table')).display,
-    cards:document.querySelectorAll('#actShiftCards .mobile-card-row').length,
+    cards:document.querySelectorAll('#actShiftCards .act-prow').length,
     cardsShown:getComputedStyle(document.getElementById('actShiftCards')).display!=='none',
     over:document.documentElement.scrollWidth-document.documentElement.clientWidth,
     segW:document.getElementById('actViewSeg').getBoundingClientRect().right, vw:window.innerWidth}));
